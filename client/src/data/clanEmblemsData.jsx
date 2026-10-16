@@ -28,130 +28,14 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Тот, кто владеет пламенем, разгоняет тьму!',
     desc: 'Легендарный церемониальный веер Учиха Гунбай из кости и рубинового шелка. Окаймлен золотыми томоэ Шарингана, кованой пластиной с боевыми шрамами и ревущей огненной короной Катона.',
     
+    imageSrc: './clans/emblem_uchiha_mlbb.png',
     renderSvg: (className = "w-12 h-12") => (
-      <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
-        <defs>
-          <linearGradient id="m_uchiha_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="15%" stopColor="#fffbeb" />
-            <stop offset="35%" stopColor="#fde047" />
-            <stop offset="55%" stopColor="#ca8a04" />
-            <stop offset="75%" stopColor="#78350f" />
-            <stop offset="90%" stopColor="#a16207" />
-            <stop offset="100%" stopColor="#fef08a" />
-          </linearGradient>
-
-          <linearGradient id="m_uchiha_titanium" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="40%" stopColor="#1e293b" />
-            <stop offset="80%" stopColor="#0f172a" />
-            <stop offset="100%" stopColor="#020617" />
-          </linearGradient>
-
-          <linearGradient id="m_uchiha_lacquer" x1="0%" y1="0%" x2="100%" y2="100%">
-            
-      <stop offset="0%" stopColor="#ff4d6d" />
-      <stop offset="35%" stopColor="#ef4444" />
-      <stop offset="75%" stopColor="#b91c1c" />
-      <stop offset="100%" stopColor="#450a0a" />
-    
-          </linearGradient>
-
-          <filter id="m_uchiha_chisel" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx="0" dy="3.2" stdDeviation="2.2" floodColor="#000000" floodOpacity="0.9" />
-            <feDropShadow dx="0" dy="-0.8" stdDeviation="0.6" floodColor="#ffffff" floodOpacity="0.35" />
-          </filter>
-
-          <radialGradient id="m_uchiha_glint" cx="35%" cy="30%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
-            <stop offset="35%" stopColor="#ffffff" stopOpacity="0.2" />
-            <stop offset="80%" stopColor="#ffffff" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* LAYER 0: Стихийная корона чакры (Flames & Arcs) */}
-        
-      <g opacity="0.9" filter="drop-shadow(0 0 8px #ef4444)">
-        <path d="M 50 2 C 53 -4 60 -1 58 7 C 65 3 71 8 67 15 C 75 12 80 18 77 24 C 84 21 88 28 85 35 C 92 33 96 41 93 48 C 98 47 101 54 96 61 C 100 62 101 70 95 76 C 98 79 97 86 91 90 C 93 94 89 99 83 99 C 83 103 76 105 71 102 C 68 106 61 106 58 101 C 54 105 47 104 45 99 C 40 102 34 100 33 95 C 27 96 23 90 26 84 C 20 83 19 76 23 70 C 17 68 17 60 22 55 C 16 52 18 44 24 41 C 19 36 22 28 29 27 C 26 21 32 14 39 16 C 38 10 45 4 50 2 Z" fill="none" stroke="#ef4444" strokeWidth="1.6" strokeDasharray="6 3" />
-        <path d="M 48 0 C 51 -6 58 -2 55 6 C 63 2 68 8 64 14 C 72 11 77 17 74 23" fill="none" stroke="#fde047" strokeWidth="1.8" strokeLinecap="round" />
-        <path d="M 88 32 C 94 36 96 44 91 49 C 97 51 98 59 93 64" fill="none" stroke="#fde047" strokeWidth="1.8" strokeLinecap="round" />
-        <polyline points="85,25 90,20 88,28 94,22" stroke="#38bdf8" strokeWidth="1.2" fill="none" />
-        <polyline points="15,70 10,75 12,68 6,72" stroke="#38bdf8" strokeWidth="1.2" fill="none" />
-      </g>
-    
-
-        {/* LAYER 1: Чеканный трехмерный золотой обод с 12 заклепками */}
-        <circle cx="50" cy="50" r="48" stroke="url(#m_uchiha_gold)" strokeWidth="3" />
-        <circle cx="50" cy="50" r="45" stroke="#09090b" strokeWidth="1.2" />
-        <circle cx="50" cy="50" r="43.5" stroke="url(#m_uchiha_gold)" strokeWidth="0.8" strokeDasharray="3 2" />
-        <g fill="url(#m_uchiha_gold)">
-          {Array.from({ length: 12 }).map((_, i) => {
-            const rad = (i * 30 * Math.PI) / 180;
-            return <circle key={i} cx={50 + 46.5 * Math.cos(rad)} cy={50 + 46.5 * Math.sin(rad)} r="1.4" />;
-          })}
-        </g>
-
-        {/* LAYER 3: Двухкомпонентный вихревой диск Инь-Ян (как в icon.png) */}
-        <circle cx="50" cy="50" r="42" fill="url(#m_uchiha_titanium)" />
-        <path d="M 50 8 A 42 42 0 0 1 92 50 A 42 42 0 0 1 50 92 A 21 21 0 0 1 50 50 A 21 21 0 0 0 50 8 Z" fill="url(#m_uchiha_lacquer)" />
-
-        {/* LAYER 2: Верхняя накладная пластина протектора из титана со следами сражений */}
-        <path d="M 28 20 C 40 16 60 16 72 20 C 74 28 71 36 67 38 C 57 40 43 40 33 38 C 29 36 26 28 28 20 Z" fill="#1e293b" stroke="url(#m_uchiha_gold)" strokeWidth="1" />
-        <circle cx="33" cy="28" r="1.2" fill="url(#m_uchiha_gold)" />
-        <circle cx="67" cy="28" r="1.2" fill="url(#m_uchiha_gold)" />
-        <line x1="38" y1="23" x2="48" y2="30" stroke="#000000" strokeWidth="1.2" strokeLinecap="round" />
-        <line x1="38.4" y1="23.4" x2="48.4" y2="30.4" stroke="#94a3b8" strokeWidth="0.5" strokeLinecap="round" />
-        <line x1="56" y1="24" x2="62" y2="32" stroke="#000000" strokeWidth="0.9" strokeLinecap="round" />
-        <line x1="56.4" y1="24.4" x2="62.4" y2="32.4" stroke="#cbd5e1" strokeWidth="0.4" strokeLinecap="round" />
-
-        {/* LAYER 5: Скульптурный 3D-символ клана */}
-        
-      <g filter="url(#m_uchiha_chisel)">
-        <path d="M46 64 L46 88 C46 90.5 47.8 92 50 92 C52.2 92 54 90.5 54 88 L54 64 Z" fill="url(#m_uchiha_gold)" stroke="#713f12" strokeWidth="0.8" />
-        <line x1="46" y1="70" x2="54" y2="70" stroke="#451a03" strokeWidth="1.2" />
-        <line x1="46" y1="76" x2="54" y2="76" stroke="#451a03" strokeWidth="1.2" />
-        <line x1="46" y1="82" x2="54" y2="82" stroke="#451a03" strokeWidth="1.2" />
-        <circle cx="50" cy="90" r="1.8" fill="#18181b" stroke="url(#m_uchiha_gold)" strokeWidth="0.8" />
-        <path d="M49 92 L47 96 M51 92 L53 96 M50 92 L50 97" stroke="#ef4444" strokeWidth="1" strokeLinecap="round" />
-        <path d="M24 48 C24 62 35 68 50 68 C65 68 76 62 76 48 Z" fill="#f8fafc" stroke="url(#m_uchiha_gold)" strokeWidth="1.5" />
-        <path d="M35 50 Q42 62 50 67" stroke="#cbd5e1" strokeWidth="0.8" opacity="0.6" />
-        <path d="M65 50 Q58 62 50 67" stroke="#cbd5e1" strokeWidth="0.8" opacity="0.6" />
-        <path d="M24 48 C24 32 35 20 50 20 C65 20 76 32 76 48 Z" fill="url(#m_uchiha_lacquer)" stroke="url(#m_uchiha_gold)" strokeWidth="1.6" />
-        <path d="M35 46 Q42 28 50 22" stroke="#fca5a5" strokeWidth="0.8" opacity="0.4" />
-        <path d="M65 46 Q58 28 50 22" stroke="#fca5a5" strokeWidth="0.8" opacity="0.4" />
-        <line x1="24" y1="48" x2="76" y2="48" stroke="url(#m_uchiha_gold)" strokeWidth="2.6" strokeLinecap="round" />
-        <line x1="26" y1="48" x2="74" y2="48" stroke="#ffffff" strokeWidth="0.8" strokeLinecap="round" opacity="0.8" />
-        <g fill="url(#m_uchiha_gold)" filter="drop-shadow(0 0 4px #ef4444)">
-          <circle cx="30" cy="30" r="2.2" />
-          <path d="M30 28 C32 28 33 31 31 32.5 C29.5 33.5 28 31 30 28 Z" />
-          <circle cx="70" cy="30" r="2.2" />
-          <path d="M70 28 C72 28 73 31 71 32.5 C69.5 33.5 68 31 70 28 Z" />
-          <circle cx="50" cy="14" r="2.2" />
-          <path d="M50 12 C52 12 53 15 51 16.5 C49.5 17.5 48 15 50 12 Z" />
-        </g>
-      </g>
-    
-
-        {/* LAYER 6: Центральное фотонное око со звездой-бликом (как в icon.png) */}
-        
-      <g transform="translate(50, 48)" filter="drop-shadow(0 0 8px #ef4444)">
-        <circle cx="0" cy="0" r="7.5" fill="#180104" stroke="url(#m_uchiha_gold)" strokeWidth="1.5" />
-        <circle cx="0" cy="0" r="5.5" fill="#ef4444" />
-        <path d="M 0 0 C 2 -4 5 -5 5 -1 C 3 2 1 4 0 0 Z" fill="#000000" />
-        <path d="M 0 0 C -4 -2 -5 1 -1 5 C 2 3 4 1 0 0 Z" fill="#000000" transform="rotate(120)" />
-        <path d="M 0 0 C -4 -2 -5 1 -1 5 C 2 3 4 1 0 0 Z" fill="#000000" transform="rotate(240)" />
-        <circle cx="0" cy="0" r="1.5" fill="#000000" />
-        <polygon points="0,-9 1.2,-1.5 9,0 1.2,1.5 0,9 -1.2,1.5 -9,0 -1.2,-1.5" fill="#ffffff" opacity="0.95" />
-        <polygon points="0,-5 0.8,-1 5,0 0.8,1 0,5 -0.8,1 -5,0 -0.8,-1" fill="#fde047" opacity="0.75" transform="rotate(45)" />
-      </g>
-    
-
-        {/* LAYER 7: Двойной купольный софтбокс-блик стекла и контурный рефлекс */}
-        <ellipse cx="38" cy="34" rx="22" ry="12" fill="url(#m_uchiha_glint)" transform="rotate(-30 38 34)" pointerEvents="none" />
-        <circle cx="30" cy="25" r="3" fill="#ffffff" opacity="0.5" pointerEvents="none" />
-        <path d="M 68 76 C 76 68, 80 58, 80 48" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.35" pointerEvents="none" />
-      </svg>
-    )
+      <img 
+        src="./clans/emblem_uchiha_mlbb.png" 
+        alt="Герб Учиха (Огненный Веер & Томоэ)" 
+        className={`${className} object-contain pointer-events-none select-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)]`} 
+      />
+    ),
   },
   {
     id: 'emblem_uzumaki',
@@ -166,135 +50,14 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Воля водоворота никогда не угаснет!',
     desc: 'Священный вихрь Удзусио: кованый золотой обод, цепи чакры Конго Фуса, 4 священные печати Сики Фудзин и раскаленное ядро жизненной силы.',
     
+    imageSrc: './clans/emblem_uzumaki_mlbb.png',
     renderSvg: (className = "w-12 h-12") => (
-      <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
-        <defs>
-          <linearGradient id="m_uzu_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="15%" stopColor="#fffbeb" />
-            <stop offset="35%" stopColor="#fde047" />
-            <stop offset="55%" stopColor="#ca8a04" />
-            <stop offset="75%" stopColor="#78350f" />
-            <stop offset="90%" stopColor="#a16207" />
-            <stop offset="100%" stopColor="#fef08a" />
-          </linearGradient>
-
-          <linearGradient id="m_uzu_titanium" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="40%" stopColor="#1e293b" />
-            <stop offset="80%" stopColor="#0f172a" />
-            <stop offset="100%" stopColor="#020617" />
-          </linearGradient>
-
-          <linearGradient id="m_uzu_lacquer" x1="0%" y1="0%" x2="100%" y2="100%">
-            
-      <stop offset="0%" stopColor="#fb923c" />
-      <stop offset="35%" stopColor="#ea580c" />
-      <stop offset="75%" stopColor="#c2410c" />
-      <stop offset="100%" stopColor="#431407" />
-    
-          </linearGradient>
-
-          <filter id="m_uzu_chisel" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx="0" dy="3.2" stdDeviation="2.2" floodColor="#000000" floodOpacity="0.9" />
-            <feDropShadow dx="0" dy="-0.8" stdDeviation="0.6" floodColor="#ffffff" floodOpacity="0.35" />
-          </filter>
-
-          <radialGradient id="m_uzu_glint" cx="35%" cy="30%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
-            <stop offset="35%" stopColor="#ffffff" stopOpacity="0.2" />
-            <stop offset="80%" stopColor="#ffffff" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* LAYER 0: Стихийная корона чакры (Flames & Arcs) */}
-        
-      <g opacity="0.9" filter="drop-shadow(0 0 8px #f97316)">
-        <circle cx="50" cy="50" r="51" stroke="#f97316" strokeWidth="1.4" strokeDasharray="8 4" fill="none" />
-        <circle cx="50" cy="50" r="53" stroke="#fde047" strokeWidth="0.8" strokeDasharray="3 3" fill="none" />
-        <path d="M 50 -2 Q 62 10 52 20" stroke="#fde047" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        <path d="M 102 50 Q 90 62 80 52" stroke="#fde047" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        <path d="M 50 102 Q 38 90 48 80" stroke="#fde047" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        <path d="M -2 50 Q 10 38 20 48" stroke="#fde047" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-      </g>
-    
-
-        {/* LAYER 1: Чеканный трехмерный золотой обод с 12 заклепками */}
-        <circle cx="50" cy="50" r="48" stroke="url(#m_uzu_gold)" strokeWidth="3" />
-        <circle cx="50" cy="50" r="45" stroke="#09090b" strokeWidth="1.2" />
-        <circle cx="50" cy="50" r="43.5" stroke="url(#m_uzu_gold)" strokeWidth="0.8" strokeDasharray="3 2" />
-        <g fill="url(#m_uzu_gold)">
-          {Array.from({ length: 12 }).map((_, i) => {
-            const rad = (i * 30 * Math.PI) / 180;
-            return <circle key={i} cx={50 + 46.5 * Math.cos(rad)} cy={50 + 46.5 * Math.sin(rad)} r="1.4" />;
-          })}
-        </g>
-
-        {/* LAYER 3: Двухкомпонентный вихревой диск Инь-Ян (как в icon.png) */}
-        <circle cx="50" cy="50" r="42" fill="url(#m_uzu_titanium)" />
-        <path d="M 50 8 A 42 42 0 0 1 92 50 A 42 42 0 0 1 50 92 A 21 21 0 0 1 50 50 A 21 21 0 0 0 50 8 Z" fill="url(#m_uzu_lacquer)" />
-
-        {/* LAYER 2: Верхняя накладная пластина протектора из титана со следами сражений */}
-        <path d="M 28 20 C 40 16 60 16 72 20 C 74 28 71 36 67 38 C 57 40 43 40 33 38 C 29 36 26 28 28 20 Z" fill="#1e293b" stroke="url(#m_uzu_gold)" strokeWidth="1" />
-        <circle cx="33" cy="28" r="1.2" fill="url(#m_uzu_gold)" />
-        <circle cx="67" cy="28" r="1.2" fill="url(#m_uzu_gold)" />
-        <line x1="38" y1="23" x2="48" y2="30" stroke="#000000" strokeWidth="1.2" strokeLinecap="round" />
-        <line x1="38.4" y1="23.4" x2="48.4" y2="30.4" stroke="#94a3b8" strokeWidth="0.5" strokeLinecap="round" />
-        <line x1="56" y1="24" x2="62" y2="32" stroke="#000000" strokeWidth="0.9" strokeLinecap="round" />
-        <line x1="56.4" y1="24.4" x2="62.4" y2="32.4" stroke="#cbd5e1" strokeWidth="0.4" strokeLinecap="round" />
-
-        {/* LAYER 5: Скульптурный 3D-символ клана */}
-        
-      <g filter="url(#m_uzu_chisel)">
-        <g stroke="url(#m_uzu_gold)" strokeWidth="0.6" opacity="0.35" fill="none">
-          <circle cx="50" cy="50" r="37" strokeDasharray="6 4" />
-          <circle cx="50" cy="50" r="29" strokeDasharray="4 3" />
-        </g>
-        <path 
-          d="M50 50 m 0, -4.5 a 4.5,4.5 0 0,1 4.5,4.5 a 9,9 0 0,1 -9,9 a 14.5,14.5 0 0,1 -14.5,-14.5 a 20,20 0 0,1 20,-20 a 25.5,25.5 0 0,1 25.5,25.5 a 31,31 0 0,1 -31,31" 
-          stroke="url(#m_uzu_lacquer)" 
-          strokeWidth="7.5" 
-          strokeLinecap="round" 
-          fill="none"
-        />
-        <path 
-          d="M50 50 m 0, -4.5 a 4.5,4.5 0 0,1 4.5,4.5 a 9,9 0 0,1 -9,9 a 14.5,14.5 0 0,1 -14.5,-14.5 a 20,20 0 0,1 20,-20 a 25.5,25.5 0 0,1 25.5,25.5 a 31,31 0 0,1 -31,31" 
-          stroke="url(#m_uzu_gold)" 
-          strokeWidth="1.8" 
-          strokeLinecap="round" 
-          fill="none"
-          opacity="0.95"
-        />
-        <g fill="url(#m_uzu_gold)">
-          <circle cx="50" cy="14" r="3" stroke="#431407" strokeWidth="0.8" />
-          <circle cx="86" cy="50" r="3" stroke="#431407" strokeWidth="0.8" />
-          <circle cx="50" cy="86" r="3" stroke="#431407" strokeWidth="0.8" />
-          <circle cx="14" cy="50" r="3" stroke="#431407" strokeWidth="0.8" />
-          <circle cx="50" cy="14" r="1.2" fill="#ffffff" />
-          <circle cx="86" cy="50" r="1.2" fill="#ffffff" />
-          <circle cx="50" cy="86" r="1.2" fill="#ffffff" />
-          <circle cx="14" cy="50" r="1.2" fill="#ffffff" />
-        </g>
-      </g>
-    
-
-        {/* LAYER 6: Центральное фотонное око со звездой-бликом (как в icon.png) */}
-        
-      <g transform="translate(50, 50)" filter="drop-shadow(0 0 8px #f97316)">
-        <circle cx="0" cy="0" r="6" fill="#431407" stroke="url(#m_uzu_gold)" strokeWidth="1.4" />
-        <circle cx="0" cy="0" r="4" fill="#ea580c" />
-        <circle cx="0" cy="0" r="2" fill="#fed7aa" />
-        <polygon points="0,-8 1.2,-1.5 8,0 1.2,1.5 0,8 -1.2,1.5 -8,0 -1.2,-1.5" fill="#ffffff" opacity="0.95" />
-        <polygon points="0,-4.5 0.8,-1 4.5,0 0.8,1 0,4.5 -0.8,1 -4.5,0 -0.8,-1" fill="#fde047" opacity="0.75" transform="rotate(45)" />
-      </g>
-    
-
-        {/* LAYER 7: Двойной купольный софтбокс-блик стекла и контурный рефлекс */}
-        <ellipse cx="38" cy="34" rx="22" ry="12" fill="url(#m_uzu_glint)" transform="rotate(-30 38 34)" pointerEvents="none" />
-        <circle cx="30" cy="25" r="3" fill="#ffffff" opacity="0.5" pointerEvents="none" />
-        <path d="M 68 76 C 76 68, 80 58, 80 48" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.35" pointerEvents="none" />
-      </svg>
-    )
+      <img 
+        src="./clans/emblem_uzumaki_mlbb.png" 
+        alt="Герб Удзумаки (Алая Спираль & Фуиндзюцу)" 
+        className={`${className} object-contain pointer-events-none select-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)]`} 
+      />
+    ),
   },
   {
     id: 'emblem_senju',
@@ -309,116 +72,14 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Воля Огня пускает корни глубоко в сердце!',
     desc: 'Священный скипетр Ваджра клана Сенджу из древней бронзы и золота. Обвит живыми побегами священного древа Мокутон с ограненным изумрудом чакры Асуры.',
     
+    imageSrc: './clans/emblem_senju_mlbb.png',
     renderSvg: (className = "w-12 h-12") => (
-      <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
-        <defs>
-          <linearGradient id="m_senju_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="15%" stopColor="#fffbeb" />
-            <stop offset="35%" stopColor="#fde047" />
-            <stop offset="55%" stopColor="#ca8a04" />
-            <stop offset="75%" stopColor="#78350f" />
-            <stop offset="90%" stopColor="#a16207" />
-            <stop offset="100%" stopColor="#fef08a" />
-          </linearGradient>
-
-          <linearGradient id="m_senju_titanium" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="40%" stopColor="#1e293b" />
-            <stop offset="80%" stopColor="#0f172a" />
-            <stop offset="100%" stopColor="#020617" />
-          </linearGradient>
-
-          <linearGradient id="m_senju_lacquer" x1="0%" y1="0%" x2="100%" y2="100%">
-            
-      <stop offset="0%" stopColor="#34d399" />
-      <stop offset="35%" stopColor="#10b981" />
-      <stop offset="75%" stopColor="#047857" />
-      <stop offset="100%" stopColor="#022c22" />
-    
-          </linearGradient>
-
-          <filter id="m_senju_chisel" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx="0" dy="3.2" stdDeviation="2.2" floodColor="#000000" floodOpacity="0.9" />
-            <feDropShadow dx="0" dy="-0.8" stdDeviation="0.6" floodColor="#ffffff" floodOpacity="0.35" />
-          </filter>
-
-          <radialGradient id="m_senju_glint" cx="35%" cy="30%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
-            <stop offset="35%" stopColor="#ffffff" stopOpacity="0.2" />
-            <stop offset="80%" stopColor="#ffffff" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* LAYER 0: Стихийная корона чакры (Flames & Arcs) */}
-        
-      <g opacity="0.9" filter="drop-shadow(0 0 8px #10b981)">
-        <circle cx="50" cy="50" r="51" stroke="#10b981" strokeWidth="1.4" strokeDasharray="10 5" fill="none" />
-        <path d="M 48 -3 Q 44 8 52 14 Q 60 8 56 -3" fill="#10b981" opacity="0.8" />
-        <path d="M 103 48 Q 92 44 86 52 Q 92 60 103 56" fill="#10b981" opacity="0.8" />
-        <path d="M 48 103 Q 44 92 52 86 Q 60 92 56 103" fill="#10b981" opacity="0.8" />
-        <path d="M -3 48 Q 8 44 14 52 Q 8 60 -3 56" fill="#10b981" opacity="0.8" />
-      </g>
-    
-
-        {/* LAYER 1: Чеканный трехмерный золотой обод с 12 заклепками */}
-        <circle cx="50" cy="50" r="48" stroke="url(#m_senju_gold)" strokeWidth="3" />
-        <circle cx="50" cy="50" r="45" stroke="#09090b" strokeWidth="1.2" />
-        <circle cx="50" cy="50" r="43.5" stroke="url(#m_senju_gold)" strokeWidth="0.8" strokeDasharray="3 2" />
-        <g fill="url(#m_senju_gold)">
-          {Array.from({ length: 12 }).map((_, i) => {
-            const rad = (i * 30 * Math.PI) / 180;
-            return <circle key={i} cx={50 + 46.5 * Math.cos(rad)} cy={50 + 46.5 * Math.sin(rad)} r="1.4" />;
-          })}
-        </g>
-
-        {/* LAYER 3: Двухкомпонентный вихревой диск Инь-Ян (как в icon.png) */}
-        <circle cx="50" cy="50" r="42" fill="url(#m_senju_titanium)" />
-        <path d="M 50 8 A 42 42 0 0 1 92 50 A 42 42 0 0 1 50 92 A 21 21 0 0 1 50 50 A 21 21 0 0 0 50 8 Z" fill="url(#m_senju_lacquer)" />
-
-        {/* LAYER 2: Верхняя накладная пластина протектора из титана со следами сражений */}
-        <path d="M 28 20 C 40 16 60 16 72 20 C 74 28 71 36 67 38 C 57 40 43 40 33 38 C 29 36 26 28 28 20 Z" fill="#1e293b" stroke="url(#m_senju_gold)" strokeWidth="1" />
-        <circle cx="33" cy="28" r="1.2" fill="url(#m_senju_gold)" />
-        <circle cx="67" cy="28" r="1.2" fill="url(#m_senju_gold)" />
-        <line x1="38" y1="23" x2="48" y2="30" stroke="#000000" strokeWidth="1.2" strokeLinecap="round" />
-        <line x1="38.4" y1="23.4" x2="48.4" y2="30.4" stroke="#94a3b8" strokeWidth="0.5" strokeLinecap="round" />
-        <line x1="56" y1="24" x2="62" y2="32" stroke="#000000" strokeWidth="0.9" strokeLinecap="round" />
-        <line x1="56.4" y1="24.4" x2="62.4" y2="32.4" stroke="#cbd5e1" strokeWidth="0.4" strokeLinecap="round" />
-
-        {/* LAYER 5: Скульптурный 3D-символ клана */}
-        
-      <g filter="url(#m_senju_chisel)">
-        <line x1="50" y1="13" x2="50" y2="87" stroke="url(#m_senju_gold)" strokeWidth="6" strokeLinecap="round" />
-        <line x1="50" y1="15" x2="50" y2="85" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" opacity="0.8" />
-        <line x1="26" y1="34" x2="74" y2="34" stroke="url(#m_senju_gold)" strokeWidth="4.2" strokeLinecap="round" />
-        <line x1="30" y1="50" x2="70" y2="50" stroke="url(#m_senju_gold)" strokeWidth="3.8" strokeLinecap="round" />
-        <line x1="26" y1="66" x2="74" y2="66" stroke="url(#m_senju_gold)" strokeWidth="4.2" strokeLinecap="round" />
-        <path d="M38 22 L50 11 L62 22" fill="none" stroke="url(#m_senju_gold)" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M38 78 L50 89 L62 78" fill="none" stroke="url(#m_senju_gold)" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M26 34 Q18 22 28 18 Q36 28 26 34" fill="#34d399" stroke="url(#m_senju_gold)" strokeWidth="1.2" />
-        <path d="M74 34 Q82 22 72 18 Q64 28 74 34" fill="#34d399" stroke="url(#m_senju_gold)" strokeWidth="1.2" />
-        <path d="M26 66 Q18 78 28 82 Q36 72 26 66" fill="#34d399" stroke="url(#m_senju_gold)" strokeWidth="1.2" />
-        <path d="M74 66 Q82 78 72 82 Q64 72 74 66" fill="#34d399" stroke="url(#m_senju_gold)" strokeWidth="1.2" />
-      </g>
-    
-
-        {/* LAYER 6: Центральное фотонное око со звездой-бликом (как в icon.png) */}
-        
-      <g transform="translate(50, 50)" filter="drop-shadow(0 0 8px #10b981)">
-        <circle cx="0" cy="0" r="7" fill="#022c22" stroke="url(#m_senju_gold)" strokeWidth="1.6" />
-        <circle cx="0" cy="0" r="5" fill="#10b981" />
-        <circle cx="0" cy="0" r="2.5" fill="#a7f3d0" />
-        <polygon points="0,-9 1.2,-1.5 9,0 1.2,1.5 0,9 -1.2,1.5 -9,0 -1.2,-1.5" fill="#ffffff" opacity="0.95" />
-        <polygon points="0,-5 0.8,-1 5,0 0.8,1 0,5 -0.8,1 -5,0 -0.8,-1" fill="#34d399" opacity="0.75" transform="rotate(45)" />
-      </g>
-    
-
-        {/* LAYER 7: Двойной купольный софтбокс-блик стекла и контурный рефлекс */}
-        <ellipse cx="38" cy="34" rx="22" ry="12" fill="url(#m_senju_glint)" transform="rotate(-30 38 34)" pointerEvents="none" />
-        <circle cx="30" cy="25" r="3" fill="#ffffff" opacity="0.5" pointerEvents="none" />
-        <path d="M 68 76 C 76 68, 80 58, 80 48" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.35" pointerEvents="none" />
-      </svg>
-    )
+      <img 
+        src="./clans/emblem_senju_mlbb.png" 
+        alt="Герб Сенджу (Ваджра & Древо Мокутона)" 
+        className={`${className} object-contain pointer-events-none select-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)]`} 
+      />
+    ),
   },
   {
     id: 'emblem_hyuga',
@@ -433,116 +94,14 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Всеведущий взор не знает слепых зон!',
     desc: 'Священная мандала Багуа: 8 триграмм поля 64 ладоней, перламутровое пламя Мягкого кулака и вращающийся знак Тайцзи (Инь-Ян).',
     
+    imageSrc: './clans/emblem_hyuga_mlbb.png',
     renderSvg: (className = "w-12 h-12") => (
-      <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
-        <defs>
-          <linearGradient id="m_hyuga_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#ffffff" />
-            <stop offset="15%" stopColor="#fffbeb" />
-            <stop offset="35%" stopColor="#fde047" />
-            <stop offset="55%" stopColor="#ca8a04" />
-            <stop offset="75%" stopColor="#78350f" />
-            <stop offset="90%" stopColor="#a16207" />
-            <stop offset="100%" stopColor="#fef08a" />
-          </linearGradient>
-
-          <linearGradient id="m_hyuga_titanium" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="40%" stopColor="#1e293b" />
-            <stop offset="80%" stopColor="#0f172a" />
-            <stop offset="100%" stopColor="#020617" />
-          </linearGradient>
-
-          <linearGradient id="m_hyuga_lacquer" x1="0%" y1="0%" x2="100%" y2="100%">
-            
-      <stop offset="0%" stopColor="#d8b4fe" />
-      <stop offset="35%" stopColor="#c084fc" />
-      <stop offset="75%" stopColor="#7e22ce" />
-      <stop offset="100%" stopColor="#2e1065" />
-    
-          </linearGradient>
-
-          <filter id="m_hyuga_chisel" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx="0" dy="3.2" stdDeviation="2.2" floodColor="#000000" floodOpacity="0.9" />
-            <feDropShadow dx="0" dy="-0.8" stdDeviation="0.6" floodColor="#ffffff" floodOpacity="0.35" />
-          </filter>
-
-          <radialGradient id="m_hyuga_glint" cx="35%" cy="30%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.75" />
-            <stop offset="35%" stopColor="#ffffff" stopOpacity="0.2" />
-            <stop offset="80%" stopColor="#ffffff" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-
-        {/* LAYER 0: Стихийная корона чакры (Flames & Arcs) */}
-        
-      <g opacity="0.9" filter="drop-shadow(0 0 8px #c084fc)">
-        <circle cx="50" cy="50" r="51" stroke="#c084fc" strokeWidth="1.4" strokeDasharray="4 4" fill="none" />
-        <circle cx="50" cy="50" r="53" stroke="#e9d5ff" strokeWidth="0.8" fill="none" opacity="0.6" />
-      </g>
-    
-
-        {/* LAYER 1: Чеканный трехмерный золотой обод с 12 заклепками */}
-        <circle cx="50" cy="50" r="48" stroke="url(#m_hyuga_gold)" strokeWidth="3" />
-        <circle cx="50" cy="50" r="45" stroke="#09090b" strokeWidth="1.2" />
-        <circle cx="50" cy="50" r="43.5" stroke="url(#m_hyuga_gold)" strokeWidth="0.8" strokeDasharray="3 2" />
-        <g fill="url(#m_hyuga_gold)">
-          {Array.from({ length: 12 }).map((_, i) => {
-            const rad = (i * 30 * Math.PI) / 180;
-            return <circle key={i} cx={50 + 46.5 * Math.cos(rad)} cy={50 + 46.5 * Math.sin(rad)} r="1.4" />;
-          })}
-        </g>
-
-        {/* LAYER 3: Двухкомпонентный вихревой диск Инь-Ян (как в icon.png) */}
-        <circle cx="50" cy="50" r="42" fill="url(#m_hyuga_titanium)" />
-        <path d="M 50 8 A 42 42 0 0 1 92 50 A 42 42 0 0 1 50 92 A 21 21 0 0 1 50 50 A 21 21 0 0 0 50 8 Z" fill="url(#m_hyuga_lacquer)" />
-
-        {/* LAYER 2: Верхняя накладная пластина протектора из титана со следами сражений */}
-        <path d="M 28 20 C 40 16 60 16 72 20 C 74 28 71 36 67 38 C 57 40 43 40 33 38 C 29 36 26 28 28 20 Z" fill="#1e293b" stroke="url(#m_hyuga_gold)" strokeWidth="1" />
-        <circle cx="33" cy="28" r="1.2" fill="url(#m_hyuga_gold)" />
-        <circle cx="67" cy="28" r="1.2" fill="url(#m_hyuga_gold)" />
-        <line x1="38" y1="23" x2="48" y2="30" stroke="#000000" strokeWidth="1.2" strokeLinecap="round" />
-        <line x1="38.4" y1="23.4" x2="48.4" y2="30.4" stroke="#94a3b8" strokeWidth="0.5" strokeLinecap="round" />
-        <line x1="56" y1="24" x2="62" y2="32" stroke="#000000" strokeWidth="0.9" strokeLinecap="round" />
-        <line x1="56.4" y1="24.4" x2="62.4" y2="32.4" stroke="#cbd5e1" strokeWidth="0.4" strokeLinecap="round" />
-
-        {/* LAYER 5: Скульптурный 3D-символ клана */}
-        
-      <g filter="url(#m_hyuga_chisel)">
-        {Array.from({ length: 8 }).map((_, i) => {
-          const deg = i * 45;
-          return (
-            <g key={i} transform={`translate(50,50) rotate(${deg}) translate(0, -32)`}>
-              <line x1="-5" y1="-2" x2="5" y2="-2" stroke="url(#m_hyuga_gold)" strokeWidth="1.2" />
-              <line x1="-5" y1="0" x2="-1" y2="0" stroke="url(#m_hyuga_gold)" strokeWidth="1.2" />
-              <line x1="1" y1="0" x2="5" y2="0" stroke="url(#m_hyuga_gold)" strokeWidth="1.2" />
-              <line x1="-5" y1="2" x2="5" y2="2" stroke="url(#m_hyuga_gold)" strokeWidth="1.2" />
-            </g>
-          );
-        })}
-        <g transform="translate(50,50)">
-          <path d="M 0 -18 A 18 18 0 0 1 0 18 A 9 9 0 0 1 0 0 A 9 9 0 0 0 0 -18 Z" fill="#ffffff" />
-          <path d="M 0 -18 A 18 18 0 0 0 0 18 A 9 9 0 0 0 0 0 A 9 9 0 0 1 0 -18 Z" fill="#09090b" stroke="url(#m_hyuga_gold)" strokeWidth="1.2" />
-          <circle cx="0" cy="-9" r="2.5" fill="#09090b" />
-          <circle cx="0" cy="9" r="2.5" fill="#ffffff" />
-        </g>
-      </g>
-    
-
-        {/* LAYER 6: Центральное фотонное око со звездой-бликом (как в icon.png) */}
-        
-      <g transform="translate(50, 50)" filter="drop-shadow(0 0 8px #c084fc)">
-        <polygon points="0,-8 1.2,-1.5 8,0 1.2,1.5 0,8 -1.2,1.5 -8,0 -1.2,-1.5" fill="#ffffff" opacity="0.95" />
-        <polygon points="0,-4.5 0.8,-1 4.5,0 0.8,1 0,4.5 -0.8,1 -4.5,0 -0.8,-1" fill="#e9d5ff" opacity="0.75" transform="rotate(45)" />
-      </g>
-    
-
-        {/* LAYER 7: Двойной купольный софтбокс-блик стекла и контурный рефлекс */}
-        <ellipse cx="38" cy="34" rx="22" ry="12" fill="url(#m_hyuga_glint)" transform="rotate(-30 38 34)" pointerEvents="none" />
-        <circle cx="30" cy="25" r="3" fill="#ffffff" opacity="0.5" pointerEvents="none" />
-        <path d="M 68 76 C 76 68, 80 58, 80 48" stroke="#ffffff" strokeWidth="1" strokeLinecap="round" opacity="0.35" pointerEvents="none" />
-      </svg>
-    )
+      <img 
+        src="./clans/emblem_hyuga_mlbb.png" 
+        alt="Герб Хьюга (8 Триграмм Багуа & Дзюкэн)" 
+        className={`${className} object-contain pointer-events-none select-none drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)]`} 
+      />
+    ),
   },
   {
     id: 'emblem_tenrai',
@@ -556,6 +115,7 @@ export const CLAN_EMBLEMS = [
     glowColor: 'shadow-cyan-500/40',
     defaultMotto: 'Скорость мысли, удар небесного грома!',
     desc: 'Священный трезубец бога грома Райдзина с тремя барабанами Томоэ и высокочастотными разрядами Райтона.',
+    
     
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
@@ -676,6 +236,7 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Вода принимает любую форму и сокрушает скалы!',
     desc: 'Герб повелителей бездны: чеканный золотой обод, пенные гребни Водного Дракона Суйрюдан и лазурная жемчужина Аойгана.',
     
+    
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
         <defs>
@@ -787,6 +348,7 @@ export const CLAN_EMBLEMS = [
     glowColor: 'shadow-yellow-500/40',
     defaultMotto: 'В любой несокрушимой броне есть роковая трещина!',
     desc: 'Октаэдрическая призма анализа слабых мест клана Кинган: золотые призматические лучи и алмазное око прозрения.',
+    
     
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
@@ -902,6 +464,7 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Тень подчиняет тело, разум предвидит сотню ходов!',
     desc: 'Ветвистые золотые оленьи рога священного леса Нара с черным обсидиановым компасом Теневого подражания.',
     
+    
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
         <defs>
@@ -1013,6 +576,7 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Калории обращаются в сокрушительную мощь!',
     desc: 'Бронированный щит богатырей Акимичи: золотой каллиграфический кандзи 『食』 (Пища) и сияющие крылья бабочки чакры.',
     
+    
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
         <defs>
@@ -1120,6 +684,7 @@ export const CLAN_EMBLEMS = [
     glowColor: 'shadow-purple-500/40',
     defaultMotto: 'Чужой разум открыт перед истинным мастером!',
     desc: 'Священный цветок клевера Хаги: концентрические телепатические кольца Синтенсин но Дзюцу и ядро ментального проникновения.',
+    
     
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
@@ -1231,6 +796,7 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Тихий рой поглощает чакру без остатка.',
     desc: 'Хитиновый скарабей Кикайчу в золотой оправе с сотовой решеткой поглощения чакры.',
     
+    
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
         <defs>
@@ -1340,6 +906,7 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Два тела — одно сердце дикого зверя!',
     desc: 'Священные алые клыки на щеках шиноби Инузука с золотым оттиском лапы нинкена и диким огнем чакры.',
     
+    
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
         <defs>
@@ -1447,6 +1014,7 @@ export const CLAN_EMBLEMS = [
     glowColor: 'shadow-amber-500/40',
     defaultMotto: 'Листья Конохи взмывают в небо, огонь освещает деревню!',
     desc: 'Алмазный несокрушимый шест царя обезьян Энмы с 5 стихийными цветными сферами чакры.',
+    
     
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
@@ -1556,6 +1124,7 @@ export const CLAN_EMBLEMS = [
     glowColor: 'shadow-slate-400/40',
     defaultMotto: 'Тот, кто предает друзей — хуже мусора!',
     desc: 'Скрещенные фамильные клинки Белого Клыка Конохи (Хатакэ Сакумо) с искрящимся серебряным лезвием чакры Райтона.',
+    
     
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
@@ -1671,6 +1240,7 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Пока горят листья дерева, пламя озаряет деревню!',
     desc: 'Императорский герб лидеров Конохи: золотая шляпа Хокаге, священный кандзи 『火』 и ревущее вечное пламя Воли Огня.',
     
+    
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
         <defs>
@@ -1779,6 +1349,7 @@ export const CLAN_EMBLEMS = [
     glowColor: 'shadow-rose-500/50',
     defaultMotto: 'Безымянные тени, хранящие покой Конохи в ночи.',
     desc: 'Фарфоровая маска Лиса Кицунэ специального подразделения тайных операций Конохи с алыми ритуальными знаками.',
+    
     
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
@@ -1889,6 +1460,7 @@ export const CLAN_EMBLEMS = [
     defaultMotto: 'Мы — боги, пожинающие плоды миров во вселенной.',
     desc: 'Священные лунные рога прародителей чакры Ооцуцуки с золотым оком Риннегана и 9 томоэ.',
     
+    
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
         <defs>
@@ -1997,6 +1569,7 @@ export const CLAN_EMBLEMS = [
     glowColor: 'shadow-amber-600/50',
     defaultMotto: 'Песок защищает того, чье сердце познало любовь.',
     desc: 'Песчаная тыква Гаары Хётан с выгравированным алым кандзи 『愛』 (Любовь) и бурей золотого песка.',
+    
     
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
@@ -2108,6 +1681,7 @@ export const CLAN_EMBLEMS = [
     desc: 'Священный первородный герб Создателя и Архитектора мира шиноби (Кирилла). Синтезирует величайшие реликвии: рубиновый Гунбай Учиха, Спираль Удзумаки, Ветви Мокутона Сэндзю, 8 Триграмм Хьюга, барабаны Райдзина, 9 парящих сфер Гудодама и Око Ринне-Шарингана под золотой Короной Творца 『創世』.',
     isCreatorExclusive: true,
     developerEmail: 'askarovkiril5@gmail.com',
+    
     renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">
         <defs>

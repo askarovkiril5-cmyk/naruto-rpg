@@ -924,6 +924,99 @@ export function isDeveloperAccount(email) {
 export const PLAYER_FRAMES = [
 `;
 
+const MLBB_3D_FRAMES_MAP = {
+  frame_creator_genesis: {
+    src: './frames/frame_creator_genesis_mlbb.png',
+    width: '236%',
+    height: '236%',
+    transform: 'translate(-50%, -49.5%) translateZ(25px)',
+    auraBg: 'bg-gradient-to-r from-amber-500 via-rose-500 to-cyan-500',
+    extraVfx: `
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(35px)' }}
+        >
+          <div className="absolute top-[-21%] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-red-500/70 blur-[3px] animate-pulse" />
+        </div>
+    `
+  },
+  frame_hokage: {
+    src: './frames/frame_hokage_mlbb.png',
+    width: '218%',
+    height: '218%',
+    transform: 'translate(-50%, -50%) translateZ(25px)',
+    auraBg: 'bg-gradient-to-t from-red-600 via-amber-500 to-yellow-400',
+    extraVfx: `
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
+        >
+          <div className="absolute top-[-15%] left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-amber-400/80 blur-[2px] animate-pulse" />
+        </div>
+    `
+  },
+  frame_rinnegan: {
+    src: './frames/frame_rinnegan_mlbb.png',
+    width: '236%',
+    height: '236%',
+    transform: 'translate(-50%, -50%) translateZ(25px)',
+    auraBg: 'bg-gradient-to-tr from-purple-800 via-violet-600 to-indigo-900',
+    extraVfx: `
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
+        >
+          <div className="absolute top-[-22%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-purple-500/70 blur-[4px] animate-pulse" />
+        </div>
+    `
+  },
+  frame_sage: {
+    src: './frames/frame_sage_mlbb.png',
+    width: '224%',
+    height: '224%',
+    transform: 'translate(-50%, -50%) translateZ(25px)',
+    auraBg: 'bg-gradient-to-br from-emerald-600 via-amber-500 to-orange-600',
+    extraVfx: `
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
+        >
+          <div className="absolute top-[-18%] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-yellow-400/75 blur-[3px] animate-pulse" />
+        </div>
+    `
+  },
+  frame_susanoo: {
+    src: './frames/frame_susanoo_mlbb.png',
+    width: '236%',
+    height: '236%',
+    transform: 'translate(-50%, -50%) translateZ(25px)',
+    auraBg: 'bg-gradient-to-b from-fuchsia-600 via-purple-700 to-indigo-900',
+    extraVfx: `
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
+        >
+          <div className="absolute top-[-16%] left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-fuchsia-400/80 blur-[2px] animate-pulse" />
+        </div>
+    `
+  },
+  frame_sannin: {
+    src: './frames/frame_sannin_mlbb.png',
+    width: '215%',
+    height: '215%',
+    transform: 'translate(-50%, -50%) translateZ(25px)',
+    auraBg: 'bg-gradient-to-r from-emerald-700 via-amber-600 to-stone-800',
+    extraVfx: `
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
+        >
+          <div className="absolute bottom-[-10%] left-1/2 -translate-x-1/2 w-4 h-3 rounded-full bg-amber-500/70 blur-[3px] animate-pulse" />
+        </div>
+    `
+  }
+};
+
 FRAMES_DATA.forEach((f) => {
   code += `  // =========================================================================
   // ${f.tier}. ${f.name}
@@ -943,15 +1036,16 @@ FRAMES_DATA.forEach((f) => {
     ${f.isCreatorExclusive ? 'isCreatorExclusive: true,' : ''}
 `;
 
-  if (f.id === 'frame_creator_genesis') {
+  const mlbb3d = MLBB_3D_FRAMES_MAP[f.id];
+  if (mlbb3d) {
     code += `    renderFrame: (avatarContent, sizeClass = "w-16 h-16", extraBadge = null) => (
       <div 
         className={\`relative \${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group\`}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* 0. Фоновая космическая аура Творца */}
+        {/* 0. Фоновая аура */}
         <div 
-          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-amber-500 via-rose-500 to-cyan-500"
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none ${mlbb3d.auraBg}"
           style={{ transform: 'translateZ(-10px)' }}
         />
 
@@ -967,25 +1061,20 @@ FRAMES_DATA.forEach((f) => {
 
         {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
         <img 
-          src="./frames/frame_creator_genesis_mlbb.png"
-          alt="Genesis Creator 3D Frame"
+          src="${mlbb3d.src}"
+          alt="${f.name} 3D Frame"
           className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
             left: '50%', 
             top: '50%', 
-            width: '236%', 
-            height: '236%', 
-            transform: 'translate(-50%, -49.5%) translateZ(25px)' 
+            width: '${mlbb3d.width}', 
+            height: '${mlbb3d.height}', 
+            transform: '${mlbb3d.transform}' 
           }}
         />
 
-        {/* 3. Живой пульсирующий звездный рубин на короне */}
-        <div 
-          className="absolute inset-0 pointer-events-none overflow-visible"
-          style={{ transform: 'translateZ(35px)' }}
-        >
-          <div className="absolute top-[-21%] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-red-500/70 blur-[3px] animate-pulse" />
-        </div>
+        {/* 3. Живой световой блик/рубин */}
+        ${mlbb3d.extraVfx}
 
         {extraBadge}
       </div>

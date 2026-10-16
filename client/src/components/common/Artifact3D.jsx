@@ -241,14 +241,26 @@ export function ClanEmblem3D({
 
         {/* Корпус медальона */}
         <div 
-          className="p-2 sm:p-2.5 rounded-3xl bg-black/85 border shadow-2xl relative transition-transform duration-300"
-          style={{
-            borderColor: `${emblem.themeColor}90`,
-            boxShadow: `0 0 35px ${emblem.themeColor}50, inset 0 0 18px ${emblem.themeColor}35`,
-            transform: 'translateZ(15px)'
-          }}
+          className="relative transition-transform duration-300 flex items-center justify-center"
+          style={{ transform: 'translateZ(15px)' }}
         >
-          {emblem.renderSvg(sizeClass)}
+          {emblem.imageSrc ? (
+            <img 
+              src={emblem.imageSrc} 
+              alt={emblem.name} 
+              className={`${sizeClass} object-contain pointer-events-none select-none drop-shadow-[0_12px_28px_rgba(0,0,0,0.95)]`} 
+            />
+          ) : (
+            <div 
+              className="p-2 sm:p-2.5 rounded-3xl bg-black/85 border shadow-2xl relative"
+              style={{
+                borderColor: `${emblem.themeColor}90`,
+                boxShadow: `0 0 35px ${emblem.themeColor}50, inset 0 0 18px ${emblem.themeColor}35`
+              }}
+            >
+              {emblem.renderSvg(sizeClass)}
+            </div>
+          )}
         </div>
 
         {/* Навесной золотой картуш с кандзи */}

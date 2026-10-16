@@ -670,104 +670,45 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-emerald-700 via-amber-600 to-stone-800"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
           style={{ transform: 'translateZ(0px)' }}
         >
           {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
+          {/* Посадочная внутренняя тень фаски */}
+          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
         </div>
 
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_sannin_mlbb.png"
+          alt="Жабий Мудрец Горы Мёбоку 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '215%', 
+            height: '215%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик/рубин */}
+        
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_san_fire" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fef08a" />
-        <stop offset="35%" stopColor="#f97316" />
-        <stop offset="70%" stopColor="#ea580c" />
-        <stop offset="100%" stopColor="#7c2d12" />
-      </linearGradient>
-      <linearGradient id="fr_san_stone" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#a8a29e" />
-        <stop offset="40%" stopColor="#78716c" />
-        <stop offset="80%" stopColor="#44403c" />
-        <stop offset="100%" stopColor="#1c1917" />
-      </linearGradient>
+          <div className="absolute bottom-[-10%] left-1/2 -translate-x-1/2 w-4 h-3 rounded-full bg-amber-500/70 blur-[3px] animate-pulse" />
+        </div>
     
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      <rect x="-10" y="-10" width="120" height="120" rx="30" fill="none" stroke="#ea580c" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_san_fire)" 
-            strokeWidth="10" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="#fed7aa" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* ШЕДЕВРАЛЬНЫЙ АРТЕФАКТ: 3D Скульптурная голова Жабы Гамабунты с курительной трубкой кисэру (вынос 35px) */}
-      <g transform="translate(18, -34)" filter="drop-shadow(0 10px 18px rgba(0,0,0,0.98))">
-        {/* Базальт головы жабы */}
-        <ellipse cx="32" cy="22" rx="32" ry="19" fill="url(#fr_san_stone)" stroke="url(#fr_san_fire)" strokeWidth="2.6" />
-        
-        {/* Золотые выпуклые глаза с горизонтальными зрачками Мудреца */}
-        <circle cx="17" cy="12" r="8" fill="#fef08a" stroke="#713f12" strokeWidth="1.6" />
-        <line x1="10" y1="12" x2="24" y2="12" stroke="#000000" strokeWidth="3.2" strokeLinecap="round" />
-        <circle cx="47" cy="12" r="8" fill="#fef08a" stroke="#713f12" strokeWidth="1.6" />
-        <line x1="40" y1="12" x2="54" y2="12" stroke="#000000" strokeWidth="3.2" strokeLinecap="round" />
-        
-        {/* Пасть и бронзовая курительная трубка кисэру */}
-        <path d="M 14,29 Q 32,34 50,29" stroke="#0c0a09" strokeWidth="3.8" fill="none" strokeLinecap="round" />
-        <path d="M 46,28 L 68,19 L 70,10" stroke="#d97706" strokeWidth="3.8" fill="none" strokeLinecap="round" />
-        
-        {/* Анимированный поднимающийся дым из трубки */}
-        <circle cx="70" cy="5" r="4" fill="#ffffff" opacity="0.8">
-          <animate attributeName="r" values="3;7;10" dur="2.5s" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0.8;0.3;0" dur="2.5s" repeatCount="indefinite" />
-        </circle>
-      </g>
-
-      {/* Вздымающиеся языки пламени жабьего масла по бокам */}
-      <g transform="translate(-20, 34)" fill="url(#fr_san_fire)">
-        <path d="M 20,0 Q 0,14 10,30 Q -4,20 20,44 Z" />
-      </g>
-      <g transform="translate(100, 34)" fill="url(#fr_san_fire)">
-        <path d="M 0,0 Q 20,14 10,30 Q 24,20 0,44 Z" />
-      </g>
-
-      {/* Нижний раскаленный картуш 『油』 (Масло) */}
-      <g transform="translate(28, 82)" filter="drop-shadow(0 0 16px #ea580c)">
-        <rect x="0" y="0" width="44" height="22" rx="6" fill="#1c0502" stroke="url(#fr_san_fire)" strokeWidth="2.8" />
-        <text x="22" y="16" fill="#fed7aa" fontSize="15" fontWeight="900" fontFamily="serif" textAnchor="middle">油</text>
-      </g>
-    
-        </svg>
 
         {extraBadge}
       </div>
@@ -794,108 +735,45 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-b from-fuchsia-600 via-purple-700 to-indigo-900"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
           style={{ transform: 'translateZ(0px)' }}
         >
           {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
+          {/* Посадочная внутренняя тень фаски */}
+          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
         </div>
 
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_susanoo_mlbb.png"
+          alt="Астральный Шлем Сусаноо Войны 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '236%', 
+            height: '236%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик/рубин */}
+        
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_sus_amethyst" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="30%" stopColor="#d8b4fe" />
-        <stop offset="70%" stopColor="#9333ea" />
-        <stop offset="100%" stopColor="#3b0764" />
-      </linearGradient>
-      <linearGradient id="fr_sus_horn" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#f3e8ff" />
-        <stop offset="40%" stopColor="#a855f7" />
-        <stop offset="80%" stopColor="#581c87" />
-        <stop offset="100%" stopColor="#1e0538" />
-      </linearGradient>
-      <filter id="fr_sus_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="12" floodColor="#a855f7" floodOpacity="0.95" />
-      </filter>
+          <div className="absolute top-[-16%] left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-fuchsia-400/80 blur-[2px] animate-pulse" />
+        </div>
     
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      <rect x="-12" y="-12" width="124" height="124" rx="32" fill="none" stroke="#9333ea" strokeWidth="6" opacity="0.5" filter="blur(10px)" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_sus_amethyst)" 
-            strokeWidth="10.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="#e9d5ff" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* КУЛЬМИНАЦИЯ MLBB DEMONLORD: Массивные изогнутые рога шлема Они Тэнгу (вынос 42px!) */}
-      <g transform="translate(8, -42)" filter="drop-shadow(0 10px 22px rgba(0,0,0,0.98))">
-        {/* Левый рог Они */}
-        <path d="M 22,34 C 15,18 -8,-6 -18,-14 C -12,6 2,30 18,40 Z" fill="url(#fr_sus_horn)" stroke="#ffffff" strokeWidth="1.8" />
-        {/* Правый рог Они */}
-        <path d="M 62,34 C 69,18 92,-6 102,-14 C 96,6 82,30 66,40 Z" fill="url(#fr_sus_horn)" stroke="#ffffff" strokeWidth="1.8" />
-        
-        {/* Лобный титановый шлем Тэнгу */}
-        <polygon points="42,2 56,20 42,42 28,20" fill="url(#fr_sus_amethyst)" stroke="#ffffff" strokeWidth="2.2" />
-        
-        {/* Горящие желтые глаза демона Сусаноо */}
-        <circle cx="35" cy="22" r="3.2" fill="#facc15" filter="drop-shadow(0 0 8px #facc15)">
-          <animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite" />
-        </circle>
-        <circle cx="49" cy="22" r="3.2" fill="#facc15" filter="drop-shadow(0 0 8px #facc15)">
-          <animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite" />
-        </circle>
-      </g>
-
-      {/* Костяные реберные щиты Сусаноо по бокам */}
-      <g transform="translate(-22, 14)" fill="none" stroke="url(#fr_sus_amethyst)" strokeWidth="4" strokeLinecap="round" filter="url(#fr_sus_glow)">
-        <path d="M 22,0 C 2,8 2,24 22,30" />
-        <path d="M 22,26 C 0,34 0,50 22,56" />
-        <path d="M 22,52 C 2,60 2,76 22,82" />
-      </g>
-      <g transform="translate(100, 14)" fill="none" stroke="url(#fr_sus_amethyst)" strokeWidth="4" strokeLinecap="round" filter="url(#fr_sus_glow)">
-        <path d="M 0,0 C 20,8 20,24 0,30" />
-        <path d="M 0,26 C 22,34 22,50 0,56" />
-        <path d="M 0,52 C 20,60 20,76 0,82" />
-      </g>
-
-      {/* Нижний аметистовый картуш 『覇』 (Владычество) */}
-      <g transform="translate(28, 82)" filter="drop-shadow(0 0 16px #a855f7)">
-        <rect x="0" y="0" width="44" height="22" rx="6" fill="#140220" stroke="url(#fr_sus_amethyst)" strokeWidth="2.8" />
-        <text x="22" y="16" fill="#f3e8ff" fontSize="15" fontWeight="900" fontFamily="serif" textAnchor="middle">覇</text>
-      </g>
-    
-        </svg>
 
         {extraBadge}
       </div>
@@ -922,91 +800,45 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-br from-emerald-600 via-amber-500 to-orange-600"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
           style={{ transform: 'translateZ(0px)' }}
         >
           {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
+          {/* Посадочная внутренняя тень фаски */}
+          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
         </div>
 
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_sage_mlbb.png"
+          alt="Ветвистые Рога Мудреца 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '224%', 
+            height: '224%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик/рубин */}
+        
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_sage_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="25%" stopColor="#fef08a" />
-        <stop offset="60%" stopColor="#eab308" />
-        <stop offset="100%" stopColor="#854d0e" />
-      </linearGradient>
-      <linearGradient id="fr_sage_horn" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="40%" stopColor="#fef08a" />
-        <stop offset="80%" stopColor="#ca8a04" />
-        <stop offset="100%" stopColor="#422006" />
-      </linearGradient>
+          <div className="absolute top-[-18%] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-yellow-400/75 blur-[3px] animate-pulse" />
+        </div>
     
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      <rect x="-12" y="-12" width="124" height="124" rx="32" fill="none" stroke="#eab308" strokeWidth="6" opacity="0.5" filter="blur(10px)" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_sage_gold)" 
-            strokeWidth="10.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="#fef08a" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* Ветвистые золотые рога Дракона Сендзюцу (вынос 40px) */}
-      <g transform="translate(6, -40)" filter="drop-shadow(0 10px 18px rgba(0,0,0,0.95))">
-        {/* Левый ветвистый рог */}
-        <path d="M 26,34 C 20,14 -4,-4 -14,-10 C -10,2 4,18 12,24 C 2,14 -4,6 -8,4 C -4,14 8,28 22,38 Z" fill="url(#fr_sage_horn)" stroke="#ffffff" strokeWidth="1.6" />
-        {/* Правый ветвистый рог */}
-        <path d="M 62,34 C 68,14 92,-4 102,-10 C 98,2 84,18 76,24 C 86,14 92,6 96,4 C 92,14 80,28 66,38 Z" fill="url(#fr_sage_horn)" stroke="#ffffff" strokeWidth="1.6" />
-        {/* Центральный лотос бессмертия */}
-        <polygon points="44,10 55,26 44,42 33,26" fill="#10b981" stroke="#fde047" strokeWidth="2" />
-        <circle cx="44" cy="26" r="4" fill="#fef08a" />
-      </g>
-
-      {/* Оранжевые тени глаз Мудреца Сеннин-мода */}
-      <g fill="#ea580c" opacity="0.95">
-        <path d="M 0,34 Q -10,45 0,56 Z" />
-        <path d="M 100,34 Q 110,45 100,56 Z" />
-      </g>
-
-      {/* Нижний свиток природы и картуш 『仙』 (Мудрец) */}
-      <g transform="translate(28, 82)" filter="drop-shadow(0 0 16px #eab308)">
-        <rect x="0" y="0" width="44" height="22" rx="6" fill="#1c1202" stroke="url(#fr_sage_gold)" strokeWidth="2.8" />
-        <text x="22" y="16" fill="#fef08a" fontSize="15" fontWeight="900" fontFamily="serif" textAnchor="middle">仙</text>
-      </g>
-    
-        </svg>
 
         {extraBadge}
       </div>
@@ -1033,101 +865,45 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-tr from-purple-800 via-violet-600 to-indigo-900"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
           style={{ transform: 'translateZ(0px)' }}
         >
           {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
+          {/* Посадочная внутренняя тень фаски */}
+          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
         </div>
 
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_rinnegan_mlbb.png"
+          alt="Гравитация Шести Путей Риннегана 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '236%', 
+            height: '236%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик/рубин */}
+        
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_rin_nebula" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#f5d0fe" />
-        <stop offset="35%" stopColor="#c084fc" />
-        <stop offset="70%" stopColor="#7e22ce" />
-        <stop offset="100%" stopColor="#1e0538" />
-      </linearGradient>
-      <linearGradient id="fr_rin_rod" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#64748b" />
-        <stop offset="40%" stopColor="#1e293b" />
-        <stop offset="100%" stopColor="#020617" />
-      </linearGradient>
+          <div className="absolute top-[-22%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-purple-500/70 blur-[4px] animate-pulse" />
+        </div>
     
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      {/* Анимированные концентрические кольца гравитации Риннегана */}
-      <circle cx="50" cy="50" r="66" fill="none" stroke="#c084fc" strokeWidth="1.4" strokeDasharray="8 4" opacity="0.6">
-        <animate attributeName="r" values="64;68;64" dur="3s" repeatCount="indefinite" />
-      </circle>
-      <circle cx="50" cy="50" r="76" fill="none" stroke="#e879f9" strokeWidth="0.8" strokeDasharray="4 4" opacity="0.4" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_rin_nebula)" 
-            strokeWidth="10.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="#f0abfc" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* 6 выступающих черных штырей чакры (вынос 30px) */}
-      <g fill="url(#fr_rin_rod)" stroke="#c084fc" strokeWidth="1.6" filter="drop-shadow(0 4px 8px rgba(0,0,0,0.95))">
-        {/* Топ-лево */}
-        <polygon points="-12,-12 -4,-8 -16,14 -22,10" />
-        {/* Топ-право */}
-        <polygon points="112,-12 104,-8 116,14 122,10" />
-        {/* Середина-лево */}
-        <polygon points="-20,44 -8,46 -8,54 -20,56" />
-        {/* Середина-право */}
-        <polygon points="120,44 108,46 108,54 120,56" />
-        {/* Низ-лево */}
-        <polygon points="-12,112 -4,108 -16,86 -22,90" />
-        {/* Низ-право */}
-        <polygon points="112,112 104,108 116,86 122,90" />
-      </g>
-
-      {/* Верхнее гравитационное ядро Шинра Тенсей */}
-      <g transform="translate(30, -26)" filter="drop-shadow(0 0 18px #c084fc)">
-        <circle cx="20" cy="20" r="20" fill="#020617" stroke="url(#fr_rin_nebula)" strokeWidth="3.2" />
-        <circle cx="20" cy="20" r="12" fill="none" stroke="#c084fc" strokeWidth="1.6" />
-        <circle cx="20" cy="20" r="6" fill="none" stroke="#f0abfc" strokeWidth="1.6" />
-        <circle cx="20" cy="20" r="2.5" fill="#ffffff" />
-      </g>
-
-      {/* Нижний картуш 『六道』 (Шесть Путей) */}
-      <g transform="translate(24, 82)" filter="drop-shadow(0 0 16px #c084fc)">
-        <rect x="0" y="0" width="52" height="22" rx="6" fill="#0f011a" stroke="url(#fr_rin_nebula)" strokeWidth="2.8" />
-        <text x="26" y="16" fill="#f5d0fe" fontSize="13" fontWeight="900" fontFamily="serif" textAnchor="middle">六道</text>
-      </g>
-    
-        </svg>
 
         {extraBadge}
       </div>
@@ -1154,95 +930,45 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-t from-red-600 via-amber-500 to-yellow-400"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
           style={{ transform: 'translateZ(0px)' }}
         >
           {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
+          {/* Посадочная внутренняя тень фаски */}
+          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
         </div>
 
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_hokage_mlbb.png"
+          alt="Священный Венец Хокаге Листа 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '218%', 
+            height: '218%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик/рубин */}
+        
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_hok_crimson" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fca5a5" />
-        <stop offset="35%" stopColor="#ef4444" />
-        <stop offset="70%" stopColor="#b91c1c" />
-        <stop offset="100%" stopColor="#450a0a" />
-      </linearGradient>
-      <linearGradient id="fr_hok_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fef08a" />
-        <stop offset="50%" stopColor="#eab308" />
-        <stop offset="100%" stopColor="#713f12" />
-      </linearGradient>
+          <div className="absolute top-[-15%] left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-amber-400/80 blur-[2px] animate-pulse" />
+        </div>
     
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      <rect x="-12" y="-12" width="124" height="124" rx="32" fill="none" stroke="#ef4444" strokeWidth="6" opacity="0.5" filter="blur(10px)" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_hok_crimson)" 
-            strokeWidth="10.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_hok_gold)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* ШЕДЕВРАЛЬНЫЙ АРТЕФАКТ: Скульптурная Церемониальная Шляпа Хокаге (вынос 42px!) */}
-      <g transform="translate(10, -42)" filter="drop-shadow(0 10px 20px rgba(0,0,0,0.98))">
-        {/* Алое основание зонта шляпы */}
-        <polygon points="40,-4 -6,26 86,26" fill="url(#fr_hok_crimson)" stroke="#450a0a" strokeWidth="1.6" />
-        
-        {/* Белый центральный ромбовидный щит с кандзи Огня */}
-        <polygon points="40,0 18,26 62,26" fill="#ffffff" stroke="#94a3b8" strokeWidth="1.4" />
-        <text x="40" y="21" fill="#b91c1c" fontSize="18" fontWeight="900" fontFamily="serif" textAnchor="middle">火</text>
-        
-        {/* Спадающие белые полосы ткани плаща по бокам */}
-        <path d="M -6,26 L -16,42 L -4,40 Z" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1" />
-        <path d="M 86,26 L 96,42 L 84,40 Z" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1" />
-      </g>
-
-      {/* Огненные зубцы плаща Хокаге по бокам */}
-      <g transform="translate(-20, 38)" fill="url(#fr_hok_crimson)">
-        <polygon points="20,0 2,16 20,20 6,32 20,44" />
-      </g>
-      <g transform="translate(100, 38)" fill="url(#fr_hok_crimson)">
-        <polygon points="0,0 18,16 0,20 14,32 0,44" />
-      </g>
-
-      {/* Нижний золотой картуш Хокаге */}
-      <g transform="translate(28, 82)" filter="drop-shadow(0 0 16px #ef4444)">
-        <rect x="0" y="0" width="44" height="22" rx="6" fill="#1c0205" stroke="url(#fr_hok_gold)" strokeWidth="2.8" />
-        <text x="22" y="16" fill="#fca5a5" fontSize="15" fontWeight="900" fontFamily="serif" textAnchor="middle">火</text>
-      </g>
-    
-        </svg>
 
         {extraBadge}
       </div>
@@ -1269,7 +995,7 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* 0. Фоновая космическая аура Творца */}
+        {/* 0. Фоновая аура */}
         <div 
           className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-amber-500 via-rose-500 to-cyan-500"
           style={{ transform: 'translateZ(-10px)' }}
@@ -1288,7 +1014,7 @@ export const PLAYER_FRAMES = [
         {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
         <img 
           src="./frames/frame_creator_genesis_mlbb.png"
-          alt="Genesis Creator 3D Frame"
+          alt="👑 Венец Творца (Genesis Creator) 3D Frame"
           className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
             left: '50%', 
@@ -1299,13 +1025,15 @@ export const PLAYER_FRAMES = [
           }}
         />
 
-        {/* 3. Живой пульсирующий звездный рубин на короне */}
+        {/* 3. Живой световой блик/рубин */}
+        
         <div 
           className="absolute inset-0 pointer-events-none overflow-visible"
           style={{ transform: 'translateZ(35px)' }}
         >
           <div className="absolute top-[-21%] left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-red-500/70 blur-[3px] animate-pulse" />
         </div>
+    
 
         {extraBadge}
       </div>

@@ -3200,10 +3200,21 @@ export default function App() {
         userProfile={userProfile}
         currentAccount={currentAccount}
         onSaveProfile={(updated) => {
-          setUserProfile(updated);
-          try {
-            localStorage.setItem('naruto_user_profile', JSON.stringify(updated));
-          } catch (e) {}
+          setUserProfile(prev => {
+            const merged = { ...(prev || {}), ...updated };
+            try {
+              localStorage.setItem('naruto_user_profile', JSON.stringify(merged));
+            } catch (e) {}
+            return merged;
+          });
+          setCurrentAccount(prev => {
+            if (!prev) return prev;
+            const updatedAcc = { ...prev, ...updated };
+            try {
+              localStorage.setItem('naruto_google_accounts', JSON.stringify([updatedAcc]));
+            } catch (e) {}
+            return updatedAcc;
+          });
           handleSyncAccount({
             avatar: updated.avatar,
             frameId: updated.frameId

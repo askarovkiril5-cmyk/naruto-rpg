@@ -16,21 +16,33 @@ export default function AvatarFrameSelectorModal({
   currentAvatar,
   currentFrameId,
   userProfile,
+  currentAccount,
   onSaveCustomization,
   onSaveProfile
 }) {
-  const initialAvatar = currentAvatar || userProfile?.avatar || '🍥';
-  const initialFrameId = currentFrameId || userProfile?.frameId || 'frame_academy';
+  const profileToUse = userProfile || currentAccount;
+  const initialAvatar = currentAvatar || profileToUse?.avatar || '🍥';
+  const initialFrameId = currentFrameId || profileToUse?.frameId || 'frame_academy';
   const [selectedAvatar, setSelectedAvatar] = useState(initialAvatar);
   const [selectedFrameId, setSelectedFrameId] = useState(initialFrameId);
   const [activeCategory, setActiveCategory] = useState('all');
   const [customImageError, setCustomImageError] = useState('');
   const fileInputRef = useRef(null);
 
+  // Синхронизация при открытии модального окна
+  React.useEffect(() => {
+    if (isOpen) {
+      const av = currentAvatar || userProfile?.avatar || currentAccount?.avatar || '🍥';
+      const fr = currentFrameId || userProfile?.frameId || currentAccount?.frameId || 'frame_academy';
+      setSelectedAvatar(av);
+      setSelectedFrameId(fr);
+    }
+  }, [isOpen, currentAvatar, currentFrameId, userProfile?.avatar, userProfile?.frameId, currentAccount?.avatar, currentAccount?.frameId]);
+
   if (!isOpen) return null;
 
-  const isDev = isDeveloperAccount(userProfile?.email);
-  const activeFrame = getPlayerFrameById(selectedFrameId, userProfile);
+  const isDev = isDeveloperAccount(userProfile?.email || currentAccount?.email);
+  const activeFrame = getPlayerFrameById(selectedFrameId, userProfile || currentAccount);
 
   // Обработка загрузки файла с картинкой
   const handleFileUpload = (e) => {
@@ -268,20 +280,26 @@ export default function AvatarFrameSelectorModal({
                 if (activeCategory === 'special') return frame.category === 'special';
                 return true;
               }).map((frame) => {
-                const isDev = isDeveloperAccount(userProfile?.email || currentAccount?.email);
-                const isUnlocked = isDev || frame.checkUnlocked(userProfile);
-                const isEquipped = selectedFrameId === frame.id;
                 const isCreatorFrame = Boolean(frame.isCreatorExclusive);
+                const isUnlocked = isCreatorFrame ? isDev : Boolean(frame.checkUnlocked(userProfile));
+                const isEquipped = (userProfile?.frameId || currentAccount?.frameId || 'frame_academy') === frame.id;
+                const isSelected = selectedFrameId === frame.id;
 
                 return (
                   <div
                     key={frame.id}
-                    className={`p-4 rounded-3xl border transition-all duration-300 relative flex flex-col justify-between group ${
+                    onClick={() => {
+                      audioManager.playSfx('click');
+                      setSelectedFrameId(frame.id);
+                    }}
+                    className={`p-4 rounded-3xl border transition-all duration-300 relative flex flex-col justify-between group cursor-pointer ${
                       isEquipped
                         ? 'bg-gradient-to-b from-zinc-900 via-amber-950/40 to-zinc-900 border-amber-400 ring-2 ring-amber-400/50 shadow-xl shadow-amber-500/10'
+                        : isSelected
+                        ? 'bg-zinc-900 border-amber-400/80 ring-1 ring-amber-400/40 shadow-lg'
                         : isUnlocked
                         ? 'bg-zinc-900/80 border-white/10 hover:border-amber-400/50 hover:bg-zinc-900 shadow-md hover:shadow-lg hover:-translate-y-0.5'
-                        : 'bg-zinc-950/80 border-white/5 opacity-60'
+                        : 'bg-zinc-950/80 border-white/5 opacity-60 hover:opacity-85'
                     }`}
                   >
                     {/* 1. Подиум 3D-рамки сверху с безопасным пространством под 3D-элементы */}
@@ -296,7 +314,7 @@ export default function AvatarFrameSelectorModal({
                         avatarContent={renderAvatarContent(selectedAvatar)}
                         sizeClass="w-14 h-14 sm:w-16 sm:h-16"
                         interactive={true}
-                        idleFloat={isEquipped}
+                        idleFloat={isSelected || isEquipped}
                         maxTilt={15}
                       />
                     </div>
@@ -333,11 +351,7 @@ export default function AvatarFrameSelectorModal({
                       {/* Прогресс и кнопка надеть */}
                       <div className="pt-2 flex items-center justify-between gap-2 border-t border-white/5">
                         <span className={`text-xs font-mono ${isUnlocked ? 'text-emerald-400 font-bold' : 'text-zinc-400'}`}>
-                          {isDev && !frame.checkUnlocked(userProfile) ? (
-                            <span className="text-amber-400 font-bold">👑 Доступ Создателя</span>
-                          ) : (
-                            frame.progressText(userProfile)
-                          )}
+                          {frame.progressText(userProfile)}
                         </span>
 
                         {isUnlocked ? (
@@ -348,11 +362,19 @@ export default function AvatarFrameSelectorModal({
                           ) : (
                             <button
                               type="button"
-                              onClick={() => {
-                                audioManager.playSfx('click');
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                audioManager.playSfx('seal');
                                 setSelectedFrameId(frame.id);
+                                const saveFn = onSaveCustomization || onSaveProfile;
+                                if (saveFn) {
+                                  saveFn({
+                                    avatar: selectedAvatar,
+                                    frameId: frame.id
+                                  });
+                                }
                               }}
-                              className="text-xs font-bold text-zinc-100 hover:text-white bg-zinc-800 hover:bg-amber-600 px-3.5 py-1 rounded-full border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-sm hover:scale-105 active:scale-95"
+                              className="text-xs font-bold text-zinc-100 hover:text-white bg-amber-600 hover:bg-amber-500 px-3.5 py-1 rounded-full border border-amber-400/50 transition-all duration-200 cursor-pointer shadow-md hover:scale-105 active:scale-95"
                             >
                               Надеть
                             </button>

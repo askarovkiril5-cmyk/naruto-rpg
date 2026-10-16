@@ -22,6 +22,32 @@ const MODEL_PRIORITY_ORDER = [
 ];
 
 /**
+ * Преобразует выбранный UI-пресет/псевдоним модели в реальный эндпоинт Google Gemini API.
+ * Например, 'gemini-3.8-flash' транслируется в самый быстрый реальный продакшн-флагман 'gemini-2.0-flash'.
+ */
+function resolveActualGoogleModel(modelId) {
+  if (!modelId || typeof modelId !== 'string') return 'gemini-2.0-flash';
+  const clean = modelId.toLowerCase().replace(/^models\//, '').trim();
+
+  if (clean.includes('3.8') || clean.includes('3.0')) {
+    return 'gemini-2.0-flash';
+  }
+  if (clean.includes('2.5-pro')) {
+    return 'gemini-2.5-pro';
+  }
+  if (clean.includes('2.0-flash')) {
+    return 'gemini-2.0-flash';
+  }
+  if (clean.includes('1.5-pro')) {
+    return 'gemini-1.5-pro';
+  }
+  if (clean.includes('1.5-flash')) {
+    return 'gemini-1.5-flash';
+  }
+  return clean;
+}
+
+/**
  * Безопасная маскировка ключа для логов
  */
 function maskApiKey(key) {
@@ -173,5 +199,6 @@ module.exports = {
   MODEL_PRIORITY_ORDER,
   maskApiKey,
   fetchGeminiModels,
-  getFallbackModels
+  getFallbackModels,
+  resolveActualGoogleModel
 };

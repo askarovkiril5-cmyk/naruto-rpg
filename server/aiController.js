@@ -9,7 +9,7 @@ const path = require('path');
 const { generateCharacter } = require('./clanTemplates');
 const { resolve1v1TacticalBattle, resolve2v2TacticalBattle, ALL_JUTSU, getFighterTacticalCapabilities } = require('./tacticalCombatEngine');
 const rulesManager = require('./rulesManager');
-const { maskApiKey } = require('./geminiService');
+const { maskApiKey, resolveActualGoogleModel } = require('./geminiService');
 const storageManager = require('./storageManager');
 
 /**
@@ -113,7 +113,11 @@ ${redDescriptions}
 1. КАТЕГОРИЧЕСКИ СТРОГОЕ ПРАВИЛО ИМЕН: В литературном описании (narrative) и расчете (whySo) ты ОБЯЗАН называть шиноби ИСКЛЮЧИТЕЛЬНО по их реальным именам: ${players.map(p => `"${p.name}"`).join(', ')}. Запрещены слова "Боец 1", "Игрок 1"!
 2. КОМАНДНАЯ СИНЕРГИЯ И ТАКТИКА: Опиши парные взаимодействия! Поддерживает ли напарник своего союзника? Раздувает ли стихия Ветра пламя союзника? Спасает ли вовремя барьер или клон? Как распределились цели (две дуэли 1v1 или скоординированный фокус одной цели)?
 3. АВТОМАТИЧЕСКИЕ РЕАКТИВНЫЕ ТЕХНИКИ [Р], [М], [Г] (Раздел 7 правил): Если у бойца есть техники с пометками [Р] (контратака), [М] (уход с вектора) или [Г] (Кай / отражение), и его реакция позволяет спастись/парировать, АВТОМАТИЧЕСКИ примени их и спиши за них чакру!
-4. Напиши масштабный кинематографичный сюжет командного боя (3-4 абзаца).
+4. КАТЕГОРИЧЕСКИ ОБЯЗАТЕЛЬНЫЙ СТИЛЬ ЛИТЕРАТУРНОГО СЮЖЕТА (поле "narrative"):
+   - Номера техник ОБЯЗАТЕЛЬНО указывать в скобках: например, «Молниевый шаг (65)», «Суйтон: Режущий поток (89)», «Прыжок-атака (34)».
+   - Прямой расчет чакры в тексте: «Из X чакры на поддержку уходит Y. В резерве остаётся Z... Техника за W чакры. Остаток: ...».
+   - Реакция в миллисекундах и динамичный отсчет дистанции: «30 метров. 15 метров. 10. Пять метров. Идеальный момент настал.»
+   - При нехватке чакры техника срывается («искры гаснут, тело предаёт»), а при фатальном ударе/конце боя — жестокое добивание без цензуры по Разделу 7 («Бой окончен.»).
 5. В блоке "⚖ Почему так" детально обоснуй командный результат с формулами и скоростями.
 6. Рассчитай изменения чакры и ранения для каждого из участников.
 7. Ответ верни СТРОГО в формате валидного JSON (без оберток \`\`\`json):
@@ -159,7 +163,29 @@ ${formatFighterCard(p2, p2Action, `БОЕЦ 2 (Игрок 2: ${p2.name})`)}
 2. Разреши действия строго по принципам раздела 7 правил версии ${room.gameVersion} (приоритет скоростей, реакция, формулы столкновения техник, стихийные слабости, дистанция).
 3. АВТОМАТИЧЕСКОЕ СРАБАТЫВАНИЕ РЕАКТИВНЫХ ТЕХНИК [Р], [М], [Г] (Раздел 7 правил):
    Если у бойца в списке есть техники с пометками [Р] (контратака: #225-238, #251, Камуи, Аменотедзикара, Обратный разряд), [М] (контр-отступление: #1 Каварими, #7 Сюнсин, #9 Хирайсин, #239-245, Сюнрай шаг) или [Г] (Кай #4, #230, #236), и его реакция позволяет среагировать на атаку врага (время подлёта >= реакции в дальнем бою, или реакция <= 85мс в ближнем), ТЫ ОБЯЗАН САМ применить их в сюжете раунда и в расчете «⚖ Почему так», даже если игрок не писал их в действие! Спиши за них чакру и опиши спасение или контратаку!
-4. Напиши кинематографичный литературный сюжет раунда (2-3 абзаца).
+4. КАТЕГОРИЧЕСКИ ОБЯЗАТЕЛЬНЫЙ СТИЛЬ ЛИТЕРАТУРНОГО СЮЖЕТА (поле "narrative") — КИНОМАТОГРАФИЧНОСТЬ 1:1 ПО ОБРАЗЦУ:
+   Ты ОБЯЗАН писать художественное описание раунда строго по следующим правилам:
+   а) Органический подсчет чакры в тексте: Вплетай точный остаток чакры и стоимость техник/поддержек прямо в живой текст сюжета:
+      «Из 25 050 чакры на эту поддержку уходит 12 900. В резерве остаётся 12 150... Зеленоватая плёнка на клинке обходится ему в 4 000 чакры. Остаток: 8 150.»
+   б) Номера техник в круглых скобках: Каждую примененную технику обязательно сопровождай ее каноничным номером из списка 248 техник:
+      «Молниевый шаг (65)», «замедляющим ядом (155)», «Прыжком-атакой (34)», «Финальный рывок (Иккэн Хиссацу, 29)», «Суйтон: Режущий поток (89)».
+   в) Точная нервная реакция в миллисекундах и сенсорное чтение:
+      «Эффективная реакция ${p1.name} возвращается к невероятным 91 мс. Он безупречно видит расставленные на камне печати-ловушки и легко их огибает...»
+   г) Динамичный отсчет дистанции в метрах с лаконичной пунктуацией:
+      «${room.distance || 35} метров. 15 метров. 10. Пять метров. Идеальный момент настал.»
+   д) Драматичный сбой техники при нехватке чакры:
+      Если чакры не хватает на заявленную технику, опиши, как «искры Райтона лишь жалко вспыхивают и гаснут. Техника стоимостью X чакры не может быть запущена на жалких Y... тело предаёт его, оставляя стоять на месте с бесполезно занесённым оружием.»
+   е) Бой до смерти (Раздел 7 правил):
+      Если бой завершается или чакра одного из бойцов падает до нуля, победитель безжалостно и кроваво добивает поверженного в упор (рассечение пополам, вминание грудной клетки, испепеление). Заверши раунд отдельной строкой: «Бой окончен.»
+
+   ЗОЛОТОЙ ЭТАЛОН РАУНДА (ОБРАЗЕЦ ДЛЯ ПОДРАЖАНИЯ):
+   «Кровавый туман над ущельем начинает стремительно таять. Кирилл, чьи резервы подошли к критической черте, отменяет Киривакурэ и Кровавый режим, чтобы сэкономить чакру. Густая красная мгла спадает, оставляя лишь шум водопада. Кирилл поддерживает только Покров чакры и свои три додзюцу. Из 25 050 чакры на эту поддержку уходит 12 900. В резерве остаётся 12 150. Выжидая, Кирилл покрывает лезвие катаны замедляющим ядом (155). Зеленоватая плёнка на клинке обходится ему в 4 000 чакры. Остаток: 8 150. Кирилл встаёт в глухую стойку на плече статуи, сжимая рукоять.
+   Вова срывается с места. Боль в покалеченной левой руке отзывается при каждом шаге, но теперь его Ринненган свободен от влияния Кровавого тумана. Эффективная реакция Вовы возвращается к невероятным 91 мс. Он безупречно видит расставленные на камне печати-ловушки и легко их огибает, стремительно сокращая дистанцию в 45 метров.
+   15 метров. 10. Пять метров. Идеальный момент настал. Кирилл направляет чакру в ноги, чтобы активировать Молниевый шаг (65) и пронзить Вову насквозь в момент сближения. Но искры Райтона лишь жалко вспыхивают и гаснут. Техника стоимостью 12 000 чакры не может быть запущена на жалких 8 150. В тот самый миг, когда Кирилл должен был исчезнуть во вспышке молнии и нанести смертельный удар, его тело предаёт его, оставляя стоять на месте с бесполезно занесённой катаной.
+   Для гения уровня Вовы эта заминка — абсолютный подарок. Именно в этот момент, когда Кирилл рассчитывал на свой рывок, Вова обрушивается на него сверху с Прыжком-атакой (34). Тяжёлый удар пробивает ослабленный и неуклюжий блок отравленной катаны, выбивая Кирилла из равновесия. Не давая врагу опомниться ни на миллисекунду, Вова вкладывает почти всю оставшуюся энергию в Финальный рывок (Иккэн Хиссацу, 29). Мощнейший пробивной удар А-ранга вминает грудную клетку Кирилла, сокрушая сердце.
+   Вова прекрасно знает, что перед ним не клон. И он завершает начатое. Взмах здоровой правой рукой — и Суйтон: Режущий поток (89) вырывается в упор. Узкая водяная струя под колоссальным давлением безжалостно разрезает изувеченное тело Кирилла пополам. Обе половины с глухим стуком падают на древний камень статуи.
+   Бой окончен.»
+
 5. В КОНЦЕ литературного сюжета (narrative) ОБЯЗАТЕЛЬНО выведи каноничный статус-блок по образцу:
    ════ ТЕКУЩИЙ СТАТУС БОЙЦОВ ПОСЛЕ РАУНДА ════
    🥋 ${p1.name}: Чакра ... (потрачено в раунде: ..., за бой: ...) / Скорость ... м/с (бег ... м / шаг+удар ... м) / Реакция ... мс (Предвидение ...%) / Ранения: ... / Активные режимы и глаза: ...
@@ -191,51 +217,63 @@ async function callLlmApi(systemPrompt, userPrompt, room) {
   const geminiKey = room?.customApiKey || process.env.GEMINI_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
 
-  // Вариант А: Google Gemini API (gemini-2.5-pro / gemini-1.5-pro / gemini-2.0-flash / gemini-1.5-flash)
+  // Вариант А: Google Gemini API (gemini-2.0-flash / gemini-2.5-pro / gemini-1.5-flash / gemini-1.5-pro)
   // Google AI Studio API ключи имеют префикс 'AIzaSy'
   if (geminiKey && geminiKey.startsWith('AIzaSy')) {
-    const modelName = room?.activeModel || process.env.GEMINI_MODEL || 'gemini-2.5-pro';
-    console.log(`[AI Controller] Отправка запроса в Gemini API (${modelName}, ключ: ${maskApiKey(geminiKey)})...`);
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
+    const rawModelName = room?.activeModel || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+    const primaryModel = resolveActualGoogleModel(rawModelName);
+    const candidateModels = [
+      primaryModel,
+      'gemini-2.0-flash',
+      'gemini-1.5-flash',
+      'gemini-1.5-pro'
+    ];
+    const uniqueCandidates = [...new Set(candidateModels)];
 
-    const payload = {
-      systemInstruction: {
-        parts: [{ text: systemPrompt }]
-      },
-      contents: [
-        {
-          role: 'user',
-          parts: [{ text: userPrompt }]
+    for (const modelName of uniqueCandidates) {
+      console.log(`[AI Controller] Отправка запроса в Gemini API (${modelName}, UI-пресет: ${rawModelName}, ключ: ${maskApiKey(geminiKey)})...`);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
+
+      const payload = {
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: userPrompt }]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.6
         }
-      ],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.6
-      }
-    };
+      };
 
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
 
-      if (!response.ok) {
-        const errText = await response.text();
-        console.warn(`[AI Controller] Gemini API (${modelName}) вернул статус ${response.status}: ${errText}. Переключение на тактический движок...`);
-        return generateSimulatedResolution(systemPrompt, userPrompt, room);
+        if (response.ok) {
+          const data = await response.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (rawText) {
+            console.log(`[AI Controller] Успешный вердикт от Gemini API (${modelName})!`);
+            return JSON.parse(cleanJsonString(rawText));
+          }
+        } else {
+          const errText = await response.text();
+          console.warn(`[AI Controller] Gemini API (${modelName}) вернул статус ${response.status}: ${errText}. Пробуем следующую доступную модель...`);
+        }
+      } catch (apiErr) {
+        console.warn(`[AI Controller] Ошибка сети при вызове Gemini API (${modelName}): ${apiErr.message}`);
       }
-
-      const data = await response.json();
-      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (rawText) {
-        return JSON.parse(cleanJsonString(rawText));
-      }
-    } catch (apiErr) {
-      console.warn(`[AI Controller] Ошибка сети при вызове Gemini API (${modelName}): ${apiErr.message}. Используется тактический движок.`);
-      return generateSimulatedResolution(systemPrompt, userPrompt, room);
     }
+    console.warn('[AI Controller] Все онлайн-кандидаты Gemini исчерпаны. Переключение на встроенный тактический движок...');
+    return generateSimulatedResolution(systemPrompt, userPrompt, room);
   } else if (geminiKey) {
     console.log(`[AI Controller] GEMINI_API_KEY имеет сессионный формат (${maskApiKey(geminiKey)}). Используется встроенный тактический движок правил v0.3.3.`);
   }
@@ -493,49 +531,73 @@ async function resolveRound(room) {
   };
 }
 
-// Список каноничных ландшафтов из Раздела 5 правил игры
+/// Список каноничных ландшафтов из Раздела 5 правил игры
 const TERRAINS = [
   {
-    name: 'Лес Конохи',
+    id: 'forest',
+    name: 'Вековой Лес Конохи',
+    startDistance: 30,
     modifiers: 'Огонь +15% к силе, изобилие естественных укрытий, кроны деревьев мешают крупным техникам',
     description: 'Вековой исполинский массив Страны Огня. Кроны вековых сосен и дубов переплетаются высоко над головой, отбрасывая причудливую вязь теней на замшелую землю. Воздух напоен запахом хвои, влажной коры и сырой земли. Сквозь листву бьют косые лучи полуденного солнца, а массивные древесные стволы шириной в несколько обхватов служат естественными укрытиями от метательного оружия и стихийных снарядов.'
   },
   {
+    id: 'valley',
     name: 'Долина Завершения',
+    startDistance: 40,
     modifiers: 'Вода +25% к силе и −20% расхода чакры (водопад), скалистый рельеф даёт трехуровневые укрытия',
     description: 'Легендарное ущелье с колоссальными каменными изваяниями Хаширамы Сенджу и Мадары Учихи, застывшими в вечном противостоянии над грохочущей бездной. Бурные потоки реки низвергаются с головокружительной высоты в пенную чашу озера, поднимая густую водяную взвесь и радужные блики. Подножия гигантских статуй и острые базальтовые уступы создают идеальное многоуровневое поле битвы.'
   },
   {
+    id: 'desert',
     name: 'Пустыня Страны Ветра',
+    startDistance: 50,
     modifiers: 'Ветер +20% к силе, Вода −30% к силе и +50% расхода, открытая видимость во всех направлениях',
     description: 'Бескрайнее море раскаленных золотых барханов под безжалостным зенитным солнцем Сунагакуре. Горячий порывистый ветер взметает мириады колких песчинок, затрудняя дыхание. Видимость простирается на многие километры вокруг, однако зыбкий сыпучий песок под ногами гасит инерцию резких рывков и лишает бойцов надежных укрытий.'
   },
   {
+    id: 'coast',
     name: 'Побережье Страны Воды',
+    startDistance: 45,
     modifiers: 'Вода +30% к силе и −30% расхода, Молния +10% (проводимость соленой воды)',
     description: 'Мрачное скалистое побережье с черными базальтовыми рифами, омываемыми пенными холодными волнами океана. Соленый сырой бриз несет рваные клочья белесого тумана, оседающего росой на одежде. Мокрая почва и бесконечные запасы открытой воды делают это место смертоносным для противников стихии Воды и многократно усиливают разряды молний.'
   },
   {
+    id: 'canyon',
     name: 'Скалистый каньон Страны Земли',
+    startDistance: 35,
     modifiers: 'Земля +30% к силе и −20% расхода, узкие каменные проходы ограничивают масштабные техники',
     description: 'Глубокий разлом в вековых пластах гранита и сланца. Монолитные каменные утесы отвесно вздымаются на десятки метров ввысь, создавая узкий каменный лабиринт с острыми валунами и естественными каменными террасами. Эхо малейшего шага гулко разносится меж скал, предупреждая о любом движении.'
   },
   {
+    id: 'rain',
     name: 'Дождливый Амегакурэ',
+    startDistance: 35,
     modifiers: 'Молния +25% (Кирин доступен), Вода +15%, Огонь −25%',
     description: 'Индустриальные крыши и мокрые подвесные мосты Деревни Скрытого Дождя. Свинцовые тучи непрерывно изливают холодные струи дождя на стальные трубы и бетонные плиты. Грозовой фронт висит низко над головой, наполняя воздух озоном и электрическим гулом, создавая непревзойденные условия для мощнейших техник Райтона.'
   },
   {
+    id: 'snow',
     name: 'Снежное поле Страны Железа',
+    startDistance: 40,
     modifiers: 'Физическая Скорость всех −10%, Огонь −15%, отчетливо видны следы и траектории',
     description: 'Безмолвная замерзшая равнина, укрытая глубоким слоем скрипучего серебристого снега. Ледяной северный ветер обжигает дыхание и развевает полы плащей. Каждый шаг оставляет глубокие вмятины в сугробах, сводя на нет бесшумное перемещение и требуя от шиноби максимальной концентрации при балансировке чакры на стопах.'
   },
   {
+    id: 'arena',
     name: 'Пустошь-полигон',
+    startDistance: 45,
     modifiers: 'Нейтральная зона: без модификаторов, абсолютно ровный рельеф, отсутствие укрытий',
     description: 'Широкая выжженная арена древнего тренировочного полигона. Твердая утрамбованная земля, испещренная следами былых битв, и полное отсутствие каких-либо преград. Здесь нет места случайностям: исход дуэли определит лишь чистая скорость, тактический расчет и мастерство управления чакрой.'
   }
 ];
+
+/**
+ * Получить случайный ландшафт из 8 каноничных арен (Раздел 5 правил игры)
+ */
+function getRandomTerrain() {
+  const t = TERRAINS[Math.floor(Math.random() * TERRAINS.length)];
+  return { ...t };
+}
 
 /**
  * 4. Генерация масштабного стартового сообщения ИИ с описанием местности и системным обращением
@@ -544,14 +606,15 @@ const TERRAINS = [
  */
 async function generateOpeningScene(room) {
   if (!room.terrain) {
-    room.terrain = TERRAINS[Math.floor(Math.random() * TERRAINS.length)];
+    room.terrain = getRandomTerrain();
+    room.distance = room.terrain.startDistance || 35;
   }
 
   const players = Array.from(room.players.values());
   const p1 = players[0] || { name: 'Шиноби 1', character: { clan: 'Коноха' } };
   const p2 = players[1] || { name: 'Шиноби 2', character: { clan: 'Суна' } };
 
-  const startDistance = room.distance || 35;
+  const startDistance = room.distance || room.terrain.startDistance || 35;
   const isTactical = room.gameVersion === '0.3.3';
   const mandatoryInstruction = 'Пожалуйста, выберите 30 техник для боя перед вашим первым ходом.';
 
@@ -562,38 +625,53 @@ async function generateOpeningScene(room) {
     try {
       const systemInstruction = room.systemPrompt || loadPromptForVersion(room.gameVersion);
       const userPrompt = `
-ТЫ — ВЕДУЩИЙ (GAME MASTER) ТАКТИЧЕСКОЙ ТЕКСТОВОЙ ИГРЫ ПО НАРУТО.
+ТЫ — ВЕДУЩИЙ (GAME MASTER) ТАКТИЧЕСКОЙ ТЕКСТОВОЙ ИГРЫ ПО НАРУТО (ПРАВИЛА 0.3.2 / 0.3.3).
 Создай масштабное, эпичное и кинематографичное вступительное описание начала дуэли (3-4 подробных художественных абзаца):
-- Сгенерированная арена: "${room.terrain.name}". Модификаторы: "${room.terrain.modifiers}".
-- Погода, звуки, визуальные эффекты и окружение: ${room.terrain.description}
+- Сгенерированная каноничная арена (Раздел 5): "${room.terrain.name}". Модификаторы тактической физики: "${room.terrain.modifiers}".
+- Погода, звуки, свет, запахи и тактильное окружение: ${room.terrain.description}
 - Два бойца готовы к схватке:
   * Боец 1: ${p1.name} (Клан: ${p1.character?.clan || 'Шиноби'}, Геном: ${p1.character?.kekkeiGenkai || 'Отсутствует'}, Стихии: ${(p1.character?.elements || []).join(', ')})
   * Боец 2: ${p2.name} (Клан: ${p2.character?.clan || 'Шиноби'}, Геном: ${p2.character?.kekkeiGenkai || 'Отсутствует'}, Стихии: ${(p2.character?.elements || []).join(', ')})
 - Начальная дистанция: ровно ${startDistance} метров (зона дальней/средней дистанции [С]/[Д]).
-- Опиши психологическое напряжение, подготовку шиноби, колыхание протекторов, фокусировку чакры.
+- Опиши психологическое напряжение, подготовку шиноби, колыхание протекторов, фокусировку чакры, пальцы на рукоятях оружия.
 - В САМОМ КОНЦЕ ответа обязательно отдельным абзацем напиши СТРОГО следующее системное обращение:
 "${mandatoryInstruction}"
 `;
       if (geminiKey) {
-        const modelName = room?.activeModel || process.env.GEMINI_MODEL || 'gemini-2.5-pro';
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
-        const payload = {
-          contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }] }],
-          generationConfig: { temperature: 0.7 }
-        };
-        const resp = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          let txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (txt) {
-            if (!txt.includes(mandatoryInstruction)) {
-              txt = txt.trim() + `\n\n📜 ${mandatoryInstruction}`;
+        const rawModelName = room?.activeModel || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+        const primaryModel = resolveActualGoogleModel(rawModelName);
+        const candidateModels = [
+          primaryModel,
+          'gemini-2.0-flash',
+          'gemini-1.5-flash',
+          'gemini-1.5-pro'
+        ];
+        const uniqueCandidates = [...new Set(candidateModels)];
+
+        for (const modelName of uniqueCandidates) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiKey}`;
+            const payload = {
+              contents: [{ role: 'user', parts: [{ text: `${systemInstruction}\n\n${userPrompt}` }] }],
+              generationConfig: { temperature: 0.7 }
+            };
+            const resp = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+            if (resp.ok) {
+              const data = await resp.json();
+              let txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (txt) {
+                if (!txt.includes(mandatoryInstruction)) {
+                  txt = txt.trim() + `\n\n📜 ${mandatoryInstruction}`;
+                }
+                return txt;
+              }
             }
-            return txt;
+          } catch (mErr) {
+            console.warn(`[AI Controller] Ошибка открытия сцены через ${modelName}:`, mErr.message);
           }
         }
       } else if (openaiKey) {
@@ -674,6 +752,7 @@ module.exports = {
   buildRoundPrompts,
   resolveRound,
   generateOpeningScene,
+  getRandomTerrain,
   TERRAINS
 };
 

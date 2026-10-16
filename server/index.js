@@ -390,21 +390,22 @@ function buildRoomState(room) {
 function getOrCreateRoom(roomId) {
   if (!rooms.has(roomId)) {
     const defaultVersion = '0.3.3';
+    const initialTerrain = aiController.getRandomTerrain();
     rooms.set(roomId, {
       roomId,
       hostId: null,
       hostPlayerId: null,
       gameVersion: defaultVersion,
       battleMode: '1v1', // '1v1' | '2v2'
-      activeModel: 'gemini-2.5-pro',
+      activeModel: 'gemini-2.0-flash',
       customApiKey: null,
       systemPrompt: aiController.loadPromptForVersion(defaultVersion), // Предзагрузка правил
       status: 'LOBBY',
       players: new Map(),
       pendingActions: new Map(),
       roundNumber: 1,
-      distance: 35, // Стартовая дистанция в метрах
-      terrain: { name: 'Долина Завершения', details: 'Бурный водопад, скалы и монументы древних шиноби' },
+      distance: initialTerrain.startDistance || 35, // Стартовая дистанция в метрах по Разделу 5
+      terrain: initialTerrain,
       chronicle: [],
       isResolving: false,
     });
@@ -961,9 +962,10 @@ io.on('connection', (socket) => {
         }
       }
 
+      room.terrain = aiController.getRandomTerrain();
       room.status = 'BATTLE';
       room.roundNumber = 1;
-      room.distance = 35;
+      room.distance = room.terrain.startDistance || 35;
       room.pendingActions.clear();
       room.systemPrompt = aiController.loadPromptForVersion(room.gameVersion);
 
@@ -1101,9 +1103,10 @@ io.on('connection', (socket) => {
       };
       room.players.set(botPlayerId, botPlayer);
 
+      room.terrain = aiController.getRandomTerrain();
       room.status = 'BATTLE';
       room.roundNumber = 1;
-      room.distance = 35;
+      room.distance = room.terrain.startDistance || 35;
       room.pendingActions.clear();
       room.isResolving = false;
       room.isBotBattle = true;

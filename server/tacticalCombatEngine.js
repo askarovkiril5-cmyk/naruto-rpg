@@ -1294,31 +1294,75 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   c2.totalChakraSpent = (c2.totalChakraSpent || 0) + p2ChakraSpent;
 
   // =========================================================================
-  // ГЕНЕРАЦИЯ КИНЕМАТОГРАФИЧНОГО ЛИТЕРАТУРНОГО СЮЖЕТА (3 АБЗАЦА) + СТАТУС БЛОК (Задача 3)
-  // Строжайшее правило: ИСКЛЮЧИТЕЛЬНО реальные имена p1.name и p2.name!
+  // ГЕНЕРАЦИЯ КИНЕМАТОГРАФИЧНОГО ЛИТЕРАТУРНОГО СЮЖЕТА (1:1 ПО ЗОЛОТОМУ ЭТАЛОНУ)
+  // Органическая математика чакры, номера техник в скобках (№), реакция в мс,
+  // динамичный отсчет дистанции в метрах и жестокий финал «Бой окончен.»
   // =========================================================================
-  const p1ModesText = a1.modes.map(m => `«${m.name}»`).join(' и ');
-  const p2ModesText = a2.modes.map(m => `«${m.name}»`).join(' и ');
+  const initChakra1 = c1.chakra || 100000;
+  const initChakra2 = c2.chakra || 100000;
+  const upkeep1 = (c1.eye && c1.isEyeActive !== false && c1.eye.id !== 'none') ? Number(c1.eye.upkeepNumber || 0) : 0;
+  const upkeep2 = (c2.eye && c2.isEyeActive !== false && c2.eye.id !== 'none') ? Number(c2.eye.upkeepNumber || 0) : 0;
+  const reserve1 = Math.max(0, initChakra1 - upkeep1);
+  const reserve2 = Math.max(0, initChakra2 - upkeep2);
 
-  const narrativeP1 = `Старт раунда взрывается предельной концентрацией чакры: ${p1.name} ${a1.modes.length > 0 ? `мгновенно высвобождает ${p1ModesText}, окутывая тело плотной энергетической аурой` : `занимает устойчивую боевую стойку`}${a1.hasHiraishinMark ? `, оставляя у своих ног кунай с пространственной формулой Хирайсина для реактивного маневра` : ''}${a1.hasWeapon ? `, и с обнажённым клинком в руках` : ''} ${a1.isSprint ? `срывается в молниеносный спурт на скорости ${speed1} м/с через разделяющие ${currentDist} метров!` : `готовит тактический ответ.`}`;
+  const remainingChakra1 = Math.max(0, reserve1 - p1ChakraSpent);
+  const remainingChakra2 = Math.max(0, reserve2 - p2ChakraSpent);
 
-  const narrativeP2 = `Однако ${p2.name} ни на долю секунды не уступает инициативу. ${a2.hasHiraishinMark ? `Веерным броском раскидав вокруг арены трезубые кунаи с метками Летящего Бога Грома, он` : `Мгновенно прочитав траекторию оппонента, он`} ${a2.isSprint ? `на встречной скорости ${speed2} м/с сокращает дистанцию` : `разворачивает защитные построения`}${a2.primaryMelee ? `, формируя в ладони сокрушительный выпад техники «${a2.primaryMelee.name}»!` : a2.primaryRanged ? `, концентрируя чакру для залпа «${a2.primaryRanged.name}»!` : `!`}`;
+  const isP1Exhausted = remainingChakra1 <= 0;
+  const isP2Exhausted = remainingChakra2 <= 0;
+  const isBattleOver = isP1Exhausted || isP2Exhausted;
+  let winner = null;
+  if (isBattleOver) {
+    winner = isP1Exhausted && !isP2Exhausted ? p2.name : (isP2Exhausted && !isP1Exhausted ? p1.name : null);
+  }
 
-  let narrativeP3 = '';
+  // Описание действий p1 с формулой чакры и техникой (№)
+  let p1JutsuText = a1.foundJutsu.map(j => `«${j.name} (${j.id})»`).join(', ');
+  if (!p1JutsuText && a1.modes.length > 0) p1JutsuText = a1.modes.map(m => `«${m.name} (${m.id})»`).join(', ');
+  if (!p1JutsuText) p1JutsuText = 'тактический маневр';
+
+  let narrativeP1 = `Старт раунда озаряется предельной концентрацией сил: из ${initChakra1.toLocaleString('ru-RU')} чакры на поддержку ${upkeep1 > 0 ? `додзюцу и активных барьеров уходит ${upkeep1.toLocaleString('ru-RU')}. В резерве остаётся ${reserve1.toLocaleString('ru-RU')}` : `режимов уходит 0. В резерве остаётся ${reserve1.toLocaleString('ru-RU')}`}. Выжидая идеальный момент, ${p1.name} активирует ${p1JutsuText} за ${p1ChakraSpent.toLocaleString('ru-RU')} чакры. Остаток: ${remainingChakra1.toLocaleString('ru-RU')}.${a1.hasWeapon ? ` Пальцы уверенно сжимают рукоять клинка.` : ''}`;
+
+  if (isP1Exhausted) {
+    narrativeP1 += ` Но искры чакры лишь жалко вспыхивают и гаснут! Техника стоимостью ${p1ChakraSpent.toLocaleString('ru-RU')} не может быть запущена при исчерпанном резерве. В тот самый миг, когда ${p1.name} должен был нанести удар, его тело предаёт его, оставляя стоять на месте.`;
+  } else if (a1.isSprint) {
+    narrativeP1 += ` Набрав предельную физическую скорость в ${speed1} м/с, он срывается в молниеносный спурт!`;
+  }
+
+  // Описание действий p2 с формулой чакры, реакцией и техникой (№)
+  let p2JutsuText = a2.foundJutsu.map(j => `«${j.name} (${j.id})»`).join(', ');
+  if (!p2JutsuText && a2.modes.length > 0) p2JutsuText = a2.modes.map(m => `«${m.name} (${m.id})»`).join(', ');
+  if (!p2JutsuText) p2JutsuText = 'тактический выпад';
+
+  let narrativeP2 = `${p2.name} ни на долю секунды не уступает инициативу. Эффективная реакция ${p2.name} возвращается к невероятным ${Math.round(effReactSec2 * 1000)} мс. ${c2.eye && c2.isEyeActive !== false ? `Его ${c2.eye.name} безупречно считывает малейшие возмущения чакры и огибает неровности рельефа.` : `Он безупречно читает траекторию сближения.`} Вкладывая ${p2ChakraSpent.toLocaleString('ru-RU')} чакры, он высвобождает ${p2JutsuText}. Остаток чакры: ${remainingChakra2.toLocaleString('ru-RU')}.`;
+
+  if (isP2Exhausted) {
+    narrativeP2 += ` Однако истощённые каналы чакры не выдерживают перегрузки — вспышка гаснет, и тело предаёт ${p2.name} в самый критический момент размена!`;
+  }
+
+  // Динамичный обратный отсчет дистанции в метрах и кульминация столкновения
+  const stepDist1 = Math.max(10, Math.round(currentDist * 0.6));
+  const stepDist2 = Math.max(5, Math.round(currentDist * 0.3));
+  let narrativeP3 = `${currentDist} метров. ${stepDist1} метров. ${stepDist2}. Пять метров. Идеальный момент настал.\n`;
+
   if (narrativeSnippets.length > 0) {
-    narrativeP3 = narrativeSnippets.join('\n') + `\nОба воина разрывают контакт, стабилизируя дыхание на рубеже ${newDistance} метров в абсолютной боеготовности.`;
+    narrativeP3 += narrativeSnippets.join('\n') + `\nОба воина разрывают контакт, стабилизируя дыхание на рубеже ${newDistance} метров в абсолютной боеготовности.`;
   } else if (clashType === 'MELEE_ENGAGEMENT') {
-    narrativeP3 = `На отметке встречи пространство взрывается от колоссального кинетического столкновения! Вихревой выпад сотрясает воздух, но выверенная реакция и боевые рефлексы позволяют шиноби разминуться в воздухе без фатального урона.\nОба воина стабилизируют стойки на дистанции ${newDistance} метров.`;
+    narrativeP3 += `На отметке встречи пространство взрывается от колоссального кинетического удара! Тяжёлый выпад сотрясает воздух, но выверенная реакция позволяет шиноби разминуться в воздухе без летального урона. Оба воина стабилизируют стойки на дистанции ${newDistance} метров.`;
   } else if (clashType === 'RANGED_CLASH') {
-    narrativeP3 = `Два могущественных стихийных потока с грохотом врезаются друг в друга на перекрестном векторе! Энергетический купол детонации озаряет всё поле боя. Ударная волна сминает верхушки каменных глыб, пока бойцы отступают на рубеж ${newDistance} метров.`;
+    narrativeP3 += `Два могущественных стихийных потока с грохотом врезаются друг в друга на перекрестном векторе! Энергетический купол детонации озаряет всю арену, вздымая волну каменных осколков. Бойцы отступают на рубеж ${newDistance} метров.`;
   } else {
-    narrativeP3 = `Свист рассекаемого воздуха и взрывная вспышка оглашают полигон! Четко выверенный расчет времени подлёта и скоростной манёвр позволяют бойцам уйти из-под летального вектора атак. Сместившись на рубеж ${newDistance} метров, шиноби перегруппировываются для следующего размена.`;
+    narrativeP3 += `Свист рассекаемого воздуха и взрывная вспышка оглашают полигон! Четкий расчет времени подлёта и скоростной манёвр позволяют уйти из-под летального вектора атак, сместившись на рубеж ${newDistance} метров.`;
+  }
+
+  // Если бой завершен — фатальный жестокий финал без цензуры
+  if (isBattleOver) {
+    const killer = winner || p1.name;
+    const victim = winner === p1.name ? p2.name : p1.name;
+    narrativeP3 += `\n\n${killer} прекрасно знает, что перед ним не клон. И он завершает начатое. Взмах рукой — и сокрушительный контрудар в упор безжалостно сокрушает тело ${victim}. Обессиленный шиноби с глухим стуком падает на древний камень арены.\n\nБой окончен.`;
   }
 
   // КАНОНИЧНЫЙ СТАТУС-БЛОК ПО ОКОНЧАНИИ РАУНДА (Раздел 2 правил)
-  const remainingChakra1 = Math.max(0, (c1.chakra || 100000) - p1ChakraSpent);
-  const remainingChakra2 = Math.max(0, (c2.chakra || 100000) - p2ChakraSpent);
-
   const statusBlock = `════ ТЕКУЩИЙ СТАТУС БОЙЦОВ ПОСЛЕ РАУНДА ════
 🥋 ${p1.name}: Чакра ${remainingChakra1.toLocaleString('ru-RU')} (потрачено в раунде: ${p1ChakraSpent.toLocaleString('ru-RU')}, за бой: ${c1.totalChakraSpent.toLocaleString('ru-RU')}) / Скорость ${speed1} м/с (бег ${speed1} м / шаг+удар ${Math.round(speed1 / 2)} м) / Реакция ${Math.round(effReactSec1 * 1000)} мс (Предвидение ${pred1}%) / Ранения: ${p1WoundDesc} / Активные режимы и глаза: ${activeModes1Str}
 🥋 ${p2.name}: Чакра ${remainingChakra2.toLocaleString('ru-RU')} (потрачено в раунде: ${p2ChakraSpent.toLocaleString('ru-RU')}, за бой: ${c2.totalChakraSpent.toLocaleString('ru-RU')}) / Скорость ${speed2} м/с (бег ${speed2} м / шаг+удар ${Math.round(speed2 / 2)} м) / Реакция ${Math.round(effReactSec2 * 1000)} мс (Предвидение ${pred2}%) / Ранения: ${p2WoundDesc} / Активные режимы и глаза: ${activeModes2Str}
@@ -1336,8 +1380,8 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
     p1Wounds: p1WoundDesc,
     p2Wounds: p2WoundDesc,
     newDistance,
-    isBattleOver: false,
-    winner: null
+    isBattleOver,
+    winner
   };
 }
 

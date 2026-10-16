@@ -100,6 +100,17 @@ app.post('/api/gemini/models', async (req, res) => {
   }
 });
 
+// REST эндпоинт статуса Коридора Разработчика (Прямой Хост-Мост Антигравити)
+app.get('/api/corridor/status', (req, res) => {
+  res.json({
+    status: 'ONLINE',
+    developer: 'Кирилл',
+    bridgeActive: true,
+    localHost: 'http://localhost:4000',
+    supportedModels: ['gemini-3.8-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'offline-tactical']
+  });
+});
+
 // REST эндпоинт для Google OAuth 2.0 (валидация ID токена)
 app.post('/api/auth/google', (req, res) => {
   try {
@@ -378,11 +389,14 @@ function buildRoomState(room) {
     roomId: room.roomId,
     gameVersion: room.gameVersion,
     battleMode: room.battleMode || '1v1',
-    activeModel: room.activeModel || 'gemini-2.5-pro',
+    activeModel: room.activeModel || 'gemini-3.8-flash',
     playerCount: activeCount,
     maxPlayers: max,
     status: room.status,
     isBotBattle: !!room.isBotBattle,
+    isCorridorActive: Boolean(room.isCorridorActive),
+    corridorHost: room.corridorHost || null,
+    aiThinkingMode: room.aiThinkingMode || 'deep',
     playersList
   };
 }
@@ -391,13 +405,17 @@ function getOrCreateRoom(roomId) {
   if (!rooms.has(roomId)) {
     const defaultVersion = '0.3.3';
     const initialTerrain = aiController.getRandomTerrain();
+    const isCorridorDefault = String(roomId).toLowerCase().includes('corridor') || String(roomId).toLowerCase().includes('bridge');
     rooms.set(roomId, {
       roomId,
       hostId: null,
       hostPlayerId: null,
       gameVersion: defaultVersion,
       battleMode: '1v1', // '1v1' | '2v2'
-      activeModel: 'gemini-2.0-flash',
+      activeModel: 'gemini-3.8-flash',
+      isCorridorActive: isCorridorDefault,
+      corridorHost: isCorridorDefault ? 'Кирилл' : null,
+      aiThinkingMode: 'deep', // 'deep' (глубокий анализ с саспенсом) | 'instant' (мгновенная логика)
       customApiKey: null,
       systemPrompt: aiController.loadPromptForVersion(defaultVersion), // Предзагрузка правил
       status: 'LOBBY',
@@ -524,6 +542,43 @@ io.on('connection', (socket) => {
       text: `⚡ ИИ-Ведущий переключен на модель: ${room.activeModel}`
     });
     console.log(`[Room ${roomId}] Модель ИИ переключена на: ${room.activeModel}`);
+  });
+
+  // Переключение режима мышления ИИ: 'deep' (глубокий анализ с саспенсом) | 'instant' (мгновенная логика)
+  socket.on('set_ai_thinking_mode', ({ roomId, mode }) => {
+    const room = rooms.get(roomId);
+    if (!room) return;
+    room.aiThinkingMode = mode === 'instant' ? 'instant' : 'deep';
+    io.to(roomId).emit('ai_thinking_mode_updated', {
+      mode: room.aiThinkingMode
+    });
+    io.to(roomId).emit('room_state_update', buildRoomState(room));
+    io.to(roomId).emit('system_message', {
+      text: room.aiThinkingMode === 'deep'
+        ? '🧠 Включен режим «Глубокое мышление ИИ» (пошаговый тактический анализ с саспенсом).'
+        : '⚡ Включен режим «Мгновенная логика» (вердикты генерируются мгновенно).'
+    });
+    console.log(`[Room ${roomId}] Режим мышления ИИ: ${room.aiThinkingMode}`);
+  });
+
+  // Включение/выключение Коридора Разработчика (Хост-мост Антигравити)
+  socket.on('toggle_developer_corridor', ({ roomId, enabled, developerName }) => {
+    const room = rooms.get(roomId);
+    if (!room) return;
+    room.isCorridorActive = Boolean(enabled);
+    room.corridorHost = room.isCorridorActive ? (developerName || 'Кирилл') : null;
+
+    io.to(roomId).emit('corridor_status_updated', {
+      isCorridorActive: room.isCorridorActive,
+      corridorHost: room.corridorHost
+    });
+    io.to(roomId).emit('room_state_update', buildRoomState(room));
+    io.to(roomId).emit('system_message', {
+      text: room.isCorridorActive
+        ? `👑 [КОРИДОР РАЗРАБОТЧИКА]: ${room.corridorHost} активировал прямой мост Антигравити! Все шиноби в комнате подключены к единому хост-ядру без ключей.`
+        : `⚡ [КОРИДОР РАЗРАБОТЧИКА]: Мост деактивирован. Комната перешла в стандартный режим.`
+    });
+    console.log(`[Room ${roomId}] Коридор разработчика: ${room.isCorridorActive ? 'АКТИВЕН (' + room.corridorHost + ')' : 'ВЫКЛЮЧЕН'}`);
   });
 
   // Обновление имени игрока в комнате / лобби
@@ -1223,12 +1278,45 @@ io.on('connection', (socket) => {
   async function executeRoundResolution(room) {
     room.isResolving = true;
     io.to(room.roomId).emit('system_message', {
-      text: '⚔️ Все шиноби совершили ход! Тексты раскрываются, ИИ Ведущий разрешает раунд...'
+      text: '⚔️ Все шиноби совершили ход! Запущен тактический анализ раунда...'
     });
+
+    const isInstant = room.aiThinkingMode === 'instant';
+
+    // 1. Если включён режим глубокого анализа — воспроизводим пошаговую телеметрию размышлений ИИ
+    if (!isInstant) {
+      const terrainName = room.terrain?.name || 'Долина Завершения';
+      const stages = [
+        { stage: 1, text: `🔍 [1/5] Сканирование арены [${terrainName}] и дистанции (${room.distance || 35}м)...`, progress: 20 },
+        { stage: 2, text: '⚡ [2/5] Сравнение скорости нервной реакции шиноби (мс) и таймингов дзюцу...', progress: 45 },
+        { stage: 3, text: '📐 [3/5] Векторная баллистика, столкновение стихий и математика чакры...', progress: 70 },
+        { stage: 4, text: '⚖ [4/5] Симуляция автоматических реакций [Р], [М] и проверка ранений...', progress: 90 },
+        { stage: 5, text: '🎬 [5/5] Синтез кинематографичного исхода по регламенту правил v0.3.3...', progress: 100 }
+      ];
+
+      for (const st of stages) {
+        if (room.aiThinkingMode === 'instant') break;
+        io.to(room.roomId).emit('ai_thinking_stage', {
+          isThinking: true,
+          stage: st.stage,
+          text: st.text,
+          progress: st.progress
+        });
+        await new Promise(r => setTimeout(r, 450));
+      }
+    }
 
     try {
       // Вызываем контроллер ИИ с подстановкой правил и статусов
       const result = await aiController.resolveRound(room);
+
+      // Завершаем фазу мышления
+      io.to(room.roomId).emit('ai_thinking_stage', {
+        isThinking: false,
+        stage: 5,
+        text: 'Анализ завершён!',
+        progress: 100
+      });
 
       // 1. Раскрываем тексты ходов всех участников в общем чате
       io.to(room.roomId).emit('actions_revealed', {
@@ -1236,7 +1324,11 @@ io.on('connection', (socket) => {
       });
 
       // 2. Отправляем в чат литературный сюжет и блок "Почему так"
-      const fullNarrative = `${result.narrative}\n\n${result.whySo}\n\n📏 Дистанция до цели: ${result.distance}м.`;
+      let headerPrefix = '';
+      if (room.isCorridorActive) {
+        headerPrefix = `👑 [КОРИДОР РАЗРАБОТЧИКА: МОСТ ХОСТА КИРИЛЛА • ${String(room.activeModel).toUpperCase()}]\n\n`;
+      }
+      const fullNarrative = `${headerPrefix}${result.narrative}\n\n${result.whySo}\n\n📏 Дистанция до цели: ${result.distance}м.`;
       io.to(room.roomId).emit('gm_round_narrative', {
         roundNumber: room.roundNumber,
         narrative: fullNarrative

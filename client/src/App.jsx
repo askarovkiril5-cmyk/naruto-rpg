@@ -24,6 +24,7 @@ import ClanModal from './components/ClanModal';
 import EyeActivationOverlay from './components/EyeActivationOverlay';
 import AvatarFrameSelectorModal from './components/AvatarFrameSelectorModal';
 import DeveloperAnnouncementModal from './components/DeveloperAnnouncementModal';
+import DeveloperCorridorModal from './components/DeveloperCorridorModal';
 import { getPlayerFrameById, isDeveloperAccount } from './data/playerFramesData';
 import { Frame3D } from './components/common/Artifact3D';
 import { TITLES_DATA } from './data/titlesData';
@@ -151,6 +152,13 @@ export default function App() {
     return localStorage.getItem('naruto_player_name') || 'Кирилл';
   });
   const [isAiModelOpen, setIsAiModelOpen] = useState(false);
+  const [isDeveloperCorridorOpen, setIsDeveloperCorridorOpen] = useState(false);
+  const [isCorridorActive, setIsCorridorActive] = useState(false);
+  const [corridorHost, setCorridorHost] = useState(null);
+  const [aiThinkingMode, setAiThinkingMode] = useState(() => {
+    return localStorage.getItem('naruto_ai_thinking_mode') || 'deep';
+  });
+  const [aiThinkingStage, setAiThinkingStage] = useState({ isThinking: false, stage: 1, text: '', progress: 0 });
   const [activeModel, setActiveModel] = useState(() => {
     return localStorage.getItem('naruto_active_model') || 'gemini-3.8-flash';
   });
@@ -720,6 +728,25 @@ export default function App() {
       if (data.battleMode) setBattleMode(data.battleMode);
       if (data.maxPlayers) setMaxPlayers(data.maxPlayers);
       if (data.playersList) setPlayersList(data.playersList);
+      if (data.isCorridorActive !== undefined) setIsCorridorActive(Boolean(data.isCorridorActive));
+      if (data.corridorHost !== undefined) setCorridorHost(data.corridorHost);
+      if (data.aiThinkingMode !== undefined) setAiThinkingMode(data.aiThinkingMode);
+    });
+
+    s.on('ai_thinking_stage', (stageData) => {
+      setAiThinkingStage(stageData || { isThinking: false });
+    });
+
+    s.on('corridor_status_updated', ({ isCorridorActive: act, corridorHost: hst }) => {
+      setIsCorridorActive(Boolean(act));
+      setCorridorHost(hst || null);
+    });
+
+    s.on('ai_thinking_mode_updated', ({ mode }) => {
+      if (mode) {
+        setAiThinkingMode(mode);
+        try { localStorage.setItem('naruto_ai_thinking_mode', mode); } catch (e) {}
+      }
     });
 
     s.on('ai_model_updated', ({ activeModel: m }) => {
@@ -1406,6 +1433,27 @@ export default function App() {
     }
   };
 
+  const handleToggleCorridor = (enabled) => {
+    setIsCorridorActive(enabled);
+    if (socket) {
+      socket.emit('toggle_developer_corridor', {
+        roomId,
+        enabled,
+        developerName: playerName || 'Кирилл'
+      });
+    }
+  };
+
+  const handleChangeThinkingMode = (mode) => {
+    setAiThinkingMode(mode);
+    try {
+      localStorage.setItem('naruto_ai_thinking_mode', mode);
+    } catch (e) {}
+    if (socket) {
+      socket.emit('set_ai_thinking_mode', { roomId, mode });
+    }
+  };
+
   // Синхронизация профиля и всех данных аккаунта с сервером при смене аккаунта или имени
   useEffect(() => {
     const identifier = currentAccount?.email || playerName || 'Кирилл';
@@ -1758,6 +1806,9 @@ export default function App() {
         onOpenPersonalProfile={() => setIsPersonalProfileOpen(true)}
         onOpenCustomization={() => setIsCustomizationOpen(true)}
         onOpenDeveloperBroadcast={() => setIsDevBroadcastOpen(true)}
+        onOpenDeveloperCorridor={() => setIsDeveloperCorridorOpen(true)}
+        isCorridorActive={isCorridorActive}
+        playerName={playerName}
         onOpenAccountModal={handleOpenAccountModal}
         currentAccount={currentAccount}
         activeTitle={TITLES_DATA.find(t => t.id === activeTitleId)?.name || userProfile?.activeTitle || null}
@@ -1832,6 +1883,16 @@ export default function App() {
             {roomStatus === 'BATTLE' && (
               <span className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30">
                 Раунд {roundNumber}
+              </span>
+            )}
+            {isCorridorActive && (
+              <span 
+                onClick={() => setIsDeveloperCorridorOpen(true)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-amber-500/25 to-orange-500/25 text-amber-200 border border-amber-500/50 cursor-pointer hover:border-amber-400 transition shadow-sm"
+                title="Комната подключена к Коридору Хоста (Кирилл). Нажмите для открытия настроек."
+              >
+                <Crown className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+                <span className="font-bold">👑 Коридор Хоста</span>
               </span>
             )}
           </div>
@@ -2823,8 +2884,58 @@ export default function App() {
               <div ref={chatEndRef} />
             </div>
 
+            {/* ЖИВАЯ ТЕЛЕМЕТРИЯ РАЗМЫШЛЕНИЙ ИИ-ВЕДУЩЕГО (САСПЕНС) */}
+            {aiThinkingStage?.isThinking && (
+              <div className="bg-gradient-to-r from-amber-950/90 via-zinc-950 to-amber-950/90 border-x border-t border-amber-500/50 p-3.5 space-y-2 backdrop-blur-md shadow-2xl animate-fade-in">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="relative flex items-center justify-center">
+                      <span className="w-5 h-5 rounded-full bg-amber-400 animate-ping absolute opacity-60" />
+                      <span className="w-5 h-5 rounded-full bg-amber-500 border border-amber-300 relative flex items-center justify-center text-[10px] font-black text-black shadow-md">
+                        {aiThinkingStage.stage || 1}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-black uppercase text-amber-300 tracking-wider">
+                          🧠 Тактический анализ ИИ-Ведущего...
+                        </span>
+                        {isCorridorActive && (
+                          <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">
+                            👑 Коридор Хоста (Кирилл)
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-zinc-300 font-mono">
+                        {aiThinkingStage.text}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Кнопка мгновенного вердикта */}
+                  <button
+                    type="button"
+                    onClick={() => handleChangeThinkingMode('instant')}
+                    className="px-2.5 py-1 rounded-lg bg-black/60 hover:bg-zinc-800 text-[10px] font-bold text-amber-300 border border-amber-500/30 transition cursor-pointer flex items-center gap-1 shadow-sm shrink-0"
+                    title="Переключить на мгновенный результат без задержки"
+                  >
+                    <Zap className="w-3 h-3 text-amber-400" />
+                    <span>⚡ Мгновенный результат</span>
+                  </button>
+                </div>
+
+                {/* Прогресс-бар вычислений */}
+                <div className="w-full bg-black/70 rounded-full h-1.5 overflow-hidden border border-white/10">
+                  <div 
+                    className="bg-gradient-to-r from-amber-500 via-orange-400 to-amber-300 h-full rounded-full transition-all duration-300 shadow-sm shadow-amber-400/50"
+                    style={{ width: `${aiThinkingStage.progress || 20}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
             {/* ИНДИКАТОР ОЖИДАНИЯ СКРЫТОГО ХОДА */}
-            {isActionLocked && (
+            {isActionLocked && !aiThinkingStage?.isThinking && (
               <div className="bg-amber-950/80 border-x border-amber-500/40 py-2.5 px-4 flex items-center justify-center gap-2 text-xs text-amber-300 backdrop-blur-md">
                 <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
                 <span>Ваше действие отправлено в тайне. Ожидаем выбор соперника для резолва раунда...</span>
@@ -2966,6 +3077,24 @@ export default function App() {
         onOpenAccountModal={handleOpenAccountModal}
         userProfile={userProfile}
         playerName={playerName}
+        isCorridorActive={isCorridorActive}
+        onOpenDeveloperCorridor={() => setIsDeveloperCorridorOpen(true)}
+        aiThinkingMode={aiThinkingMode}
+        onChangeThinkingMode={handleChangeThinkingMode}
+      />
+
+      {/* 11.5. МОДАЛЬНОЕ ОКНО: Коридор Разработчика (Прямой Хост-Мост Антигравити) */}
+      <DeveloperCorridorModal
+        isOpen={isDeveloperCorridorOpen}
+        onClose={() => setIsDeveloperCorridorOpen(false)}
+        roomId={roomId}
+        isCorridorActive={isCorridorActive}
+        onToggleCorridor={handleToggleCorridor}
+        aiThinkingMode={aiThinkingMode}
+        onChangeThinkingMode={handleChangeThinkingMode}
+        activeModel={activeModel}
+        onSelectModel={handleSelectModel}
+        developerName={playerName || 'Кирилл'}
       />
 
       {/* 12. МОДАЛЬНОЕ ОКНО: Таблица 100 рангов шиноби */}

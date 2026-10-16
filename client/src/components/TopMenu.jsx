@@ -24,6 +24,9 @@ export default function TopMenu({
   onOpenPersonalProfile,
   onOpenCustomization,
   onOpenDeveloperBroadcast,
+  onOpenDeveloperCorridor,
+  isCorridorActive = false,
+  playerName = 'Кирилл',
   onOpenAccountModal,
   currentAccount,
   activeTitle,
@@ -324,6 +327,30 @@ export default function TopMenu({
             <span className="text-xs font-black hidden sm:inline text-amber-200 group-hover:text-amber-100 uppercase tracking-tight">
               👑 Оповещение
             </span>
+          </button>
+        )}
+
+        {/* 6.99. ЭКСКЛЮЗИВ: Коридор Разработчика (Кирилл - Хост Мост Антигравити) */}
+        {(isDeveloperAccount(userProfile?.email) || playerName === 'Кирилл' || currentAccount?.name === 'Кирилл' || userProfile?.name === 'Кирилл') && onOpenDeveloperCorridor && (
+          <button
+            type="button"
+            onClick={onOpenDeveloperCorridor}
+            title="👑 Коридор Разработчика: Создание комнаты-моста через ваш ПК для совместной игры с друзьями через Антигравити"
+            className={`w-full flex items-center justify-center sm:justify-start gap-2.5 px-2.5 py-2 rounded-xl transition cursor-pointer group ${
+              isCorridorActive
+                ? 'bg-gradient-to-r from-amber-500/30 via-orange-500/25 to-yellow-500/30 border border-amber-400 text-amber-300 shadow-lg shadow-amber-500/20'
+                : 'bg-gradient-to-r from-amber-500/10 via-zinc-900 to-amber-950/20 border border-amber-500/30 text-amber-400 hover:border-amber-400/60'
+            }`}
+          >
+            <Crown className={`w-5 h-5 text-amber-300 shrink-0 group-hover:scale-125 transition-transform ${isCorridorActive ? 'animate-pulse' : ''}`} />
+            <div className="flex flex-col text-left overflow-hidden hidden sm:flex">
+              <span className="text-[11px] font-black text-amber-200 uppercase tracking-tight truncate">
+                👑 Коридор Хоста
+              </span>
+              <span className="text-[9px] font-mono text-emerald-400 truncate">
+                {isCorridorActive ? '● Мост активен' : '○ Настроить мост'}
+              </span>
+            </div>
           </button>
         )}
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Bot, Key, Sparkles, Check, AlertCircle, RefreshCw, 
   ExternalLink, LogIn, UserCheck, Shield, Plus, Trash2, X, Lock, Unlock, Flame, Award,
-  ChevronDown, ChevronUp, Zap, Cpu, CheckCircle2, Sliders, Play
+  ChevronDown, ChevronUp, Zap, Cpu, CheckCircle2, Sliders, Play, Clock, Crown, ArrowRight
 } from 'lucide-react';
 
 const DEFAULT_MODELS = [
@@ -54,7 +54,11 @@ export default function AiModelModal({
   onSelectAccount,
   onOpenAccountModal,
   userProfile,
-  playerName
+  playerName,
+  isCorridorActive,
+  onOpenDeveloperCorridor,
+  aiThinkingMode = 'deep',
+  onChangeThinkingMode
 }) {
   const [apiKey, setApiKey] = useState(() => {
     return localStorage.getItem('naruto_custom_gemini_key') || '';
@@ -316,6 +320,77 @@ export default function AiModelModal({
             })}
           </div>
         </div>
+
+        {/* 2.5. РЕЖИМ МЫШЛЕНИЯ ИИ: САСПЕНС VS МГНОВЕННАЯ ЛОГИКА */}
+        <div className="p-4 rounded-2xl bg-zinc-900/60 border border-white/10 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200 flex items-center gap-1.5">
+              <Cpu className="w-4 h-4 text-amber-400" />
+              <span>Режим тактического анализа ИИ:</span>
+            </span>
+            <span className="text-[10px] font-mono text-amber-300">
+              {aiThinkingMode === 'instant' ? '⚡ 0 мс (Мгновенно)' : '🧠 ~2.5 сек (Саспенс)'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => onChangeThinkingMode && onChangeThinkingMode('deep')}
+              className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-center gap-2.5 ${
+                aiThinkingMode !== 'instant'
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-200 ring-1 ring-amber-400/40 shadow-sm'
+                  : 'border-white/10 bg-black/40 text-zinc-400 hover:border-white/20'
+              }`}
+            >
+              <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-amber-200">🧠 Глубокое мышление</div>
+                <div className="text-[10px] text-zinc-400 leading-tight">Пошаговая телеметрия с саспенсом</div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeThinkingMode && onChangeThinkingMode('instant')}
+              className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-center gap-2.5 ${
+                aiThinkingMode === 'instant'
+                  ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/40 shadow-sm'
+                  : 'border-white/10 bg-black/40 text-zinc-400 hover:border-white/20'
+              }`}
+            >
+              <Zap className="w-4 h-4 text-cyan-400 shrink-0" />
+              <div>
+                <div className="text-xs font-bold text-cyan-200">⚡ Мгновенная логика</div>
+                <div className="text-[10px] text-zinc-400 leading-tight">Вердикт за 0 мс без ожидания</div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* 2.6. КОРИДОР РАЗРАБОТЧИКА (ДЛЯ КИРИЛЛА) */}
+        {onOpenDeveloperCorridor && (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenDeveloperCorridor();
+            }}
+            className="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 border border-amber-400/50 hover:border-amber-300 text-amber-300 font-bold text-xs flex items-center justify-between shadow-md transition cursor-pointer group"
+          >
+            <div className="flex items-center gap-2.5">
+              <Crown className="w-4 h-4 text-amber-400 group-hover:scale-125 transition-transform" />
+              <span className="text-left">
+                <span className="block text-amber-200">👑 Коридор Разработчика (Кирилл)</span>
+                <span className="block text-[10px] font-normal text-zinc-400">Настроить прямой мост Антигравити и ссылку для друзей</span>
+              </span>
+            </div>
+            <span className="text-[10px] font-mono text-emerald-400 flex items-center gap-1 shrink-0 ml-2">
+              <span>{isCorridorActive ? '● Мост активен' : '○ Открыть'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </button>
+        )}
 
         {/* 3. ДЛЯ РАЗРАБОТЧИКОВ: ПЕРСОНАЛЬНЫЙ API КЛЮЧ (АККОРДЕОН СВЁРНУТ ПО УМОЛЧАНИЮ) */}
         <div className="rounded-2xl border border-white/10 bg-black/40 overflow-hidden">

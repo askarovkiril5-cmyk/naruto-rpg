@@ -23,6 +23,7 @@ export default function AvatarFrameSelectorModal({
   const initialFrameId = currentFrameId || userProfile?.frameId || 'frame_academy';
   const [selectedAvatar, setSelectedAvatar] = useState(initialAvatar);
   const [selectedFrameId, setSelectedFrameId] = useState(initialFrameId);
+  const [activeCategory, setActiveCategory] = useState('all');
   const [customImageError, setCustomImageError] = useState('');
   const fileInputRef = useRef(null);
 
@@ -221,20 +222,52 @@ export default function AvatarFrameSelectorModal({
             </div>
           )}
 
-          {/* 2. ВЫБОР РАМОК ЗА ДОСТИЖЕНИЯ (11 РАМОК) */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between px-1">
+          {/* 2. ВЫБОР РАМОК ЗА ДОСТИЖЕНИЯ (24 РАМКИ) */}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
               <span className="text-xs font-bold text-zinc-300 uppercase font-mono flex items-center gap-1.5">
                 <Award className="w-4 h-4 text-amber-400" />
                 <span>Наградные рамки за боевые достижения:</span>
               </span>
-              <span className="text-[10px] text-amber-400 font-mono font-bold">
-                11 уровней престижа
+              <span className="text-[10px] text-amber-400 font-mono font-bold bg-amber-500/10 px-2.5 py-1 rounded-full border border-amber-500/30">
+                Всего: {PLAYER_FRAMES.length} рамок MLBB
               </span>
             </div>
 
+            {/* ВКЛАДКИ КАТЕГОРИЙ РАМОК */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              {[
+                { id: 'all', label: `Все (${PLAYER_FRAMES.length})` },
+                { id: 'pvp', label: '⚔️ Ранги PvP (11)' },
+                { id: 'ai', label: '🤖 Покоритель ИИ (5)' },
+                { id: 'special', label: '🔥 Особые подвиги (8)' }
+              ].map(cat => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    audioManager?.playSfx?.('click');
+                    setActiveCategory(cat.id);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer border ${
+                    activeCategory === cat.id
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-md'
+                      : 'bg-zinc-900/80 text-zinc-400 hover:text-white border-white/5 hover:border-white/10'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {PLAYER_FRAMES.map((frame) => {
+              {PLAYER_FRAMES.filter(frame => {
+                if (activeCategory === 'all') return true;
+                if (activeCategory === 'pvp') return !frame.category || frame.category === 'pvp' || frame.tier <= 11;
+                if (activeCategory === 'ai') return frame.category === 'ai';
+                if (activeCategory === 'special') return frame.category === 'special';
+                return true;
+              }).map((frame) => {
                 const isUnlocked = frame.checkUnlocked(userProfile);
                 const isEquipped = selectedFrameId === frame.id;
                 const isCreatorFrame = Boolean(frame.isCreatorExclusive);

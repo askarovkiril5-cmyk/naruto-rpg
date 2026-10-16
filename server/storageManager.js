@@ -224,12 +224,19 @@ function getUserProfile(identifier) {
     };
   }
 
-  // Миграция старых данных (если были плоские battlesPlayed/battlesWon)
-  const pvpStats = raw.stats?.pvp || {
-    battlesPlayed: raw.battlesPlayed || 0,
-    battlesWon: raw.battlesWon || 0,
-    battlesLost: Math.max(0, (raw.battlesPlayed || 0) - (raw.battlesWon || 0)),
-    winrate: raw.battlesPlayed ? Math.round(((raw.battlesWon || 0) / raw.battlesPlayed) * 100) : 0
+  // Миграция старых данных и инициализация боевых достижений
+  const pvpStats = {
+    battlesPlayed: raw.stats?.pvp?.battlesPlayed ?? (raw.battlesPlayed || 0),
+    battlesWon: raw.stats?.pvp?.battlesWon ?? (raw.battlesWon || 0),
+    battlesLost: raw.stats?.pvp?.battlesLost ?? Math.max(0, (raw.battlesPlayed || 0) - (raw.battlesWon || 0)),
+    winrate: raw.stats?.pvp?.winrate ?? (raw.battlesPlayed ? Math.round(((raw.battlesWon || 0) / raw.battlesPlayed) * 100) : 0),
+    fastestWinRounds: raw.stats?.pvp?.fastestWinRounds ?? null,
+    flawlessWins: raw.stats?.pvp?.flawlessWins || 0,
+    clutchWins: raw.stats?.pvp?.clutchWins || 0,
+    currentWinStreak: raw.stats?.pvp?.currentWinStreak || 0,
+    maxWinStreak: raw.stats?.pvp?.maxWinStreak || 0,
+    dojutsuUsed: raw.stats?.pvp?.dojutsuUsed || 0,
+    kyuubiWins: raw.stats?.pvp?.kyuubiWins || 0
   };
 
   const aiStats = raw.stats?.ai || {
@@ -307,11 +314,22 @@ function saveUser(userData) {
     winrate: 0
   };
 
+  const mergedFastestRounds = (incomingPvp.fastestWinRounds && currentPvp.fastestWinRounds)
+    ? Math.min(incomingPvp.fastestWinRounds, currentPvp.fastestWinRounds)
+    : (incomingPvp.fastestWinRounds || currentPvp.fastestWinRounds || null);
+
   const mergedPvp = {
     battlesPlayed: Math.max(Number(incomingPvp.battlesPlayed) || 0, Number(currentPvp.battlesPlayed) || 0),
     battlesWon: Math.max(Number(incomingPvp.battlesWon) || 0, Number(currentPvp.battlesWon) || 0),
     battlesLost: Math.max(Number(incomingPvp.battlesLost) || 0, Number(currentPvp.battlesLost) || 0),
-    winrate: 0
+    winrate: 0,
+    fastestWinRounds: mergedFastestRounds,
+    flawlessWins: Math.max(Number(incomingPvp.flawlessWins) || 0, Number(currentPvp.flawlessWins) || 0),
+    clutchWins: Math.max(Number(incomingPvp.clutchWins) || 0, Number(currentPvp.clutchWins) || 0),
+    currentWinStreak: Number(incomingPvp.currentWinStreak ?? currentPvp.currentWinStreak) || 0,
+    maxWinStreak: Math.max(Number(incomingPvp.maxWinStreak) || 0, Number(currentPvp.maxWinStreak) || 0),
+    dojutsuUsed: Math.max(Number(incomingPvp.dojutsuUsed) || 0, Number(currentPvp.dojutsuUsed) || 0),
+    kyuubiWins: Math.max(Number(incomingPvp.kyuubiWins) || 0, Number(currentPvp.kyuubiWins) || 0)
   };
   if (mergedPvp.battlesPlayed > 0) {
     mergedPvp.winrate = Math.round((mergedPvp.battlesWon / mergedPvp.battlesPlayed) * 100);
@@ -688,7 +706,15 @@ function getSystemAnnouncements(limit = 30) {
  * - Тренировка с ИИ: 150 / 60 XP
  * - Бонус за привязанную почту: +25% XP
  */
-function awardBattleResult(identifier, { isPvp = true, isWinner = false, rounds = 1, opponentName = '' }) {
+function awardBattleResult(identifier, {
+  isPvp = true, 
+  isWinner = false, 
+  rounds = 1, 
+  opponentName = '',
+  wounds = 'Без повреждений',
+  usedDojutsu = false,
+  usedKyuubi = false
+}) {
   const profile = getUserProfile(identifier);
   if (!profile) return null;
 
@@ -704,10 +730,42 @@ function awardBattleResult(identifier, { isPvp = true, isWinner = false, rounds 
     if (isWinner) {
       pvp.battlesWon += 1;
       xpGain = 450 + Math.min(10, rounds) * 40;
+
+      // 1. Серия побед (Win Streak)
+      pvp.currentWinStreak = (pvp.currentWinStreak || 0) + 1;
+      if (pvp.currentWinStreak > (pvp.maxWinStreak || 0)) {
+        pvp.maxWinStreak = pvp.currentWinStreak;
+      }
+
+      // 2. Блиц-победа по раундам
+      if (!pvp.fastestWinRounds || rounds < pvp.fastestWinRounds) {
+        pvp.fastestWinRounds = rounds;
+      }
+
+      // 3. Ранения (Flawless без единого ранения vs Clutch на волоске)
+      const woundStr = String(wounds || '').toLowerCase();
+      if (!wounds || woundStr.includes('без повреждений') || woundStr.includes('нет ранений') || woundStr.includes('не поврежден')) {
+        pvp.flawlessWins = (pvp.flawlessWins || 0) + 1;
+      }
+      if (woundStr.includes('тяжел') || woundStr.includes('критическ') || woundStr.includes('смертел') || woundStr.includes('на грани')) {
+        pvp.clutchWins = (pvp.clutchWins || 0) + 1;
+      }
+
+      // 4. Покров Кьюби
+      if (usedKyuubi) {
+        pvp.kyuubiWins = (pvp.kyuubiWins || 0) + 1;
+      }
     } else {
       pvp.battlesLost += 1;
+      pvp.currentWinStreak = 0; // Сброс серии при поражении
       xpGain = 180 + Math.min(10, rounds) * 25;
     }
+
+    // 5. Использование Додзюцу / Гендзюцу
+    if (usedDojutsu) {
+      pvp.dojutsuUsed = (pvp.dojutsuUsed || 0) + 1;
+    }
+
     // Бонус +25% к XP за привязку облачного аккаунта (почты) действует в PvP
     if (profile.email || profile.googleConnected) {
       xpGain = Math.round(xpGain * 1.25);

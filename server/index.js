@@ -1390,11 +1390,24 @@ io.on('connection', (socket) => {
               (result.winner.includes(p.name) || (p.team && result.winner.toLowerCase().includes(p.team === 'blue' ? 'синие' : 'красные')))
             );
 
+            const usedDojutsu = Boolean(
+              p.character?.eye || 
+              (p.character?.selectedJutsu || []).some(j => (j?.tags || []).includes('[Г]') || (j?.category || '').includes('ГЕНДЗЮЦУ'))
+            );
+            const usedKyuubi = Boolean(
+              p.character?.bijuuMode || 
+              p.character?.kyuubiCloak || 
+              (p.character?.activeBuffs || []).some(b => (b?.name || '').includes('Кьюби') || (b?.name || '').includes('Покров'))
+            );
+
             const battleRes = storageManager.awardBattleResult(p.accountEmail || p.name, {
               isPvp,
               isWinner,
               rounds: room.roundNumber,
-              opponentName: result.winner
+              opponentName: result.winner,
+              wounds: p.character?.wounds || (isWinner ? 'Без повреждений' : 'Тяжёлое ранение'),
+              usedDojutsu,
+              usedKyuubi
             });
 
             if (battleRes) {

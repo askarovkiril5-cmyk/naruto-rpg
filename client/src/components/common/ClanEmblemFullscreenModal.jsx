@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   X, 
   ZoomIn, 
@@ -34,6 +34,7 @@ export default function ClanEmblemFullscreenModal({
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [zoomLevel, setZoomLevel] = useState(1);
+  const lastSwitchTimeRef = useRef(0);
 
   // Установка начального индекса при открытии
   useEffect(() => {
@@ -46,13 +47,31 @@ export default function ClanEmblemFullscreenModal({
 
   const currentEmblem = CLAN_EMBLEMS[currentIndex] || CLAN_EMBLEMS[0];
 
-  const handlePrev = useCallback(() => {
+  const handlePrev = useCallback((e) => {
+    if (e) {
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      e.currentTarget?.blur?.();
+    }
+    const now = Date.now();
+    if (now - lastSwitchTimeRef.current < 260) return;
+    lastSwitchTimeRef.current = now;
+
     audioManager?.playSfx?.('click');
     setCurrentIndex(prev => (prev === 0 ? CLAN_EMBLEMS.length - 1 : prev - 1));
     setZoomLevel(1);
   }, []);
 
-  const handleNext = useCallback(() => {
+  const handleNext = useCallback((e) => {
+    if (e) {
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      e.currentTarget?.blur?.();
+    }
+    const now = Date.now();
+    if (now - lastSwitchTimeRef.current < 260) return;
+    lastSwitchTimeRef.current = now;
+
     audioManager?.playSfx?.('click');
     setCurrentIndex(prev => (prev === CLAN_EMBLEMS.length - 1 ? 0 : prev + 1));
     setZoomLevel(1);
@@ -78,17 +97,29 @@ export default function ClanEmblemFullscreenModal({
     if (!isOpen) return;
 
     const handleKeyDown = (e) => {
+      if (e.repeat) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Escape') {
+        e.preventDefault();
         onClose();
       } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
         handlePrev();
       } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        e.stopPropagation();
         handleNext();
       } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
         handleZoomIn();
       } else if (e.key === '-') {
+        e.preventDefault();
         handleZoomOut();
       } else if (e.key === '0') {
+        e.preventDefault();
         handleResetZoom();
       }
     };
@@ -192,20 +223,24 @@ export default function ClanEmblemFullscreenModal({
       {/* СТРЕЛКИ НАВИГАЦИИ (ВЛЕВО / ВПРАВО) */}
       <button
         type="button"
+        tabIndex={-1}
         onClick={handlePrev}
-        className="absolute left-3 sm:left-8 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-3xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-2xl backdrop-blur-md hover:scale-110 group"
+        onPointerDown={(e) => e.stopPropagation()}
+        className="absolute left-3 sm:left-8 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-3xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-2xl backdrop-blur-md hover:scale-110 group outline-none"
         title="Предыдущий герб (←)"
       >
-        <ChevronLeft className="w-6 h-6 sm:w-8 sm:h-8 group-hover:-translate-x-1 transition-transform" />
+        <ChevronLeft className="w-6 h-6 sm:w-8 sm:h-8 group-hover:-translate-x-1 transition-transform pointer-events-none" />
       </button>
 
       <button
         type="button"
+        tabIndex={-1}
         onClick={handleNext}
-        className="absolute right-3 sm:right-8 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-3xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-2xl backdrop-blur-md hover:scale-110 group"
+        onPointerDown={(e) => e.stopPropagation()}
+        className="absolute right-3 sm:right-8 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-3xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-2xl backdrop-blur-md hover:scale-110 group outline-none"
         title="Следующий герб (→)"
       >
-        <ChevronRight className="w-6 h-6 sm:w-8 sm:h-8 group-hover:translate-x-1 transition-transform" />
+        <ChevronRight className="w-6 h-6 sm:w-8 sm:h-8 group-hover:translate-x-1 transition-transform pointer-events-none" />
       </button>
 
       {/* ЦЕНТРАЛЬНАЯ ОБЛАСТЬ: 3D CGI РЕНДЕР МЕДАЛЬОНА НА ВЕСЬ ЭКРАН */}

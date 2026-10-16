@@ -887,7 +887,7 @@ const CLANS = [
           <circle cx="-15" cy="-7" r="1.3" fill="#ef4444" stroke="#ffffff" strokeWidth="0.4" />
           <circle cx="0" cy="-11" r="1.7" fill="#ef4444" stroke="#ffffff" strokeWidth="0.5" />
           <circle cx="15" cy="-7" r="1.3" fill="#ef4444" stroke="#ffffff" strokeWidth="0.4" />
-          <text x="0" y="2.8" textAnchor="middle" fill="#000000" fontSize="4.2" fontWeight="900" fontFamily="serif">創世</text>
+          <polygon points="0,-4 2.5,0 0,4 -2.5,0" fill="#ef4444" stroke="#fde047" strokeWidth="0.5" />
         </g>
         {/**/}
         {Array.from({ length: 6 }).map((_, i) => {

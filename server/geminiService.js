@@ -29,6 +29,9 @@ function resolveActualGoogleModel(modelId) {
   if (!modelId || typeof modelId !== 'string') return 'gemini-2.0-flash';
   const clean = modelId.toLowerCase().replace(/^models\//, '').trim();
 
+  if (clean.includes('offline') || clean.includes('tactical') || clean.includes('local')) {
+    return 'offline-tactical';
+  }
   if (clean.includes('3.8') || clean.includes('3.0')) {
     return 'gemini-2.0-flash';
   }
@@ -97,11 +100,11 @@ async function fetchGeminiModels(customApiKey) {
       if (id.includes('3.8-flash') || id.includes('3.0-flash')) {
         tier = 'NEXT_GEN';
         badge = '⚡ VIP (Google 3.8 Flash)';
-        requiresGoogle = true;
+        requiresGoogle = false;
       } else if (id.includes('2.5-pro') || id.includes('1.5-pro')) {
         tier = 'PRO';
         badge = '🧠 Глубокий расчет (Флагман 2.5 Pro)';
-        requiresGoogle = true;
+        requiresGoogle = false;
       } else if (id.includes('2.0-flash')) {
         tier = 'FLASH_2';
         badge = '⚡ Сверхбыстрая 2.0';
@@ -149,47 +152,38 @@ function getFallbackModels() {
     {
       id: 'gemini-3.8-flash',
       name: 'models/gemini-3.8-flash',
-      displayName: 'Gemini 3.8 Flash (Preview)',
+      displayName: 'Gemini 3.8 Flash (Сверхскорость)',
       description: 'Ультра-быстрая флагманская модель нового поколения. Мгновенная генерация кинематографичных раундов и точнейший учет всех 248 техник.',
-      badge: '⚡ VIP: Разблокировано с Google-почтой',
+      badge: '⚡ VIP: Сверхскорость (Включено)',
       tier: 'NEXT_GEN',
-      requiresGoogle: true,
+      requiresGoogle: false,
       isDefault: true
     },
     {
       id: 'gemini-2.5-pro',
       name: 'models/gemini-2.5-pro',
-      displayName: 'Gemini 2.5 Pro',
+      displayName: 'Gemini 2.5 Pro (Глубокий расчёт)',
       description: 'Глубокий тактический интеллект, точная физика дистанций 0.3.3 и детальный расчёт «⚖ Почему так».',
-      badge: '🧠 VIP: Глубокий расчет (Google-аккаунт)',
+      badge: '🧠 Флагман: Глубокий расчёт (Включено)',
       tier: 'PRO',
-      requiresGoogle: true
+      requiresGoogle: false
     },
     {
       id: 'gemini-2.0-flash',
       name: 'models/gemini-2.0-flash',
-      displayName: 'Gemini 2.0 Flash',
-      description: 'Новейшее поколение сверхбыстрых моделей, мгновенный расчет раунда дуэли.',
+      displayName: 'Gemini 2.0 Flash (Баланс)',
+      description: 'Новейшее поколение сверхбыстрых моделей Google, мгновенный расчёт раунда дуэли.',
       badge: '⚡ Сверхскорость',
       tier: 'FLASH_2',
       requiresGoogle: false
     },
     {
-      id: 'gemini-1.5-pro',
-      name: 'models/gemini-1.5-pro',
-      displayName: 'Gemini 1.5 Pro',
-      description: 'Максимальное контекстное окно, строгое соблюдение баланса кланов.',
-      badge: '🎯 Высокая точность',
-      tier: 'PRO',
-      requiresGoogle: false
-    },
-    {
-      id: 'gemini-1.5-flash',
-      name: 'models/gemini-1.5-flash',
-      displayName: 'Gemini 1.5 Flash',
-      description: 'Экономная и стабильная модель для базовых боев.',
-      badge: '💨 Базовая',
-      tier: 'FLASH_1',
+      id: 'offline-tactical',
+      name: 'models/offline-tactical',
+      displayName: 'Автономный Движок 0.3.3 (Офлайн)',
+      description: 'Локальный физико-математический тактический движок по канону правил 0.3.3. Работает 100% автономно без интернета.',
+      badge: '🛡️ Офлайн / Без интернета',
+      tier: 'LOCAL',
       requiresGoogle: false
     }
   ];

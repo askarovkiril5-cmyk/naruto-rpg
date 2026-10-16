@@ -217,11 +217,17 @@ async function callLlmApi(systemPrompt, userPrompt, room) {
   const geminiKey = room?.customApiKey || process.env.GEMINI_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
 
+  const rawModelName = room?.activeModel || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const primaryModel = resolveActualGoogleModel(rawModelName);
+
+  if (primaryModel === 'offline-tactical') {
+    console.log('[AI Controller] Выбран автономный офлайн-движок правил 0.3.3. Разрешение раунда на локальном ядре.');
+    return generateSimulatedResolution(systemPrompt, userPrompt, room);
+  }
+
   // Вариант А: Google Gemini API (gemini-2.0-flash / gemini-2.5-pro / gemini-1.5-flash / gemini-1.5-pro)
   // Google AI Studio API ключи имеют префикс 'AIzaSy'
   if (geminiKey && geminiKey.startsWith('AIzaSy')) {
-    const rawModelName = room?.activeModel || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-    const primaryModel = resolveActualGoogleModel(rawModelName);
     const candidateModels = [
       primaryModel,
       'gemini-2.0-flash',
@@ -620,8 +626,10 @@ async function generateOpeningScene(room) {
 
   const geminiKey = room?.customApiKey || process.env.GEMINI_API_KEY;
   const openaiKey = process.env.OPENAI_API_KEY;
+  const rawModelName = room?.activeModel || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+  const primaryModel = resolveActualGoogleModel(rawModelName);
 
-  if (geminiKey || openaiKey) {
+  if ((geminiKey || openaiKey) && primaryModel !== 'offline-tactical') {
     try {
       const systemInstruction = room.systemPrompt || loadPromptForVersion(room.gameVersion);
       const userPrompt = `
@@ -638,8 +646,6 @@ async function generateOpeningScene(room) {
 "${mandatoryInstruction}"
 `;
       if (geminiKey) {
-        const rawModelName = room?.activeModel || process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-        const primaryModel = resolveActualGoogleModel(rawModelName);
         const candidateModels = [
           primaryModel,
           'gemini-2.0-flash',

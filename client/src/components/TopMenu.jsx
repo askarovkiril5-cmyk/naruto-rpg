@@ -337,7 +337,11 @@ export default function TopMenu({
           <div className="flex items-center gap-2 overflow-hidden">
             <Bot className="w-4 h-4 text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
             <span className="text-[11px] font-bold hidden sm:inline text-zinc-200 group-hover:text-amber-300 truncate">
-              {activeModel ? activeModel.replace('gemini-', 'Gemini ') : 'ИИ Модель'}
+              {activeModel === 'gemini-3.8-flash' ? 'Gemini 3.8 Flash' :
+               activeModel === 'gemini-2.5-pro' ? 'Gemini 2.5 Pro' :
+               activeModel === 'gemini-2.0-flash' ? 'Gemini 2.0 Flash' :
+               activeModel === 'offline-tactical' ? 'Офлайн Движок 0.3.3' :
+               (activeModel ? activeModel.replace('gemini-', 'Gemini ') : 'Gemini 3.8 Flash')}
             </span>
           </div>
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse hidden sm:block shrink-0" />

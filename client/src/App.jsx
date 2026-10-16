@@ -152,7 +152,7 @@ export default function App() {
   });
   const [isAiModelOpen, setIsAiModelOpen] = useState(false);
   const [activeModel, setActiveModel] = useState(() => {
-    return localStorage.getItem('naruto_active_model') || 'gemini-2.5-pro';
+    return localStorage.getItem('naruto_active_model') || 'gemini-3.8-flash';
   });
   const [currentAccount, setCurrentAccount] = useState(() => {
     try {
@@ -2965,6 +2965,7 @@ export default function App() {
         onSelectAccount={handleSelectAccount}
         onOpenAccountModal={handleOpenAccountModal}
         userProfile={userProfile}
+        playerName={playerName}
       />
 
       {/* 12. МОДАЛЬНОЕ ОКНО: Таблица 100 рангов шиноби */}

@@ -50,109 +50,27 @@ export const PLAYER_FRAMES = [
         </div>
 
         {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_academy_mlbb.png"
+          alt="Дерево Академии Листа 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '215%', 
+            height: '215%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_acad_wood" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#b45309" />
-        <stop offset="35%" stopColor="#78350f" />
-        <stop offset="70%" stopColor="#451a03" />
-        <stop offset="100%" stopColor="#1c0a02" />
-      </linearGradient>
-      <linearGradient id="fr_acad_brass" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fef08a" />
-        <stop offset="30%" stopColor="#eab308" />
-        <stop offset="70%" stopColor="#a16207" />
-        <stop offset="100%" stopColor="#422006" />
-      </linearGradient>
-      <linearGradient id="fr_acad_leather" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ea580c" />
-        <stop offset="40%" stopColor="#c2410c" />
-        <stop offset="80%" stopColor="#7c2d12" />
-        <stop offset="100%" stopColor="#2e0d05" />
-      </linearGradient>
-      <linearGradient id="fr_acad_jade" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#6ee7b7" />
-        <stop offset="40%" stopColor="#10b981" />
-        <stop offset="80%" stopColor="#047857" />
-        <stop offset="100%" stopColor="#022c22" />
-      </linearGradient>
-      <filter id="fr_acad_shadow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#000000" floodOpacity="0.9" />
-      </filter>
-    
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      <rect x="-6" y="-6" width="112" height="112" rx="26" fill="none" stroke="#10b981" strokeWidth="4" opacity="0.35" filter="blur(6px)" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_acad_wood)" 
-            strokeWidth="9" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_acad_brass)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* 4 Литые латунные угловые скобы с полированными заклепками */}
-      <g fill="url(#fr_acad_brass)" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.8))">
-        {/* Топ-лево */}
-        <polygon points="0,0 18,0 18,7 7,7 7,18 0,18" />
-        <circle cx="10" cy="10" r="1.8" fill="#fef08a" stroke="#422006" strokeWidth="0.6" />
-        {/* Топ-право */}
-        <polygon points="100,0 82,0 82,7 93,7 93,18 100,18" />
-        <circle cx="90" cy="10" r="1.8" fill="#fef08a" stroke="#422006" strokeWidth="0.6" />
-        {/* Низ-лево */}
-        <polygon points="0,100 18,100 18,93 7,93 7,82 0,82" />
-        <circle cx="10" cy="90" r="1.8" fill="#fef08a" stroke="#422006" strokeWidth="0.6" />
-        {/* Низ-право */}
-        <polygon points="100,100 82,100 82,93 93,93 93,82 100,82" />
-        <circle cx="90" cy="90" r="1.8" fill="#fef08a" stroke="#422006" strokeWidth="0.6" />
-      </g>
-
-      {/* Топ-Право: Светящийся Нефритовый Лист Конохи (вынос 24px) */}
-      <g transform="translate(80, -18)" filter="drop-shadow(0 0 10px #10b981)">
-        <path d="M 0,28 C 14,8 32,-4 38,-14 C 28,6 20,22 8,30 C 3,32 0,32 0,28 Z" fill="url(#fr_acad_jade)" stroke="#fef08a" strokeWidth="1.5" />
-        <path d="M 4,-10 Q 15,8 8,24" stroke="#a7f3d0" strokeWidth="1" fill="none" />
-        <circle cx="22" cy="2" r="2.5" fill="#ffffff" opacity="0.95">
-          <animate attributeName="opacity" values="0.6;1;0.6" dur="2s" repeatCount="indefinite" />
-        </circle>
-      </g>
-
-      {/* Низ-Лево: Прошитый кожаный ремень шиноби с латунной пряжкой (вынос 20px) */}
-      <g transform="translate(-20, 70)" filter="url(#fr_acad_shadow)">
-        <path d="M 0,22 L 44,-4 L 52,8 L 8,34 Z" fill="url(#fr_acad_leather)" stroke="#2e0d05" strokeWidth="1.2" />
-        <line x1="2" y1="23" x2="42" y2="-3" stroke="#fef08a" strokeWidth="0.8" strokeDasharray="3 2" />
-        <line x1="6" y1="32" x2="50" y2="6" stroke="#fef08a" strokeWidth="0.8" strokeDasharray="3 2" />
-        {/* Латунная массивная пряжка */}
-        <g transform="rotate(-32 25 15)">
-          <rect x="15" y="5" width="20" height="20" rx="4" fill="none" stroke="url(#fr_acad_brass)" strokeWidth="3.5" />
-          <line x1="19" y1="15" x2="31" y2="15" stroke="url(#fr_acad_brass)" strokeWidth="3.5" strokeLinecap="round" />
-        </g>
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-8%] left-1/2 -translate-x-1/2 w-4 h-3 rounded-full bg-emerald-500/70 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -190,95 +108,27 @@ export const PLAYER_FRAMES = [
         </div>
 
         {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_genin_mlbb.png"
+          alt="Сталь Протектора Генина 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '215%', 
+            height: '215%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_genin_steel" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="30%" stopColor="#cbd5e1" />
-        <stop offset="70%" stopColor="#475569" />
-        <stop offset="100%" stopColor="#0f172a" />
-      </linearGradient>
-      <linearGradient id="fr_genin_cyan" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#bae6fd" />
-        <stop offset="40%" stopColor="#38bdf8" />
-        <stop offset="80%" stopColor="#0284c7" />
-        <stop offset="100%" stopColor="#082f49" />
-      </linearGradient>
-      <filter id="fr_genin_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor="#38bdf8" floodOpacity="0.9" />
-      </filter>
-    
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#0284c7" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_genin_steel)" 
-            strokeWidth="9.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="#38bdf8" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* Левые тройные острые клинки-крылья куная (вынос 28px) */}
-      <g transform="translate(-30, 22)" filter="url(#fr_genin_glow)">
-        <polygon points="28,10 2,20 28,28 32,19" fill="url(#fr_genin_steel)" stroke="#ffffff" strokeWidth="1.2" />
-        <polygon points="30,-6 -2,6 30,16 34,5" fill="url(#fr_genin_steel)" stroke="#38bdf8" strokeWidth="1.5" />
-        <polygon points="28,26 4,40 28,46 32,36" fill="url(#fr_genin_steel)" stroke="#ffffff" strokeWidth="1.2" />
-        <line x1="2" y1="6" x2="32" y2="6" stroke="#ffffff" strokeWidth="1.6" />
-      </g>
-
-      {/* Правые тройные острые клинки-крылья куная (вынос 28px) */}
-      <g transform="translate(98, 22)" filter="url(#fr_genin_glow)">
-        <polygon points="4,10 30,20 4,28 0,19" fill="url(#fr_genin_steel)" stroke="#ffffff" strokeWidth="1.2" />
-        <polygon points="2,-6 34,6 2,16 -2,5" fill="url(#fr_genin_steel)" stroke="#38bdf8" strokeWidth="1.5" />
-        <polygon points="4,26 28,40 4,46 0,36" fill="url(#fr_genin_steel)" stroke="#ffffff" strokeWidth="1.2" />
-        <line x1="0" y1="6" x2="30" y2="6" stroke="#ffffff" strokeWidth="1.6" />
-      </g>
-
-      {/* Топ-навершие: Стальной протектор Конохи со шрамом и 2 заклепками (вынос 24px) */}
-      <g transform="translate(10, -22)" filter="drop-shadow(0 6px 10px rgba(0,0,0,0.95))">
-        <rect x="0" y="0" width="80" height="26" rx="7" fill="url(#fr_genin_steel)" stroke="#ffffff" strokeWidth="1.8" />
-        <circle cx="8" cy="13" r="2.8" fill="#0f172a" stroke="#cbd5e1" strokeWidth="1.2" />
-        <circle cx="72" cy="13" r="2.8" fill="#0f172a" stroke="#cbd5e1" strokeWidth="1.2" />
-        {/* Выгравированный знак Листа */}
-        <path d="M 36,17 C 37,10 44,8 50,9 C 47,15 41,19 35,18 C 32,17 31,11 35,9 C 41,5 49,6 54,12" fill="none" stroke="#0f172a" strokeWidth="2.8" strokeLinecap="round" />
-        <polygon points="50,9 55,7 54,11" fill="#0f172a" />
-        {/* Боевой глубокий шрам через протектор */}
-        <line x1="26" y1="3" x2="42" y2="23" stroke="#020617" strokeWidth="2.2" strokeLinecap="round" />
-        <line x1="26.6" y1="3.6" x2="42.6" y2="23.6" stroke="#ffffff" strokeWidth="0.8" strokeLinecap="round" />
-      </g>
-
-      {/* Нижний граненый лазурный кристалл в зубчатой стальной оправе */}
-      <g transform="translate(34, 82)" filter="drop-shadow(0 0 16px #38bdf8)">
-        <polygon points="16,-3 32,10 16,25 0,10" fill="url(#fr_genin_cyan)" stroke="#ffffff" strokeWidth="1.8" />
-        <polygon points="16,2 25,10 16,20 7,10" fill="#bae6fd" opacity="0.8" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-8%] left-1/2 -translate-x-1/2 w-4 h-3 rounded-full bg-sky-400/70 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -316,85 +166,27 @@ export const PLAYER_FRAMES = [
         </div>
 
         {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_chunin_mlbb.png"
+          alt="Броня Жилета Чунина 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '215%', 
+            height: '215%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_chun_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="30%" stopColor="#fde047" />
-        <stop offset="65%" stopColor="#eab308" />
-        <stop offset="100%" stopColor="#713f12" />
-      </linearGradient>
-      <linearGradient id="fr_chun_tactical" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#15803d" />
-        <stop offset="45%" stopColor="#14532d" />
-        <stop offset="85%" stopColor="#052e16" />
-        <stop offset="100%" stopColor="#02140a" />
-      </linearGradient>
-    
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#22c55e" strokeWidth="4" opacity="0.35" filter="blur(6px)" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_chun_tactical)" 
-            strokeWidth="9.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_chun_gold)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* Боковые золотые шевроны чунина (MLBB Officer Chevrons) */}
-      <g transform="translate(-18, 20)" fill="url(#fr_chun_gold)" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.8))">
-        <polygon points="20,0 2,10 20,20 15,10" stroke="#ffffff" strokeWidth="0.8" />
-        <polygon points="20,22 2,32 20,42 15,32" stroke="#ffffff" strokeWidth="0.8" />
-        <polygon points="20,44 2,54 20,64 15,54" stroke="#ffffff" strokeWidth="0.8" />
-      </g>
-      <g transform="translate(98, 20)" fill="url(#fr_chun_gold)" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.8))">
-        <polygon points="0,0 18,10 0,20 5,10" stroke="#ffffff" strokeWidth="0.8" />
-        <polygon points="0,22 18,32 0,42 5,32" stroke="#ffffff" strokeWidth="0.8" />
-        <polygon points="0,44 18,54 0,64 5,54" stroke="#ffffff" strokeWidth="0.8" />
-      </g>
-
-      {/* Верхний картуш со скрещенными кунаями и рубиновым узлом */}
-      <g transform="translate(24, -22)" filter="drop-shadow(0 6px 10px rgba(0,0,0,0.95))">
-        <polygon points="0,24 52,24 45,0 7,0" fill="url(#fr_chun_gold)" stroke="#ffffff" strokeWidth="1.4" />
-        <line x1="8" y1="3" x2="44" y2="21" stroke="#0f172a" strokeWidth="3.2" strokeLinecap="round" />
-        <line x1="8" y1="3" x2="44" y2="21" stroke="#e2e8f0" strokeWidth="1.4" strokeLinecap="round" />
-        <line x1="44" y1="3" x2="8" y2="21" stroke="#0f172a" strokeWidth="3.2" strokeLinecap="round" />
-        <line x1="44" y1="3" x2="8" y2="21" stroke="#e2e8f0" strokeWidth="1.4" strokeLinecap="round" />
-        <circle cx="26" cy="12" r="3.5" fill="#ef4444" stroke="#ffffff" strokeWidth="1" />
-      </g>
-
-      {/* Нижний тяжелый золотой орден 『忍』 (Шиноби) */}
-      <g transform="translate(28, 82)" filter="drop-shadow(0 0 14px #eab308)">
-        <rect x="0" y="0" width="44" height="22" rx="6" fill="#071b0e" stroke="url(#fr_chun_gold)" strokeWidth="2.6" />
-        <text x="22" y="16" fill="#fef08a" fontSize="15" fontWeight="900" fontFamily="serif" textAnchor="middle">忍</text>
-      </g>
-    
-        </svg>
+          <div className="absolute bottom-[-8%] left-1/2 -translate-x-1/2 w-4 h-3 rounded-full bg-emerald-400/70 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -432,95 +224,27 @@ export const PLAYER_FRAMES = [
         </div>
 
         {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_jonin_mlbb.png"
+          alt="Крылья Бога Грома Джонина 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '215%', 
+            height: '215%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_jonin_silver" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="35%" stopColor="#e2e8f0" />
-        <stop offset="70%" stopColor="#64748b" />
-        <stop offset="100%" stopColor="#1e293b" />
-      </linearGradient>
-      <linearGradient id="fr_jonin_sapphire" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#93c5fd" />
-        <stop offset="40%" stopColor="#3b82f6" />
-        <stop offset="80%" stopColor="#1d4ed8" />
-        <stop offset="100%" stopColor="#172554" />
-      </linearGradient>
-      <filter id="fr_jonin_lightning" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="10" floodColor="#60a5fa" floodOpacity="0.95" />
-      </filter>
-    
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      {/* Анимированные зигзагообразные молнии Райкири */}
-      <g stroke="#67e8f9" strokeWidth="2.2" fill="none" opacity="0.9" filter="url(#fr_jonin_lightning)">
-        <path d="M -16,8 L -4,26 L -14,40 L -2,58 L -12,76 L -2,92">
-          <animate attributeName="opacity" values="0.4;1;0.3;0.9;0.4" dur="1s" repeatCount="indefinite" />
-        </path>
-        <path d="M 116,8 L 104,26 L 114,40 L 102,58 L 112,76 L 102,92">
-          <animate attributeName="opacity" values="0.9;0.3;1;0.4;0.9" dur="1s" repeatCount="indefinite" />
-        </path>
-      </g>
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_jonin_silver)" 
-            strokeWidth="9.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="#38bdf8" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* Массивные серебряные крылья Хирайшина Минато (вынос 32px) */}
-      <g transform="translate(-32, 10)" filter="url(#fr_jonin_lightning)">
-        <polygon points="32,0 2,24 32,32" fill="url(#fr_jonin_silver)" stroke="#ffffff" strokeWidth="1.5" />
-        <polygon points="32,26 6,50 32,58" fill="url(#fr_jonin_silver)" stroke="#67e8f9" strokeWidth="1.5" />
-        <polygon points="32,52 14,72 32,80" fill="url(#fr_jonin_silver)" stroke="#ffffff" strokeWidth="1.5" />
-        <line x1="2" y1="24" x2="32" y2="24" stroke="#ffffff" strokeWidth="2" />
-      </g>
-      <g transform="translate(100, 10)" filter="url(#fr_jonin_lightning)">
-        <polygon points="0,0 30,24 0,32" fill="url(#fr_jonin_silver)" stroke="#ffffff" strokeWidth="1.5" />
-        <polygon points="0,26 26,50 0,58" fill="url(#fr_jonin_silver)" stroke="#67e8f9" strokeWidth="1.5" />
-        <polygon points="0,52 18,72 0,80" fill="url(#fr_jonin_silver)" stroke="#ffffff" strokeWidth="1.5" />
-        <line x1="0" y1="24" x2="30" y2="24" stroke="#ffffff" strokeWidth="2" />
-      </g>
-
-      {/* Верхнее навершие: Барабан Райдзина с трёхлучевой золотой звездой */}
-      <g transform="translate(32, -22)" filter="drop-shadow(0 0 14px #38bdf8)">
-        <circle cx="18" cy="18" r="18" fill="#040816" stroke="url(#fr_jonin_silver)" strokeWidth="2.8" />
-        <polygon points="18,3 23,13 33,18 23,23 18,33 13,23 3,18 13,13" fill="#38bdf8" />
-        <circle cx="18" cy="18" r="4.5" fill="#ffffff" />
-      </g>
-
-      {/* Нижний граненый сапфир в золотых лапках */}
-      <g transform="translate(34, 82)" filter="drop-shadow(0 0 18px #3b82f6)">
-        <polygon points="16,-4 32,10 16,26 0,10" fill="url(#fr_jonin_sapphire)" stroke="#ffffff" strokeWidth="2" />
-        <polygon points="16,2 25,10 16,20 7,10" fill="#bfdbfe" opacity="0.85" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-8%] left-1/2 -translate-x-1/2 w-5 h-4 rounded-full bg-blue-400/80 blur-[4px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -558,92 +282,27 @@ export const PLAYER_FRAMES = [
         </div>
 
         {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
+        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
+        <img 
+          src="./frames/frame_anbu_mlbb.png"
+          alt="Фарфоровая Маска АНБУ Лиса 3D Frame"
+          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
+            left: '50%', 
+            top: '50%', 
+            width: '215%', 
+            height: '215%', 
+            transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
+        />
+
+        {/* 3. Живой световой блик */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_anbu_porcelain" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="50%" stopColor="#f8fafc" />
-        <stop offset="100%" stopColor="#94a3b8" />
-      </linearGradient>
-      <linearGradient id="fr_anbu_blood" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fb7185" />
-        <stop offset="35%" stopColor="#e11d48" />
-        <stop offset="75%" stopColor="#9f1239" />
-        <stop offset="100%" stopColor="#4c0519" />
-      </linearGradient>
-    
-          </defs>
-
-          {/* Слой АУРЫ под рамкой */}
-          
-      <rect x="-10" y="-10" width="120" height="120" rx="30" fill="none" stroke="#e11d48" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-
-          {/* Основной литой каркас рамки (ТОЛЬКО STROKE, АВАТАР ВСЕГДА ВИДЕН!) */}
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_anbu_blood)" 
-            strokeWidth="10" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="#fecdd3" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-
-          {/* Скульптурные 3D-артефакты героя (MLBB Hero Props) с массивным выносом */}
-          
-      {/* Левые обсидиановые перья теней */}
-      <g transform="translate(-20, 24)" fill="#1c050b" stroke="#e11d48" strokeWidth="1.4">
-        <path d="M 20,0 C 4,12 -2,28 4,38 C 10,28 18,14 20,0 Z" />
-        <path d="M 20,24 C 6,34 0,48 6,58 C 12,48 18,36 20,24 Z" />
-      </g>
-
-      {/* ШЕДЕВРАЛЬНЫЙ АРТЕФАКТ: Скульптурная фарфоровая маска Лиса Кицунэ (вынос 40px!) */}
-      <g transform="translate(62, -32)" filter="drop-shadow(0 10px 18px rgba(0,0,0,0.98))">
-        {/* Черные кончики ушей */}
-        <polygon points="6,12 16,-12 24,10" fill="url(#fr_anbu_porcelain)" stroke="#be123c" strokeWidth="1.5" />
-        <polygon points="12,4 16,-10 20,4" fill="#0f172a" />
-        <polygon points="30,10 38,-12 46,12" fill="url(#fr_anbu_porcelain)" stroke="#be123c" strokeWidth="1.5" />
-        <polygon points="34,4 38,-10 42,4" fill="#0f172a" />
-        
-        {/* Фарфоровый череп маски */}
-        <path d="M 4,14 C 2,32 12,48 26,54 C 40,48 50,32 48,14 C 36,8 16,8 4,14 Z" fill="url(#fr_anbu_porcelain)" stroke="#020617" strokeWidth="2" />
-        
-        {/* Ритуальные алые контуры глаз */}
-        <path d="M 10,24 Q 18,19 23,25 Q 18,29 10,24 Z" fill="#be123c" />
-        <path d="M 42,24 Q 34,19 29,25 Q 34,29 42,24 Z" fill="#be123c" />
-        <circle cx="17" cy="24" r="1.6" fill="#ffffff" />
-        <circle cx="35" cy="24" r="1.6" fill="#ffffff" />
-        
-        {/* Алая каллиграфия носа и усов */}
-        <line x1="26" y1="22" x2="26" y2="40" stroke="#be123c" strokeWidth="2.2" strokeLinecap="round" />
-        <circle cx="26" cy="44" r="2.8" fill="#020617" />
-        <path d="M 8,36 Q 16,38 20,41" stroke="#be123c" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-        <path d="M 44,36 Q 36,38 32,41" stroke="#be123c" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-      </g>
-
-      {/* Низ-лево: Ограненный рубин крови */}
-      <g transform="translate(4, 82)" filter="drop-shadow(0 0 14px #e11d48)">
-        <polygon points="12,0 24,12 12,25 0,12" fill="url(#fr_anbu_blood)" stroke="#ffffff" strokeWidth="1.6" />
-        <polygon points="12,3 19,12 12,20 5,12" fill="#fecdd3" opacity="0.85" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-8%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-rose-500/80 blur-[4px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>

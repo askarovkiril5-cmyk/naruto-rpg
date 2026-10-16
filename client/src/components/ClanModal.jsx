@@ -2,10 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Shield, Users, Trophy, MessageSquare, Plus, Send, 
   Sparkles, Check, Trash2, LogOut, Crown, UserPlus, Flame,
-  Award, ChevronRight, AlertCircle, Edit3
+  Award, ChevronRight, AlertCircle, Edit3, Maximize2
 } from 'lucide-react';
 import { CLAN_EMBLEMS, getClanEmblemById, isDeveloperAccount } from '../data/clanEmblemsData';
 import { ClanEmblem3D } from './common/Artifact3D';
+import ClanEmblemFullscreenModal from './common/ClanEmblemFullscreenModal';
 import { audioManager } from '../utils/audioManager';
 import { notificationManager } from '../utils/notificationManager';
 
@@ -22,6 +23,7 @@ export default function ClanModal({
   const [loadingClan, setLoadingClan] = useState(false);
   const [clanLeaderboard, setClanLeaderboard] = useState([]);
   const [loadingTop, setLoadingTop] = useState(false);
+  const [fullscreenEmblemId, setFullscreenEmblemId] = useState(null);
 
   // Создание клана
   const [newClanName, setNewClanName] = useState('');
@@ -418,13 +420,24 @@ export default function ClanModal({
                   boxShadow: `0 0 35px ${currentEmblem.themeColor}20, inset 0 0 20px ${currentEmblem.themeColor}15`
                 }}
               >
-                <div className="shrink-0 flex items-center justify-center">
+                <div 
+                  className="shrink-0 flex items-center justify-center cursor-pointer group/zoom relative"
+                  onClick={() => {
+                    audioManager?.playSfx?.('click');
+                    setFullscreenEmblemId(currentEmblem.id);
+                  }}
+                  title="Нажмите на картинку, чтобы рассмотреть герб на весь экран"
+                >
                   <ClanEmblem3D 
                     emblem={currentEmblem} 
                     sizeClass="w-16 h-16 sm:w-20 sm:h-20" 
                     interactive={true} 
                     idleFloat={true} 
                   />
+                  <span className="absolute -top-1 -right-1 px-2 py-0.5 rounded-full bg-black/90 border border-amber-400/60 text-[9px] font-mono text-amber-300 shadow-xl opacity-0 group-hover/zoom:opacity-100 transition-opacity flex items-center gap-1 pointer-events-none z-30">
+                    <Maximize2 className="w-2.5 h-2.5 text-amber-400" />
+                    <span>На весь экран</span>
+                  </span>
                 </div>
 
                 <div className="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
@@ -432,6 +445,18 @@ export default function ClanModal({
                     <h3 className="text-base sm:text-xl font-black text-white">
                       {myClan.name}
                     </h3>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager?.playSfx?.('click');
+                        setFullscreenEmblemId(currentEmblem.id);
+                      }}
+                      className="text-[10px] font-mono text-amber-300 hover:text-amber-200 bg-amber-950/60 hover:bg-amber-900/80 px-2 py-0.5 rounded-full border border-amber-500/40 transition cursor-pointer flex items-center gap-1 shadow-sm"
+                      title="Открыть 3D-медальон на весь экран"
+                    >
+                      <Maximize2 className="w-3 h-3 text-amber-400" />
+                      <span>Разглядеть 3D-герб</span>
+                    </button>
                     {currentEmblem.elementBadge && (
                       <span 
                         className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-black/70 border shadow-sm"
@@ -754,13 +779,21 @@ export default function ClanModal({
 
                           {/* Герб */}
                           <div 
-                            className="p-1 rounded-xl bg-black/80 border shrink-0 transition-transform hover:scale-105 shadow-md flex items-center justify-center"
+                            onClick={() => {
+                              audioManager?.playSfx?.('click');
+                              setFullscreenEmblemId(emblem.id);
+                            }}
+                            className="p-1 rounded-xl bg-black/80 border shrink-0 transition-transform hover:scale-110 shadow-md flex items-center justify-center cursor-pointer group/lb relative"
                             style={{
                               borderColor: `${emblem.themeColor}70`,
                               boxShadow: `0 0 15px ${emblem.themeColor}30`
                             }}
+                            title="Нажмите на картинку, чтобы рассмотреть герб на весь экран"
                           >
                             {emblem.renderSvg("w-9 h-9 sm:w-10 sm:h-10")}
+                            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-black/90 border border-white/20 text-[8px] flex items-center justify-center text-amber-300 shadow opacity-0 group-hover/lb:opacity-100 transition-opacity pointer-events-none">
+                              🔍
+                            </span>
                           </div>
 
                           {/* Данные клана */}
@@ -859,13 +892,24 @@ export default function ClanModal({
                     boxShadow: `0 0 35px ${currentEmblem.themeColor}20, inset 0 0 20px ${currentEmblem.themeColor}15`
                   }}
                 >
-                  <div className="shrink-0 flex items-center justify-center">
+                  <div 
+                    className="shrink-0 flex items-center justify-center cursor-pointer group/zoom relative"
+                    onClick={() => {
+                      audioManager?.playSfx?.('click');
+                      setFullscreenEmblemId(currentEmblem.id);
+                    }}
+                    title="Нажмите на картинку, чтобы рассмотреть герб на весь экран"
+                  >
                     <ClanEmblem3D 
                       emblem={currentEmblem} 
                       sizeClass="w-16 h-16 sm:w-20 sm:h-20" 
                       interactive={true} 
                       idleFloat={true} 
                     />
+                    <span className="absolute -top-1 -right-1 px-2 py-0.5 rounded-full bg-black/90 border border-amber-400/60 text-[9px] font-mono text-amber-300 shadow-xl opacity-0 group-hover/zoom:opacity-100 transition-opacity flex items-center gap-1 pointer-events-none z-30">
+                      <Maximize2 className="w-2.5 h-2.5 text-amber-400" />
+                      <span>На весь экран</span>
+                    </span>
                   </div>
 
                   <div className="flex-1 text-center sm:text-left space-y-1 min-w-0">
@@ -873,6 +917,18 @@ export default function ClanModal({
                       <h4 className="text-sm sm:text-base font-black text-white">
                         {currentEmblem.name}
                       </h4>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioManager?.playSfx?.('click');
+                          setFullscreenEmblemId(currentEmblem.id);
+                        }}
+                        className="text-[10px] font-mono text-amber-300 hover:text-amber-200 bg-amber-950/60 hover:bg-amber-900/80 px-2 py-0.5 rounded-full border border-amber-500/40 transition cursor-pointer flex items-center gap-1 shadow-sm"
+                        title="Открыть 3D-медальон на весь экран"
+                      >
+                        <Maximize2 className="w-3 h-3 text-amber-400" />
+                        <span>Разглядеть на весь экран</span>
+                      </button>
                       {currentEmblem.elementBadge && (
                         <span 
                           className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-black/70 border shadow-sm"
@@ -935,7 +991,16 @@ export default function ClanModal({
                           boxShadow: `0 0 25px ${emblem.themeColor}35, inset 0 0 10px ${emblem.themeColor}20`
                         } : undefined}
                       >
-                        <div className="relative w-full flex items-center justify-center my-0.5">
+                        <div 
+                          className="relative w-full flex items-center justify-center my-0.5 cursor-zoom-in"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            audioManager?.playSfx?.('click');
+                            setSelectedEmblemId(emblem.id);
+                            setFullscreenEmblemId(emblem.id);
+                          }}
+                          title="Нажмите на картинку, чтобы рассмотреть герб на весь экран"
+                        >
                           <ClanEmblem3D 
                             emblem={emblem} 
                             sizeClass="w-11 h-11 sm:w-12 sm:h-12" 
@@ -944,8 +1009,11 @@ export default function ClanModal({
                             showKanjiBadge={false} 
                             maxTilt={14} 
                           />
+                          <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-black/90 border border-white/20 text-[8px] flex items-center justify-center text-amber-300 shadow opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-30">
+                            🔍
+                          </span>
                           {isCreatorOnly && (
-                            <span className="absolute -top-1 -right-1 text-xs filter drop-shadow-[0_0_6px_#fde047] z-30 pointer-events-none">
+                            <span className="absolute -top-1 -left-1 text-xs filter drop-shadow-[0_0_6px_#fde047] z-30 pointer-events-none">
                               {isDev ? '👑' : '🔒'}
                             </span>
                           )}
@@ -993,6 +1061,13 @@ export default function ClanModal({
           )}
 
         </div>
+
+        {/* Полноэкранный интерактивный музей-просмотрщик гербов кланов */}
+        <ClanEmblemFullscreenModal
+          isOpen={Boolean(fullscreenEmblemId)}
+          initialEmblemId={fullscreenEmblemId}
+          onClose={() => setFullscreenEmblemId(null)}
+        />
 
       </div>
     </div>

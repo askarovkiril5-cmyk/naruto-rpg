@@ -147,7 +147,7 @@ export function Artifact3DStage({
       onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`relative select-none will-change-transform ${className}`}
+      className={`relative select-none will-change-transform ${onClick ? 'cursor-pointer' : ''} ${className}`}
       style={{
         transformStyle: 'preserve-3d',
         ...style

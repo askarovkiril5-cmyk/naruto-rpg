@@ -103,7 +103,7 @@ export default function AvatarFrameSelectorModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5 select-none animate-fadeIn">
-      <div className="w-full max-w-3xl rounded-3xl border border-white/10 bg-zinc-950/98 p-4 sm:p-6 shadow-2xl text-zinc-100 flex flex-col max-h-[92vh] overflow-hidden">
+      <div className="w-full max-w-5xl rounded-3xl border border-white/10 bg-zinc-950/98 p-4 sm:p-6 shadow-2xl text-zinc-100 flex flex-col max-h-[92vh] overflow-hidden">
         
         {/* ШАПКА */}
         <div className="flex items-center justify-between border-b border-white/10 pb-4 shrink-0">
@@ -140,36 +140,40 @@ export default function AvatarFrameSelectorModal({
         <div className="flex-1 overflow-y-auto py-4 space-y-6 scrollbar-thin">
           
           {/* БЛОК ЖИВОГО ПРЕДПРОСМОТРА */}
-          <div className="p-4 rounded-3xl bg-gradient-to-r from-zinc-900 via-zinc-950 to-zinc-900 border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
+          <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-zinc-900 via-zinc-950 to-zinc-900 border border-white/10 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
             <div className="flex items-center gap-6 sm:gap-8 min-w-0">
-              {/* Живой 3D-рендер рамки с аватаром на подиуме */}
-              <div className="mx-6 sm:mx-8 my-3 shrink-0 flex items-center justify-center relative">
+              {/* Живой 3D-рендер рамки с аватаром на подиуме - просторный контейнер с запасом под крылья */}
+              <div className="w-32 h-32 sm:w-36 sm:h-36 shrink-0 flex items-center justify-center relative overflow-visible">
                 <Frame3D
                   frame={activeFrame}
                   avatarContent={renderAvatarContent(selectedAvatar)}
-                  sizeClass="w-22 h-22 sm:w-24 sm:h-24"
+                  sizeClass="w-16 h-16 sm:w-18 sm:h-18"
                   interactive={true}
                   idleFloat={true}
                   maxTilt={18}
                 />
               </div>
 
-              <div>
-                <span className="text-[10px] font-mono text-zinc-400 block uppercase">
+              <div className="space-y-1">
+                <span className="text-[10px] font-mono text-zinc-400 block uppercase tracking-wider">
                   ТЕКУЩИЙ ОБЛИК В БОЮ:
                 </span>
-                <h3 className="text-base font-black text-white flex items-center gap-2">
+                <h3 className="text-base sm:text-lg font-black text-white flex items-center gap-2">
                   <span>{userProfile?.name || 'Шиноби Листа'}</span>
                 </h3>
-                <div className="flex items-center gap-2 mt-1">
+                <div className="flex flex-wrap items-center gap-2 mt-1">
                   <span 
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
-                    style={{ borderColor: activeFrame.rarityColor, color: activeFrame.rarityColor, backgroundColor: `${activeFrame.rarityColor}15` }}
+                    className="text-xs font-bold px-2.5 py-0.5 rounded-full border shadow-sm"
+                    style={{ 
+                      borderColor: `${activeFrame.rarityColor}80`, 
+                      color: activeFrame.rarityColor, 
+                      backgroundColor: `${activeFrame.rarityColor}18` 
+                    }}
                   >
                     Рамка: {activeFrame.name}
                   </span>
                   {selectedAvatar.startsWith('data:') && (
-                    <span className="text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-2 py-0.5 rounded-full">
+                    <span className="text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-500/40 px-2.5 py-0.5 rounded-full">
                       Своя картинка
                     </span>
                   )}
@@ -229,7 +233,7 @@ export default function AvatarFrameSelectorModal({
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {PLAYER_FRAMES.map((frame) => {
                 const isUnlocked = frame.checkUnlocked(userProfile);
                 const isEquipped = selectedFrameId === frame.id;
@@ -238,59 +242,70 @@ export default function AvatarFrameSelectorModal({
                 return (
                   <div
                     key={frame.id}
-                    className={`p-3.5 rounded-2xl border transition relative flex items-center gap-3.5 ${
+                    className={`p-4 rounded-3xl border transition-all duration-300 relative flex flex-col justify-between group ${
                       isEquipped
-                        ? 'bg-gradient-to-r from-zinc-900 via-amber-950/30 to-zinc-900 border-amber-400 ring-1 ring-amber-400/50 shadow-lg'
+                        ? 'bg-gradient-to-b from-zinc-900 via-amber-950/40 to-zinc-900 border-amber-400 ring-2 ring-amber-400/50 shadow-xl shadow-amber-500/10'
                         : isUnlocked
-                        ? 'bg-zinc-900/70 border-white/10 hover:border-white/25 hover:bg-zinc-900'
+                        ? 'bg-zinc-900/80 border-white/10 hover:border-amber-400/50 hover:bg-zinc-900 shadow-md hover:shadow-lg hover:-translate-y-0.5'
                         : 'bg-zinc-950/80 border-white/5 opacity-60'
                     }`}
                   >
-                    {/* Превью 3D-рамки с текущим выбранным аватаром */}
-                    <div className="shrink-0 p-1.5 flex items-center justify-center">
+                    {/* 1. Подиум 3D-рамки сверху с безопасным пространством под 3D-элементы */}
+                    <div className="w-full h-32 flex items-center justify-center relative overflow-visible my-1 select-none">
+                      {/* Мягкое фоновое сияние под цвет редкости */}
+                      <div 
+                        className="absolute w-28 h-28 rounded-full blur-2xl opacity-20 pointer-events-none transition-opacity duration-300 group-hover:opacity-40"
+                        style={{ backgroundColor: frame.rarityColor }}
+                      />
                       <Frame3D
                         frame={frame}
                         avatarContent={renderAvatarContent(selectedAvatar)}
                         sizeClass="w-14 h-14 sm:w-16 sm:h-16"
                         interactive={true}
                         idleFloat={isEquipped}
-                        maxTilt={14}
+                        maxTilt={15}
                       />
                     </div>
 
-                    {/* Описание рамки и кнопка */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-1">
-                        <h4 className="text-xs font-black text-white truncate">
+                    {/* 2. Текстовый информационный блок внизу — на всю ширину карточки, БЕЗ ОБРЕЗКИ И НАЛОЖЕНИЙ! */}
+                    <div className="w-full space-y-2 mt-2 pt-3 border-t border-white/10">
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="text-sm font-black text-white leading-snug">
                           {frame.name}
                         </h4>
                         {isCreatorFrame ? (
-                          <span className="text-[8px] font-mono font-black uppercase px-1.5 py-0.2 rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/30">
-                            Творец
+                          <span className="text-[9px] font-mono font-black uppercase px-2 py-0.5 rounded bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 shadow-sm shrink-0">
+                            👑 Творец
                           </span>
                         ) : (
                           <span 
-                            className="text-[9px] font-bold px-1.5 py-0.2 rounded"
-                            style={{ color: frame.rarityColor }}
+                            className="text-[10px] font-bold px-2 py-0.5 rounded shrink-0 border"
+                            style={{ 
+                              color: frame.rarityColor, 
+                              borderColor: `${frame.rarityColor}50`,
+                              backgroundColor: `${frame.rarityColor}15`
+                            }}
                           >
                             {frame.rarity}
                           </span>
                         )}
                       </div>
 
-                      <p className="text-[10px] text-zinc-400 mt-0.5 line-clamp-1 font-mono">
+                      {/* Условие получения — полный разборчивый текст */}
+                      <p className="text-xs text-zinc-300 font-sans leading-relaxed min-h-[32px]">
                         {frame.requirementText}
                       </p>
 
-                      <div className="mt-2 flex items-center justify-between">
-                        <span className={`text-[9px] font-mono ${isUnlocked ? 'text-emerald-400 font-bold' : 'text-zinc-500'}`}>
+                      {/* Прогресс и кнопка надеть */}
+                      <div className="pt-2 flex items-center justify-between gap-2 border-t border-white/5">
+                        <span className={`text-xs font-mono ${isUnlocked ? 'text-emerald-400 font-bold' : 'text-zinc-400'}`}>
                           {frame.progressText(userProfile)}
                         </span>
 
                         {isUnlocked ? (
                           isEquipped ? (
-                            <span className="text-[10px] font-bold text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-500/40 flex items-center gap-1">
-                              <Check className="w-3 h-3 text-amber-400" /> Надето
+                            <span className="text-xs font-bold text-amber-300 bg-amber-950/70 px-3 py-1 rounded-full border border-amber-500/50 flex items-center gap-1.5 shadow-md">
+                              <Check className="w-3.5 h-3.5 text-amber-400" /> Надето
                             </span>
                           ) : (
                             <button
@@ -299,14 +314,14 @@ export default function AvatarFrameSelectorModal({
                                 audioManager.playSfx('click');
                                 setSelectedFrameId(frame.id);
                               }}
-                              className="text-[10px] font-bold text-zinc-200 hover:text-white bg-zinc-800 hover:bg-zinc-700 px-2.5 py-0.5 rounded-full border border-white/10 transition cursor-pointer"
+                              className="text-xs font-bold text-zinc-100 hover:text-white bg-zinc-800 hover:bg-amber-600 px-3.5 py-1 rounded-full border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-sm hover:scale-105 active:scale-95"
                             >
                               Надеть
                             </button>
                           )
                         ) : (
-                          <span className="text-[10px] font-mono text-zinc-500 flex items-center gap-1">
-                            <Lock className="w-3 h-3 text-zinc-600" /> Закрыто
+                          <span className="text-xs font-mono text-zinc-500 flex items-center gap-1.5 bg-zinc-950/90 px-2.5 py-1 rounded-full border border-white/5">
+                            <Lock className="w-3.5 h-3.5 text-zinc-600" /> Закрыто
                           </span>
                         )}
                       </div>

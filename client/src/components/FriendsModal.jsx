@@ -496,7 +496,7 @@ export default function FriendsModal({
                                     boxShadow: `0 0 10px ${emblem.themeColor}20`
                                   }}
                                 >
-                                  {emblem.renderSvg("w-7 h-7 sm:w-9 sm:h-9")}
+                                  {emblem.renderSvg("w-7 h-7 sm:w-8 sm:h-8")}
                                 </div>
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-1.5">

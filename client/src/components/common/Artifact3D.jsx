@@ -209,10 +209,10 @@ export function Frame3D({
  */
 export function ClanEmblem3D({
   emblem,
-  sizeClass = "w-20 h-20 sm:w-24 sm:h-24",
+  sizeClass = "w-16 h-16 sm:w-20 sm:h-20",
   interactive = true,
   idleFloat = true,
-  maxTilt = 18,
+  maxTilt = 16,
   showKanjiBadge = true,
   onClick = null,
   className = ""
@@ -224,7 +224,7 @@ export function ClanEmblem3D({
       interactive={interactive}
       idleFloat={idleFloat}
       maxTilt={maxTilt}
-      scaleOnHover={1.10}
+      scaleOnHover={1.08}
       themeColor={emblem.themeColor}
       onClick={onClick}
       className={`inline-flex flex-col items-center justify-center shrink-0 ${className}`}
@@ -232,33 +232,27 @@ export function ClanEmblem3D({
       <div className="relative flex items-center justify-center" style={{ transformStyle: 'preserve-3d' }}>
         {/* Фоновое стихийное свечение */}
         <div 
-          className="absolute -inset-4 rounded-full blur-xl opacity-60 animate-pulse pointer-events-none"
+          className="absolute -inset-2 rounded-full blur-lg opacity-45 animate-pulse pointer-events-none"
           style={{ 
             backgroundColor: emblem.themeColor,
             transform: 'translateZ(-20px)'
           }}
         />
 
-        {/* Корпус медальона */}
+        {/* Корпус медальона с жесткой фиксацией размера и центрированием */}
         <div 
-          className="relative transition-transform duration-300 flex items-center justify-center"
+          className={`relative transition-transform duration-300 flex items-center justify-center ${sizeClass} shrink-0`}
           style={{ transform: 'translateZ(15px)' }}
         >
           {emblem.imageSrc ? (
             <img 
               src={emblem.imageSrc} 
               alt={emblem.name} 
-              className={`${sizeClass} object-contain pointer-events-none select-none drop-shadow-[0_12px_28px_rgba(0,0,0,0.95)]`} 
+              className="w-full h-full max-w-full max-h-full object-contain pointer-events-none select-none drop-shadow-[0_8px_20px_rgba(0,0,0,0.95)]" 
             />
           ) : (
-            <div 
-              className="p-2 sm:p-2.5 rounded-3xl bg-black/85 border shadow-2xl relative"
-              style={{
-                borderColor: `${emblem.themeColor}90`,
-                boxShadow: `0 0 35px ${emblem.themeColor}50, inset 0 0 18px ${emblem.themeColor}35`
-              }}
-            >
-              {emblem.renderSvg(sizeClass)}
+            <div className="w-full h-full flex items-center justify-center">
+              {emblem.renderSvg ? emblem.renderSvg("w-full h-full object-contain") : null}
             </div>
           )}
         </div>
@@ -266,7 +260,7 @@ export function ClanEmblem3D({
         {/* Навесной золотой картуш с кандзи */}
         {showKanjiBadge && emblem.kanji && (
           <span 
-            className="absolute -bottom-2 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black tracking-widest uppercase bg-black/95 border shadow-xl pointer-events-none"
+            className="absolute -bottom-2 px-2 py-0.5 rounded-full text-[9px] font-mono font-black tracking-widest uppercase bg-black/95 border shadow-xl pointer-events-none whitespace-nowrap"
             style={{
               borderColor: emblem.themeColor,
               color: emblem.themeColor,

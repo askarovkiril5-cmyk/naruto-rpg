@@ -532,7 +532,7 @@ export default function ShinobiMailModal({
                                     boxShadow: `0 0 20px ${emb.themeColor}35`
                                   }}
                                 >
-                                  {emb.renderSvg("w-11 h-11 sm:w-13 sm:h-13")}
+                                  {emb.renderSvg("w-10 h-10 sm:w-12 sm:h-12")}
                                 </div>
                               );
                             })()}

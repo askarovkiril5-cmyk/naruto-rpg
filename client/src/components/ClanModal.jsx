@@ -289,13 +289,13 @@ export default function ClanModal({
         <div className="p-4 sm:p-5 border-b border-white/10 bg-gradient-to-r from-zinc-950 via-zinc-900 to-zinc-950 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3">
             <div 
-              className="p-1.5 sm:p-2 rounded-2xl bg-black/80 border shadow-2xl transition-all duration-300 transform hover:scale-105 shrink-0"
+              className="p-1 sm:p-1.5 rounded-2xl bg-black/80 border shadow-2xl transition-all duration-300 transform hover:scale-105 shrink-0 flex items-center justify-center"
               style={{
                 borderColor: `${currentEmblem.themeColor}80`,
                 boxShadow: `0 0 25px ${currentEmblem.themeColor}40, inset 0 0 12px ${currentEmblem.themeColor}20`
               }}
             >
-              {currentEmblem.renderSvg("w-12 h-12 sm:w-14 sm:h-14")}
+              {currentEmblem.renderSvg("w-11 h-11 sm:w-12 sm:h-12")}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -418,12 +418,14 @@ export default function ClanModal({
                   boxShadow: `0 0 35px ${currentEmblem.themeColor}20, inset 0 0 20px ${currentEmblem.themeColor}15`
                 }}
               >
-                <ClanEmblem3D 
-                  emblem={currentEmblem} 
-                  sizeClass="w-20 h-20 sm:w-24 sm:h-24" 
-                  interactive={true} 
-                  idleFloat={true} 
-                />
+                <div className="shrink-0 flex items-center justify-center">
+                  <ClanEmblem3D 
+                    emblem={currentEmblem} 
+                    sizeClass="w-16 h-16 sm:w-20 sm:h-20" 
+                    interactive={true} 
+                    idleFloat={true} 
+                  />
+                </div>
 
                 <div className="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
@@ -752,13 +754,13 @@ export default function ClanModal({
 
                           {/* Герб */}
                           <div 
-                            className="p-1.5 rounded-2xl bg-black/80 border shrink-0 transition-transform hover:scale-105 shadow-md"
+                            className="p-1 rounded-xl bg-black/80 border shrink-0 transition-transform hover:scale-105 shadow-md flex items-center justify-center"
                             style={{
                               borderColor: `${emblem.themeColor}70`,
                               boxShadow: `0 0 15px ${emblem.themeColor}30`
                             }}
                           >
-                            {emblem.renderSvg("w-9 h-9 sm:w-11 sm:h-11")}
+                            {emblem.renderSvg("w-9 h-9 sm:w-10 sm:h-10")}
                           </div>
 
                           {/* Данные клана */}
@@ -857,12 +859,14 @@ export default function ClanModal({
                     boxShadow: `0 0 35px ${currentEmblem.themeColor}20, inset 0 0 20px ${currentEmblem.themeColor}15`
                   }}
                 >
-                  <ClanEmblem3D 
-                    emblem={currentEmblem} 
-                    sizeClass="w-18 h-18 sm:w-22 sm:h-22" 
-                    interactive={true} 
-                    idleFloat={true} 
-                  />
+                  <div className="shrink-0 flex items-center justify-center">
+                    <ClanEmblem3D 
+                      emblem={currentEmblem} 
+                      sizeClass="w-16 h-16 sm:w-20 sm:h-20" 
+                      interactive={true} 
+                      idleFloat={true} 
+                    />
+                  </div>
 
                   <div className="flex-1 text-center sm:text-left space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
@@ -931,17 +935,17 @@ export default function ClanModal({
                           boxShadow: `0 0 25px ${emblem.themeColor}35, inset 0 0 10px ${emblem.themeColor}20`
                         } : undefined}
                       >
-                        <div className="relative">
+                        <div className="relative w-full flex items-center justify-center my-0.5">
                           <ClanEmblem3D 
                             emblem={emblem} 
-                            sizeClass="w-12 h-12" 
+                            sizeClass="w-11 h-11 sm:w-12 sm:h-12" 
                             interactive={true} 
                             idleFloat={isSelected} 
                             showKanjiBadge={false} 
                             maxTilt={14} 
                           />
                           {isCreatorOnly && (
-                            <span className="absolute -top-1.5 -right-1.5 text-xs filter drop-shadow-[0_0_6px_#fde047] z-30 pointer-events-none">
+                            <span className="absolute -top-1 -right-1 text-xs filter drop-shadow-[0_0_6px_#fde047] z-30 pointer-events-none">
                               {isDev ? '👑' : '🔒'}
                             </span>
                           )}

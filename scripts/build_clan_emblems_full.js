@@ -932,15 +932,8 @@ let output = `import React from 'react';
 export const CLAN_EMBLEMS = [
 `;
 
-const MLBB_3D_CLANS_MAP = {
-  emblem_uchiha: './clans/emblem_uchiha_mlbb.png',
-  emblem_senju: './clans/emblem_senju_mlbb.png',
-  emblem_uzumaki: './clans/emblem_uzumaki_mlbb.png',
-  emblem_hyuga: './clans/emblem_hyuga_mlbb.png'
-};
-
 CLANS.forEach(c => {
-  const mlbbImg = MLBB_3D_CLANS_MAP[c.id];
+  const mlbbImg = `./clans/${c.id}_mlbb.png`;
   output += `  {
     id: '${c.id}',
     name: '${c.name}',
@@ -954,11 +947,10 @@ CLANS.forEach(c => {
     defaultMotto: '${c.defaultMotto}',
     desc: '${c.desc}',
     ${c.isCreatorExclusive ? `isCreatorExclusive: true,\n    developerEmail: '${c.developerEmail}',` : ''}
-    ${mlbbImg ? `imageSrc: '${mlbbImg}',` : ''}
+    imageSrc: '${mlbbImg}',
 `;
 
-  if (mlbbImg) {
-    output += `    renderSvg: (className = "w-12 h-12") => (
+  output += `    renderSvg: (className = "w-12 h-12") => (
       <img 
         src="${mlbbImg}" 
         alt="${c.name}" 
@@ -967,8 +959,8 @@ CLANS.forEach(c => {
     ),
   },
 `;
-    return;
-  }
+  return;
+
 
   output += `    renderSvg: (className = "w-12 h-12") => (
       <svg viewBox="-10 -10 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg" overflow="visible">

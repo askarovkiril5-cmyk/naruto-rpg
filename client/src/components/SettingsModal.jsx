@@ -136,6 +136,23 @@ function compressImage(file, maxWidth = 1920, maxHeight = 1080, quality = 0.82) 
   });
 }
 
+// Синхронизация настроек темы с облаком на сервере Конохи
+export function syncThemeToServer(theme) {
+  try {
+    const sessionRaw = localStorage.getItem('naruto_auth_session');
+    if (sessionRaw) {
+      const { email, sessionToken } = JSON.parse(sessionRaw);
+      if (email && sessionToken) {
+        fetch('http://localhost:4000/api/user/theme-settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, sessionToken, themeSettings: theme })
+        }).catch(() => {});
+      }
+    }
+  } catch (e) {}
+}
+
 // Применение CSS-переменных к документу
 export function applyTheme(theme) {
   if (!theme || typeof theme !== 'object') return;
@@ -159,6 +176,8 @@ export function applyTheme(theme) {
   } catch (e) {
     console.warn('LocalStorage error while saving theme:', e);
   }
+
+  syncThemeToServer(theme);
 }
 
 // Инициализация темы при первой загрузке

@@ -7,7 +7,7 @@ import {
   ArrowRightLeft, ShieldAlert, UserPlus, Users2, BookOpen, Lock, Unlock, Trophy
 } from 'lucide-react';
 import TopMenu from './components/TopMenu';
-import SettingsModal, { initTheme } from './components/SettingsModal';
+import SettingsModal, { initTheme, applyTheme } from './components/SettingsModal';
 import RulesModal from './components/RulesModal';
 import JutsuBookModal from './components/JutsuBookModal';
 import MyArsenalModal from './components/MyArsenalModal';
@@ -277,6 +277,15 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [incomingVoiceShout]);
   const [isPersonalProfileOpen, setIsPersonalProfileOpen] = useState(false);
+  const [profileInitialTab, setProfileInitialTab] = useState('STATS');
+  const [profileInitialAuthMode, setProfileInitialAuthMode] = useState('login');
+
+  const handleOpenAccountModal = (mode = 'login') => {
+    setProfileInitialTab('ACCOUNT');
+    setProfileInitialAuthMode(mode);
+    setIsPersonalProfileOpen(true);
+  };
+
   const [activeTitleId, setActiveTitleId] = useState(() => {
     return localStorage.getItem('naruto_active_title_id') || null;
   });
@@ -385,6 +394,72 @@ export default function App() {
   // Инициализация кастомного фона и темы
   useEffect(() => {
     initTheme();
+  }, []);
+
+  // Автоматическое восстановление защищённого аккаунта и настроек оформления при запуске/обновлении
+  useEffect(() => {
+    try {
+      const savedSessionRaw = localStorage.getItem('naruto_auth_session');
+      if (savedSessionRaw) {
+        const { email, sessionToken } = JSON.parse(savedSessionRaw);
+        if (email && sessionToken) {
+          fetch(`${BACKEND_URL}/api/user/verify-session`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, sessionToken })
+          })
+            .then(res => res.json())
+            .then(data => {
+              if (data.success && data.user) {
+                const acc = {
+                  id: `acc_${data.user.email}`,
+                  email: data.user.email,
+                  name: data.user.name || playerName,
+                  avatar: data.user.avatar || '🍥',
+                  frameId: data.user.frameId || 'frame_academy',
+                  isDeveloper: !!data.user.isDeveloper
+                };
+                setCurrentAccount(acc);
+                try { localStorage.setItem('naruto_google_accounts', JSON.stringify([acc])); } catch {}
+
+                if (data.profile) {
+                  setUserProfile(data.profile);
+                  try { localStorage.setItem('naruto_user_profile', JSON.stringify(data.profile)); } catch {}
+                  if (data.profile.name) {
+                    setPlayerName(data.profile.name);
+                    try { localStorage.setItem('naruto_player_name', data.profile.name); } catch {}
+                  }
+                  if (Array.isArray(data.profile.selectedJutsuIds) && data.profile.selectedJutsuIds.length > 0) {
+                    setSelectedJutsuIds(data.profile.selectedJutsuIds);
+                    try { localStorage.setItem('naruto_selected_jutsu', JSON.stringify(data.profile.selectedJutsuIds)); } catch {}
+                  }
+                  if (data.profile.customNinja) {
+                    setCustomNinja(data.profile.customNinja);
+                    try { localStorage.setItem('naruto_custom_ninja', JSON.stringify(data.profile.customNinja)); } catch {}
+                  }
+                  if (Array.isArray(data.profile.unlockedTitles) && data.profile.unlockedTitles.length > 0) {
+                    setUnlockedTitleIds(data.profile.unlockedTitles);
+                    try { localStorage.setItem('naruto_unlocked_titles', JSON.stringify(data.profile.unlockedTitles)); } catch {}
+                  }
+                  if (data.profile.activeTitleId) {
+                    setActiveTitleId(data.profile.activeTitleId);
+                    try { localStorage.setItem('naruto_active_title_id', data.profile.activeTitleId); } catch {}
+                  }
+                }
+
+                if (data.themeSettings && typeof data.themeSettings === 'object') {
+                  applyTheme(data.themeSettings);
+                }
+              } else {
+                localStorage.removeItem('naruto_auth_session');
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    } catch (e) {
+      console.warn('Session verification failed:', e);
+    }
   }, []);
 
   // Первичная загрузка системных оповещений Создателя в Почту Конохи
@@ -1396,63 +1471,23 @@ export default function App() {
     }
   };
 
-  // Привязка почты или вход по почте с полным восстановлением прогресса
+  // Привязка почты или вход по почте с защитой паролем
   const handleLinkEmail = async (email, mode = 'save') => {
     if (!email || !email.includes('@')) {
       return { success: false, error: 'Введите корректный адрес электронной почты' };
     }
     const cleanEmail = email.trim().toLowerCase();
 
+    // Защита от входа без пароля: запрещаем загружать чужой или свой защищённый профиль без пароля!
+    if (mode === 'load') {
+      return { 
+        success: false, 
+        requirePassword: true, 
+        error: 'Вход в существующий аккаунт требует ввода пароля. Пожалуйста, используйте форму «Войти в существующий аккаунт».' 
+      };
+    }
+
     try {
-      if (mode === 'load') {
-        // Загрузка существующего аккаунта из облака по почте
-        const res = await fetch(`${BACKEND_URL}/api/user/profile/${encodeURIComponent(cleanEmail)}`);
-        const cloudData = await res.json();
-        if (cloudData && (cloudData.email || cloudData.level)) {
-          setUserProfile(cloudData);
-          try { localStorage.setItem('naruto_user_profile', JSON.stringify(cloudData)); } catch {}
-
-          if (cloudData.name) {
-            setPlayerName(cloudData.name);
-            try { localStorage.setItem('naruto_player_name', cloudData.name); } catch {}
-          }
-          if (Array.isArray(cloudData.selectedJutsuIds) && cloudData.selectedJutsuIds.length > 0) {
-            setSelectedJutsuIds(cloudData.selectedJutsuIds);
-            try { localStorage.setItem('naruto_selected_jutsu', JSON.stringify(cloudData.selectedJutsuIds)); } catch {}
-          }
-          if (cloudData.customNinja) {
-            setCustomNinja(cloudData.customNinja);
-            try { localStorage.setItem('naruto_custom_ninja', JSON.stringify(cloudData.customNinja)); } catch {}
-          }
-          if (Array.isArray(cloudData.unlockedTitles) && cloudData.unlockedTitles.length > 0) {
-            setUnlockedTitleIds(cloudData.unlockedTitles);
-            try { localStorage.setItem('naruto_unlocked_titles', JSON.stringify(cloudData.unlockedTitles)); } catch {}
-          }
-          if (cloudData.activeTitleId) {
-            setActiveTitleId(cloudData.activeTitleId);
-            try { localStorage.setItem('naruto_active_title_id', cloudData.activeTitleId); } catch {}
-          }
-
-          const acc = {
-            id: `acc_${cleanEmail}`,
-            email: cleanEmail,
-            name: cloudData.name || playerName,
-            avatar: '🍥'
-          };
-          setCurrentAccount(acc);
-          try { localStorage.setItem('naruto_google_accounts', JSON.stringify([acc])); } catch {}
-
-          handleSelectModel('gemini-3.8-flash');
-
-          notificationManager.addSystemNotice({
-            title: 'Облачный аккаунт загружен',
-            body: `Все данные вашего аккаунта (${cleanEmail}) успешно восстановлены: Уровень ${cloudData.level || 1} (${cloudData.rank?.title || 'Генин'}), ${cloudData.stats?.pvp?.battlesWon || 0} PvP побед.`
-          });
-
-          return { success: true, profile: cloudData, loaded: true };
-        }
-      }
-
       // Сохранение и привязка текущих данных к этой почте
       const acc = {
         id: `acc_${cleanEmail}`,
@@ -1487,6 +1522,7 @@ export default function App() {
     setCurrentAccount(null);
     try {
       localStorage.removeItem('naruto_google_accounts');
+      localStorage.removeItem('naruto_auth_session');
       const updated = { ...userProfile, email: null, googleConnected: false };
       setUserProfile(updated);
       localStorage.setItem('naruto_user_profile', JSON.stringify(updated));
@@ -1526,9 +1562,20 @@ export default function App() {
         };
         setCurrentAccount(acc);
         try { localStorage.setItem('naruto_google_accounts', JSON.stringify([acc])); } catch {}
+        if (data.sessionToken) {
+          try {
+            localStorage.setItem('naruto_auth_session', JSON.stringify({
+              email: data.user.email,
+              sessionToken: data.sessionToken
+            }));
+          } catch {}
+        }
         if (data.profile) {
           setUserProfile(data.profile);
           try { localStorage.setItem('naruto_user_profile', JSON.stringify(data.profile)); } catch {}
+        }
+        if (data.themeSettings && typeof data.themeSettings === 'object') {
+          applyTheme(data.themeSettings);
         }
         handleSelectModel('gemini-3.8-flash');
         audioManager.playSfx('seal');
@@ -1567,6 +1614,14 @@ export default function App() {
         };
         setCurrentAccount(acc);
         try { localStorage.setItem('naruto_google_accounts', JSON.stringify([acc])); } catch {}
+        if (data.sessionToken) {
+          try {
+            localStorage.setItem('naruto_auth_session', JSON.stringify({
+              email: data.user.email,
+              sessionToken: data.sessionToken
+            }));
+          } catch {}
+        }
 
         if (data.profile) {
           setUserProfile(data.profile);
@@ -1591,6 +1646,9 @@ export default function App() {
             setActiveTitleId(data.profile.activeTitleId);
             try { localStorage.setItem('naruto_active_title_id', data.profile.activeTitleId); } catch {}
           }
+        }
+        if (data.themeSettings && typeof data.themeSettings === 'object') {
+          applyTheme(data.themeSettings);
         }
         handleSelectModel('gemini-3.8-flash');
         audioManager.playSfx('seal');
@@ -1658,16 +1716,17 @@ export default function App() {
   };
 
   const handleSelectAccount = (account) => {
-    setCurrentAccount(account);
-    if (account?.name) {
-      setPlayerName(account.name);
+    const sessionRaw = localStorage.getItem('naruto_auth_session');
+    if (sessionRaw) {
       try {
-        localStorage.setItem('naruto_player_name', account.name);
-      } catch (e) {}
+        const { email } = JSON.parse(sessionRaw);
+        if (email === account?.email) {
+          setCurrentAccount(account);
+          return;
+        }
+      } catch {}
     }
-    if (account?.email) {
-      handleLinkEmail(account.email, 'load');
-    }
+    handleOpenAccountModal('login');
   };
 
   return (
@@ -1699,6 +1758,8 @@ export default function App() {
         onOpenPersonalProfile={() => setIsPersonalProfileOpen(true)}
         onOpenCustomization={() => setIsCustomizationOpen(true)}
         onOpenDeveloperBroadcast={() => setIsDevBroadcastOpen(true)}
+        onOpenAccountModal={handleOpenAccountModal}
+        currentAccount={currentAccount}
         activeTitle={TITLES_DATA.find(t => t.id === activeTitleId)?.name || userProfile?.activeTitle || null}
         unreadMailCount={unreadMailCount}
         activeModel={activeModel}
@@ -2902,6 +2963,7 @@ export default function App() {
         backendUrl={BACKEND_URL}
         currentAccount={currentAccount}
         onSelectAccount={handleSelectAccount}
+        onOpenAccountModal={handleOpenAccountModal}
         userProfile={userProfile}
       />
 
@@ -2963,6 +3025,8 @@ export default function App() {
       <ShinobiProfileModal
         isOpen={isPersonalProfileOpen}
         onClose={() => setIsPersonalProfileOpen(false)}
+        initialTab={profileInitialTab}
+        initialAuthMode={profileInitialAuthMode}
         userProfile={userProfile}
         playerName={playerName}
         currentAccount={currentAccount}

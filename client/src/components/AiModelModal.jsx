@@ -12,32 +12,22 @@ export default function AiModelModal({
   backendUrl = 'http://localhost:4000',
   currentAccount,
   onSelectAccount,
+  onOpenAccountModal,
   userProfile
 }) {
   const [apiKey, setApiKey] = useState(() => {
     return localStorage.getItem('naruto_custom_gemini_key') || '';
   });
-  const [savedAccounts, setSavedAccounts] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem('naruto_google_accounts') || '[]');
-    } catch (e) {
-      return [];
-    }
-  });
-  const [newEmail, setNewEmail] = useState('');
-  const [newName, setNewName] = useState('');
-  const [isAddingAccount, setIsAddingAccount] = useState(false);
 
   const [models, setModels] = useState([]);
   const [isLoadingModels, setIsLoadingModels] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const [saveKeySuccess, setSaveKeySuccess] = useState(false);
 
-  // Проверка: подключен ли аккаунт с Google-почтой
+  // Проверка: подключен ли защищенный аккаунт
   const hasGoogleAccount = Boolean(
-    (savedAccounts && savedAccounts.length > 0) || 
     (currentAccount && currentAccount.email) || 
-    userProfile?.googleConnected
+    (userProfile && userProfile.email && userProfile.googleConnected)
   );
 
   // Загрузка списка моделей при открытии
@@ -127,33 +117,12 @@ export default function AiModelModal({
     loadModels(clean);
   };
 
-  const handleAddAccount = (e) => {
-    e.preventDefault();
-    if (!newEmail.trim()) return;
-    const account = {
-      id: `acc_${Date.now()}`,
-      email: newEmail.trim(),
-      name: newName.trim() || newEmail.split('@')[0],
-      avatar: '🍥'
-    };
-    const updated = [...savedAccounts, account];
-    setSavedAccounts(updated);
-    localStorage.setItem('naruto_google_accounts', JSON.stringify(updated));
-    if (onSelectAccount) onSelectAccount(account);
-    setNewEmail('');
-    setNewName('');
-    setIsAddingAccount(false);
-  };
-
-  const handleRemoveAccount = (id) => {
-    const updated = savedAccounts.filter(a => a.id !== id);
-    setSavedAccounts(updated);
-    localStorage.setItem('naruto_google_accounts', JSON.stringify(updated));
-  };
-
   const handleModelClick = (m) => {
     if (m.requiresGoogle && !hasGoogleAccount) {
-      setIsAddingAccount(true);
+      if (onOpenAccountModal) {
+        onClose();
+        onOpenAccountModal('login');
+      }
       return;
     }
     if (onSelectModel) {
@@ -244,113 +213,86 @@ export default function AiModelModal({
           </div>
         </div>
 
-        {/* 1. Блок авторизации Google */}
+        {/* 1. Блок авторизации и статуса аккаунта */}
         <div className="space-y-3 p-4 rounded-2xl bg-black/40 border border-white/10">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="text-lg">🌐</span>
+              <span className="text-lg">🔒</span>
               <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                Привязанные Google-аккаунты:
+                Защищённый аккаунт шиноби:
               </h4>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsAddingAccount(!isAddingAccount)}
-              className="text-[11px] font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{isAddingAccount ? 'Отмена' : 'Подключить почту'}</span>
-            </button>
+            {hasGoogleAccount ? (
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40 flex items-center gap-1">
+                <Check className="w-3 h-3 text-emerald-400" />
+                <span>Авторизован</span>
+              </span>
+            ) : (
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-500/40 flex items-center gap-1">
+                <Lock className="w-3 h-3 text-amber-400" />
+                <span>Требуется вход</span>
+              </span>
+            )}
           </div>
 
-          {/* Список сохраненных аккаунтов */}
-          {savedAccounts.length > 0 ? (
-            <div className="space-y-2">
-              {savedAccounts.map((acc) => {
-                const isActive = (currentAccount?.email === acc.email);
-                return (
-                  <div
-                    key={acc.id}
-                    onClick={() => onSelectAccount && onSelectAccount(acc)}
-                    className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${
-                      isActive
-                        ? 'border-emerald-500/50 bg-emerald-950/20 text-emerald-200'
-                        : 'border-white/5 bg-zinc-900/50 text-zinc-300 hover:bg-zinc-900 hover:border-white/20'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="text-xl">{acc.avatar || '🍥'}</span>
-                      <div>
-                        <div className="text-xs font-bold flex items-center gap-2">
-                          <span>{acc.name}</span>
-                          {isActive && (
-                            <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/30 text-emerald-300 border border-emerald-500/40">
-                              Активен
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-zinc-400 font-mono">
-                          {acc.email}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveAccount(acc.id);
-                        }}
-                        className="p-1.5 text-zinc-500 hover:text-rose-400 rounded-lg hover:bg-white/5 transition"
-                        title="Удалить профиль"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+          {hasGoogleAccount ? (
+            <div className="flex items-center justify-between p-3.5 rounded-xl border border-emerald-500/50 bg-emerald-950/20 text-emerald-200">
+              <div className="flex items-center gap-3">
+                <span className="text-2xl">{currentAccount?.avatar || userProfile?.avatar || '🍥'}</span>
+                <div>
+                  <div className="text-xs font-bold flex items-center gap-2">
+                    <span>{currentAccount?.name || userProfile?.name || 'Кирилл'}</span>
+                    <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/30 text-emerald-300 border border-emerald-500/40">
+                      Защищён паролем
+                    </span>
                   </div>
-                );
-              })}
+                  <div className="text-[11px] text-zinc-400 font-mono">
+                    {currentAccount?.email || userProfile?.email}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  if (onOpenAccountModal) onOpenAccountModal('login');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200 transition cursor-pointer border border-white/10"
+              >
+                Сменить аккаунт
+              </button>
             </div>
           ) : (
-            <div className="p-3 text-center text-xs text-zinc-500 border border-dashed border-white/10 rounded-xl">
-              Пока нет подключенных аккаунтов. Подключите Google-почту, чтобы разблокировать Gemini 3.8 Flash!
-            </div>
-          )}
-
-          {/* Форма добавления аккаунта */}
-          {isAddingAccount && (
-            <form onSubmit={handleAddAccount} className="p-3.5 rounded-xl bg-zinc-900/80 border border-amber-500/30 space-y-3 animate-fade-in">
-              <div className="text-xs font-bold text-amber-300">
-                Подключение Google-почты для разблокировки моделей Gemini 3.8 Flash и 2.5 Pro:
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
-                  type="email"
-                  required
-                  placeholder="name@gmail.com"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  className="bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs font-mono text-zinc-100 placeholder-zinc-500 outline-none focus:border-amber-500 transition"
-                />
-                <input
-                  type="text"
-                  placeholder="Имя шиноби (напр. Вова)"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  className="bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 outline-none focus:border-amber-500 transition"
-                />
-              </div>
-              <div className="flex justify-end gap-2">
+            <div className="p-4 rounded-xl bg-zinc-900/60 border border-amber-500/30 text-center space-y-3">
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Для разблокировки флагманских моделей <strong>Gemini 3.8 Flash</strong> и <strong>2.5 Pro</strong> требуется вход в защищённый аккаунт шиноби:
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
                 <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-md"
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (onOpenAccountModal) onOpenAccountModal('login');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer"
                 >
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>Подключить и разблокировать 3.8 Flash</span>
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>1. Войти в существующий аккаунт</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    if (onOpenAccountModal) onOpenAccountModal('register');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md transition cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>2. Создать новый аккаунт</span>
                 </button>
               </div>
-            </form>
+            </div>
           )}
         </div>
 

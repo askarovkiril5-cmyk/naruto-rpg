@@ -169,6 +169,18 @@ app.post('/api/user/login', (req, res) => {
   res.json(result);
 });
 
+// Проверка и восстановление активной сессии
+app.post('/api/user/verify-session', (req, res) => {
+  const result = storageManager.verifySession(req.body || {});
+  res.json(result);
+});
+
+// Сохранение настроек оформления (тема, фон, громкость) на сервере
+app.post('/api/user/theme-settings', (req, res) => {
+  const result = storageManager.saveThemeSettings(req.body || {});
+  res.json(result);
+});
+
 // Смена и персональное закрепление никнейма за шиноби
 app.post('/api/user/change-name', (req, res) => {
   const result = storageManager.changePlayerName(req.body || {});

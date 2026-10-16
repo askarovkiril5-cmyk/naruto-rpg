@@ -50,6 +50,7 @@ function sanitizeUser(user) {
   const copy = { ...user };
   delete copy.passwordHash;
   delete copy.passwordSalt;
+  delete copy.sessionToken;
   copy.isDeveloper = isDeveloper(copy.email);
   return copy;
 }
@@ -373,6 +374,8 @@ function saveUser(userData) {
     activeTitle: userData.activeTitle !== undefined ? userData.activeTitle : current.activeTitle,
     activeTitleId: userData.activeTitleId !== undefined ? userData.activeTitleId : current.activeTitleId,
     unlockedTitles: mergedTitles,
+    sessionToken: current.sessionToken || null,
+    themeSettings: userData.themeSettings !== undefined ? userData.themeSettings : (current.themeSettings || null),
     updatedAt: new Date().toISOString()
   };
 
@@ -500,11 +503,26 @@ function registerUser({ email, password, confirmPassword, name, avatar, frameId 
     updatedAt: new Date().toISOString()
   };
 
+  const sessionToken = crypto.randomBytes(32).toString('hex');
+  updated.sessionToken = sessionToken;
+
   users[cleanEmail] = updated;
   writeJsonFile(USERS_FILE, users);
 
   const profile = getUserProfile(cleanEmail);
-  return { success: true, profile: sanitizeUser(profile) };
+  return { 
+    success: true, 
+    sessionToken,
+    user: {
+      email: cleanEmail,
+      name: updated.name,
+      avatar: updated.avatar,
+      frameId: updated.frameId,
+      isDeveloper: isDev
+    },
+    profile: sanitizeUser(profile),
+    themeSettings: updated.themeSettings || null
+  };
 }
 
 /**
@@ -542,8 +560,6 @@ function loginUser({ email, password }) {
     user.passwordHash = hash;
     user.passwordSalt = salt;
     user.updatedAt = new Date().toISOString();
-    users[cleanEmail] = user;
-    writeJsonFile(USERS_FILE, users);
   } else {
     const isValid = verifyPassword(password, user.passwordHash, user.passwordSalt);
     if (!isValid) {
@@ -551,8 +567,78 @@ function loginUser({ email, password }) {
     }
   }
 
+  const sessionToken = crypto.randomBytes(32).toString('hex');
+  user.sessionToken = sessionToken;
+  user.updatedAt = new Date().toISOString();
+  users[cleanEmail] = user;
+  writeJsonFile(USERS_FILE, users);
+
   const profile = getUserProfile(cleanEmail);
-  return { success: true, profile: sanitizeUser(profile) };
+  return { 
+    success: true, 
+    sessionToken,
+    user: {
+      email: cleanEmail,
+      name: user.name,
+      avatar: user.avatar,
+      frameId: user.frameId,
+      isDeveloper: isDeveloper(cleanEmail)
+    },
+    profile: sanitizeUser(profile),
+    themeSettings: user.themeSettings || null
+  };
+}
+
+/**
+ * Проверка и восстановление активной сессии шиноби
+ */
+function verifySession({ email, sessionToken }) {
+  if (!email || !sessionToken) {
+    return { success: false, error: 'Требуется email и токен сессии' };
+  }
+  const cleanEmail = String(email).trim().toLowerCase();
+  const users = readJsonFile(USERS_FILE, {});
+  const user = users[cleanEmail];
+  if (!user || !user.sessionToken || user.sessionToken !== sessionToken) {
+    return { success: false, error: 'Сессия недействительна или устарела' };
+  }
+  const profile = getUserProfile(cleanEmail);
+  return {
+    success: true,
+    user: {
+      email: cleanEmail,
+      name: user.name,
+      avatar: user.avatar,
+      frameId: user.frameId,
+      isDeveloper: isDeveloper(cleanEmail)
+    },
+    profile: sanitizeUser(profile),
+    themeSettings: user.themeSettings || null
+  };
+}
+
+/**
+ * Сохранение персональных настроек оформления (тема, обои, громкость) на сервере
+ */
+function saveThemeSettings({ email, sessionToken, themeSettings }) {
+  if (!email) return { success: false, error: 'Почта не указана' };
+  const cleanEmail = String(email).trim().toLowerCase();
+  const users = readJsonFile(USERS_FILE, {});
+  const user = users[cleanEmail];
+  if (!user) return { success: false, error: 'Пользователь не найден' };
+
+  if (sessionToken && user.sessionToken && user.sessionToken !== sessionToken) {
+    return { success: false, error: 'Неверная сессия' };
+  }
+
+  user.themeSettings = {
+    ...(user.themeSettings || {}),
+    ...themeSettings
+  };
+  user.updatedAt = new Date().toISOString();
+  users[cleanEmail] = user;
+  writeJsonFile(USERS_FILE, users);
+  return { success: true, themeSettings: user.themeSettings };
 }
 
 /**
@@ -1307,6 +1393,8 @@ module.exports = {
   // Авторизация, Пароли и Оповещения Создателя
   registerUser,
   loginUser,
+  verifySession,
+  saveThemeSettings,
   changePlayerName,
   isNicknameTaken,
   isDeveloper,

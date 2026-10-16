@@ -30,10 +30,12 @@ export default function ShinobiProfileModal({
   onOpenCustomization,
   onOpenDeveloperBroadcast,
   selectedJutsuCount = 0,
-  hasCustomNinja = false
+  hasCustomNinja = false,
+  initialTab = 'STATS',
+  initialAuthMode = 'login'
 }) {
-  const [activeTab, setActiveTab] = useState('STATS'); // 'STATS' | 'TITLES' | 'ACCOUNT'
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register'
+  const [activeTab, setActiveTab] = useState(initialTab || 'STATS'); // 'STATS' | 'TITLES' | 'ACCOUNT'
+  const [authMode, setAuthMode] = useState(initialAuthMode || 'login'); // 'login' | 'register'
   const [inputEmail, setInputEmail] = useState('');
   const [inputPassword, setInputPassword] = useState('');
   const [inputConfirmPassword, setInputConfirmPassword] = useState('');
@@ -42,6 +44,15 @@ export default function ShinobiProfileModal({
   const [statusMessage, setStatusMessage] = useState('');
   const [isEditingNick, setIsEditingNick] = useState(false);
   const [nickInputValue, setNickInputValue] = useState(playerName || '');
+
+  React.useEffect(() => {
+    if (isOpen) {
+      if (initialTab) setActiveTab(initialTab);
+      if (initialAuthMode) setAuthMode(initialAuthMode);
+      setSyncStatus(null);
+      setStatusMessage('');
+    }
+  }, [isOpen, initialTab, initialAuthMode]);
 
   if (!isOpen) return null;
 
@@ -801,31 +812,43 @@ export default function ShinobiProfileModal({
                     </div>
 
                     {/* Переключатель Вход / Регистрация */}
-                    <div className="flex rounded-xl bg-black/60 p-1 border border-white/10">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 rounded-2xl bg-black/70 p-1.5 border border-white/10 gap-1.5">
                       <button
                         type="button"
                         onClick={() => { setAuthMode('login'); setSyncStatus(null); }}
-                        className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
                           authMode === 'login'
-                            ? 'bg-cyan-600 text-white shadow-md'
-                            : 'text-zinc-400 hover:text-zinc-200'
+                            ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-600/30 ring-1 ring-cyan-400/50'
+                            : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
                         }`}
                       >
-                        <LogIn className="w-3.5 h-3.5" />
-                        <span>Вход в аккаунт</span>
+                        <LogIn className="w-4 h-4 text-cyan-300" />
+                        <span>1. Войти в существующий аккаунт</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => { setAuthMode('register'); setSyncStatus(null); }}
-                        className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                        className={`py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
                           authMode === 'register'
-                            ? 'bg-emerald-600 text-white shadow-md'
-                            : 'text-zinc-400 hover:text-zinc-200'
+                            ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30 ring-1 ring-emerald-400/50'
+                            : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
                         }`}
                       >
-                        <UserPlus className="w-3.5 h-3.5" />
-                        <span>Регистрация нового профиля</span>
+                        <UserPlus className="w-4 h-4 text-emerald-300" />
+                        <span>2. Создать новый аккаунт</span>
                       </button>
+                    </div>
+
+                    <div className="text-xs text-zinc-300 bg-black/40 p-2.5 rounded-xl border border-white/5">
+                      {authMode === 'login' ? (
+                        <span>
+                          🔑 <strong>Вход в существующий аккаунт:</strong> введите вашу почту и пароль для полной загрузки всех побед, уровня, арсенала и оформления.
+                        </span>
+                      ) : (
+                        <span>
+                          ✨ <strong>Создание нового аккаунта:</strong> зарегистрируйте почту с личным паролем, чтобы ваш прогресс и никнейм были защищены.
+                        </span>
+                      )}
                     </div>
 
                     {/* Форма ввода */}
@@ -856,7 +879,7 @@ export default function ShinobiProfileModal({
                             type={showPassword ? 'text' : 'password'}
                             value={inputPassword}
                             onChange={(e) => setInputPassword(e.target.value)}
-                            placeholder="Введите ваш надёжный пароль..."
+                            placeholder="Введите ваш пароль..."
                             className="bg-black/80 border border-white/20 focus:border-amber-400 pl-9 pr-9 py-2.5 rounded-xl text-xs font-mono text-zinc-100 placeholder-zinc-500 outline-none w-full transition"
                           />
                           <button
@@ -896,7 +919,7 @@ export default function ShinobiProfileModal({
                             className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                           >
                             <UserPlus className="w-4 h-4" />
-                            <span>Зарегистрировать аккаунт и сохранить прогресс</span>
+                            <span>Создать новый аккаунт и сохранить прогресс</span>
                           </button>
                         ) : (
                           <button
@@ -906,7 +929,7 @@ export default function ShinobiProfileModal({
                             className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-lg shadow-cyan-600/30 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                           >
                             <LogIn className="w-4 h-4" />
-                            <span>Войти в аккаунт и загрузить прогресс</span>
+                            <span>Войти в существующий аккаунт и загрузить прогресс</span>
                           </button>
                         )}
                       </div>

@@ -24,6 +24,8 @@ export default function TopMenu({
   onOpenPersonalProfile,
   onOpenCustomization,
   onOpenDeveloperBroadcast,
+  onOpenAccountModal,
+  currentAccount,
   activeTitle,
   unreadMailCount = 0,
   activeModel,
@@ -86,6 +88,31 @@ export default function TopMenu({
             <span>{userProfile?.currentXpInLevel || 0}/{userProfile?.xpRequiredForNextLevel || 400}</span>
           </div>
         </div>
+
+        {/* Статус авторизации / Кнопка входа и создания аккаунта */}
+        {(!currentAccount?.email && !userProfile?.email) ? (
+          <button
+            type="button"
+            onClick={() => onOpenAccountModal ? onOpenAccountModal('login') : (onOpenPersonalProfile && onOpenPersonalProfile())}
+            title="Войти в существующий аккаунт или создать новый с паролем"
+            className="w-full flex items-center justify-center sm:justify-start gap-2 p-2 rounded-xl bg-gradient-to-r from-amber-500/25 to-yellow-600/20 hover:from-amber-500/35 hover:to-yellow-600/30 text-amber-300 border border-amber-500/50 shadow-md shadow-amber-500/10 transition cursor-pointer group animate-pulse"
+          >
+            <span className="text-base group-hover:scale-125 transition-transform shrink-0">🔑</span>
+            <div className="hidden sm:flex flex-col text-left leading-tight overflow-hidden">
+              <span className="text-[11px] font-black text-amber-200 uppercase truncate">Войти в аккаунт</span>
+              <span className="text-[9px] text-zinc-400 font-mono truncate">Вход / Регистрация</span>
+            </div>
+          </button>
+        ) : (
+          <div 
+            onClick={onOpenPersonalProfile}
+            className="hidden sm:flex items-center justify-between px-2 py-1 rounded-lg bg-emerald-950/40 border border-emerald-500/30 text-[9px] font-mono text-emerald-300 cursor-pointer hover:bg-emerald-900/40 transition"
+            title={`Защищённый аккаунт: ${currentAccount?.email || userProfile?.email}`}
+          >
+            <span className="truncate max-w-[105px]">{currentAccount?.email || userProfile?.email}</span>
+            <span>🔒</span>
+          </div>
+        )}
 
         {/* 1. Правила (сверху) */}
         <button

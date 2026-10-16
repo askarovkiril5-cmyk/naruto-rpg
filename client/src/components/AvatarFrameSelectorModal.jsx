@@ -268,7 +268,8 @@ export default function AvatarFrameSelectorModal({
                 if (activeCategory === 'special') return frame.category === 'special';
                 return true;
               }).map((frame) => {
-                const isUnlocked = frame.checkUnlocked(userProfile);
+                const isDev = isDeveloperAccount(userProfile?.email || currentAccount?.email);
+                const isUnlocked = isDev || frame.checkUnlocked(userProfile);
                 const isEquipped = selectedFrameId === frame.id;
                 const isCreatorFrame = Boolean(frame.isCreatorExclusive);
 
@@ -332,7 +333,11 @@ export default function AvatarFrameSelectorModal({
                       {/* Прогресс и кнопка надеть */}
                       <div className="pt-2 flex items-center justify-between gap-2 border-t border-white/5">
                         <span className={`text-xs font-mono ${isUnlocked ? 'text-emerald-400 font-bold' : 'text-zinc-400'}`}>
-                          {frame.progressText(userProfile)}
+                          {isDev && !frame.checkUnlocked(userProfile) ? (
+                            <span className="text-amber-400 font-bold">👑 Доступ Создателя</span>
+                          ) : (
+                            frame.progressText(userProfile)
+                          )}
                         </span>
 
                         {isUnlocked ? (

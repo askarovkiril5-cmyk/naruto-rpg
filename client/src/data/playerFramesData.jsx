@@ -719,6 +719,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-amber-700 via-yellow-600 to-amber-950"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -740,89 +746,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_ai_w_wood" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#d97706" />
-        <stop offset="40%" stopColor="#92400e" />
-        <stop offset="80%" stopColor="#451a03" />
-        <stop offset="100%" stopColor="#1e0c03" />
-      </linearGradient>
-      <linearGradient id="fr_ai_w_bronze" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fef08a" />
-        <stop offset="35%" stopColor="#ca8a04" />
-        <stop offset="75%" stopColor="#78350f" />
-        <stop offset="100%" stopColor="#291103" />
-      </linearGradient>
-      <filter id="fr_ai_w_drop" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#000000" floodOpacity="0.85" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-6" y="-6" width="112" height="112" rx="26" fill="none" stroke="#ca8a04" strokeWidth="4" opacity="0.3" filter="blur(6px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_ai_w_wood)" 
-            strokeWidth="9.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_ai_w_bronze)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* 4 Медные шестерни по углам */}
-      <g fill="url(#fr_ai_w_bronze)" filter="url(#fr_ai_w_drop)">
-        <circle cx="5" cy="5" r="9" stroke="#451a03" strokeWidth="1" />
-        <circle cx="5" cy="5" r="4" fill="#1e0c03" />
-        <circle cx="95" cy="5" r="9" stroke="#451a03" strokeWidth="1" />
-        <circle cx="95" cy="5" r="4" fill="#1e0c03" />
-        <circle cx="5" cy="95" r="9" stroke="#451a03" strokeWidth="1" />
-        <circle cx="5" cy="95" r="4" fill="#1e0c03" />
-        <circle cx="95" cy="95" r="9" stroke="#451a03" strokeWidth="1" />
-        <circle cx="95" cy="95" r="4" fill="#1e0c03" />
-      </g>
-      {/* Топ: Заводной Т-образный ключ марионеточника (вынос 26px) */}
-      <g transform="translate(50, -14)" filter="url(#fr_ai_w_drop)">
-        <rect x="-4" y="4" width="8" height="22" rx="2" fill="url(#fr_ai_w_bronze)" stroke="#451a03" strokeWidth="1" />
-        <circle cx="-16" cy="4" r="8" fill="url(#fr_ai_w_bronze)" stroke="#451a03" strokeWidth="1.2" />
-        <circle cx="-16" cy="4" r="3.5" fill="#1e0c03" />
-        <circle cx="16" cy="4" r="8" fill="url(#fr_ai_w_bronze)" stroke="#451a03" strokeWidth="1.2" />
-        <circle cx="16" cy="4" r="3.5" fill="#1e0c03" />
-        <rect x="-16" y="0" width="32" height="8" rx="2" fill="url(#fr_ai_w_bronze)" stroke="#451a03" strokeWidth="1.2" />
-      </g>
-      {/* Низ: Бамбуковые колокольчики с красными нитями */}
-      <g transform="translate(50, 102)" filter="url(#fr_ai_w_drop)">
-        <circle cx="-14" cy="4" r="4" fill="#ca8a04" stroke="#451a03" strokeWidth="0.8" />
-        <line x1="-14" y1="4" x2="-14" y2="15" stroke="#ef4444" strokeWidth="1.5" />
-        <circle cx="14" cy="4" r="4" fill="#ca8a04" stroke="#451a03" strokeWidth="0.8" />
-        <line x1="14" y1="4" x2="14" y2="15" stroke="#ef4444" strokeWidth="1.5" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-cyan-400/90 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -849,6 +781,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-sky-700 via-cyan-600 to-slate-900"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -870,88 +808,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_ai_st_metal" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#f8fafc" />
-        <stop offset="25%" stopColor="#94a3b8" />
-        <stop offset="70%" stopColor="#334155" />
-        <stop offset="100%" stopColor="#0f172a" />
-      </linearGradient>
-      <linearGradient id="fr_ai_st_cyan" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#e0f2fe" />
-        <stop offset="40%" stopColor="#38bdf8" />
-        <stop offset="80%" stopColor="#0284c7" />
-        <stop offset="100%" stopColor="#082f49" />
-      </linearGradient>
-      <filter id="fr_ai_st_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="6" floodColor="#38bdf8" floodOpacity="0.8" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#0284c7" strokeWidth="4" opacity="0.4" filter="blur(8px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_ai_st_metal)" 
-            strokeWidth="9.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_ai_st_cyan)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* 4 Угловых стальных зубчатых диска со спицами */}
-      <g fill="url(#fr_ai_st_metal)" stroke="#0f172a" strokeWidth="1" filter="drop-shadow(0 3px 6px rgba(0,0,0,0.8))">
-        <circle cx="4" cy="4" r="11" />
-        <circle cx="4" cy="4" r="5" fill="#0284c7" />
-        <circle cx="96" cy="4" r="11" />
-        <circle cx="96" cy="4" r="5" fill="#0284c7" />
-        <circle cx="4" cy="96" r="11" />
-        <circle cx="4" cy="96" r="5" fill="#0284c7" />
-        <circle cx="96" cy="96" r="11" />
-        <circle cx="96" cy="96" r="5" fill="#0284c7" />
-      </g>
-      {/* Натянутые нити чакры по бокам (вынос 20px) */}
-      <g stroke="#38bdf8" strokeWidth="1.2" opacity="0.9" filter="url(#fr_ai_st_glow)">
-        <line x1="-12" y1="20" x2="-2" y2="80" />
-        <line x1="-18" y1="35" x2="-6" y2="65" />
-        <line x1="112" y1="20" x2="102" y2="80" />
-        <line x1="118" y1="35" x2="106" y2="65" />
-      </g>
-      {/* Топ: Вращающийся четырехконечный стальной кунай-вентилятор (вынос 22px) */}
-      <g transform="translate(50, -12)" filter="url(#fr_ai_st_glow)">
-        <circle cx="0" cy="0" r="7" fill="url(#fr_ai_st_cyan)" stroke="#ffffff" strokeWidth="1" />
-        <polygon points="0,-16 4,-4 -4,-4" fill="url(#fr_ai_st_metal)" stroke="#38bdf8" strokeWidth="1" />
-        <polygon points="16,0 4,4 4,-4" fill="url(#fr_ai_st_metal)" stroke="#38bdf8" strokeWidth="1" />
-        <polygon points="0,16 4,4 -4,4" fill="url(#fr_ai_st_metal)" stroke="#38bdf8" strokeWidth="1" />
-        <polygon points="-16,0 -4,4 -4,-4" fill="url(#fr_ai_st_metal)" stroke="#38bdf8" strokeWidth="1" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-sky-400/90 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -978,6 +843,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-rose-700 via-red-600 to-rose-950"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -999,85 +870,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_ai_p_lacquer" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fda4af" />
-        <stop offset="30%" stopColor="#e11d48" />
-        <stop offset="70%" stopColor="#881337" />
-        <stop offset="100%" stopColor="#4c0519" />
-      </linearGradient>
-      <linearGradient id="fr_ai_p_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fef08a" />
-        <stop offset="40%" stopColor="#eab308" />
-        <stop offset="80%" stopColor="#854d0e" />
-        <stop offset="100%" stopColor="#422006" />
-      </linearGradient>
-      <linearGradient id="fr_ai_p_poison" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#f472b6" />
-        <stop offset="50%" stopColor="#c026d3" />
-        <stop offset="100%" stopColor="#581c87" />
-      </linearGradient>
-      <filter id="fr_ai_p_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor="#e11d48" floodOpacity="0.85" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#be123c" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_ai_p_lacquer)" 
-            strokeWidth="10" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_ai_p_gold)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* 4 Свитка призыва за спиной (вынос 26px) */}
-      <g filter="url(#fr_ai_p_glow)">
-        <rect x="-24" y="10" width="12" height="32" rx="3" fill="#e2e8f0" stroke="#881337" strokeWidth="1.2" transform="rotate(-15 -24 10)" />
-        <rect x="-24" y="55" width="12" height="32" rx="3" fill="#e2e8f0" stroke="#881337" strokeWidth="1.2" transform="rotate(15 -24 55)" />
-        <rect x="112" y="10" width="12" height="32" rx="3" fill="#e2e8f0" stroke="#881337" strokeWidth="1.2" transform="rotate(15 112 10)" />
-        <rect x="112" y="55" width="12" height="32" rx="3" fill="#e2e8f0" stroke="#881337" strokeWidth="1.2" transform="rotate(-15 112 55)" />
-      </g>
-      {/* Топ: Ядовитое лезвие хвоста Скорпиона Сасори (вынос 28px) */}
-      <g transform="translate(50, -18)" filter="url(#fr_ai_p_glow)">
-        <path d="M 0,-10 C 12,0 20,14 18,24 C 0,16 -18,24 -18,24 C -20,14 -12,0 0,-10 Z" fill="url(#fr_ai_p_lacquer)" stroke="url(#fr_ai_p_gold)" strokeWidth="1.4" />
-        <polygon points="0,-16 6,-6 -6,-6" fill="url(#fr_ai_p_poison)" stroke="#ffffff" strokeWidth="0.8" />
-        <circle cx="0" cy="8" r="4.5" fill="url(#fr_ai_p_poison)" stroke="url(#fr_ai_p_gold)" strokeWidth="1" />
-      </g>
-      {/* Низ: Сердце марионетки с цилиндром кандзи Сасори 蠍 */}
-      <g transform="translate(50, 102)" filter="url(#fr_ai_p_glow)">
-        <rect x="-16" y="-5" width="32" height="18" rx="6" fill="#180208" stroke="url(#fr_ai_p_lacquer)" strokeWidth="1.6" />
-        <circle cx="0" cy="4" r="5" fill="url(#fr_ai_p_poison)" stroke="url(#fr_ai_p_gold)" strokeWidth="1" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-rose-400/90 blur-[4px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -1104,6 +905,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-slate-200 via-sky-300 to-slate-800"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -1125,94 +932,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_ai_c_porcelain" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="35%" stopColor="#f1f5f9" />
-        <stop offset="70%" stopColor="#cbd5e1" />
-        <stop offset="100%" stopColor="#64748b" />
-      </linearGradient>
-      <linearGradient id="fr_ai_c_lavender" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#f5d0fe" />
-        <stop offset="40%" stopColor="#c084fc" />
-        <stop offset="80%" stopColor="#7e22ce" />
-        <stop offset="100%" stopColor="#3b0764" />
-      </linearGradient>
-      <linearGradient id="fr_ai_c_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fffbeb" />
-        <stop offset="30%" stopColor="#fde047" />
-        <stop offset="70%" stopColor="#ca8a04" />
-        <stop offset="100%" stopColor="#713f12" />
-      </linearGradient>
-      <filter id="fr_ai_c_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="9" floodColor="#c084fc" floodOpacity="0.9" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#9333ea" strokeWidth="5" opacity="0.45" filter="blur(9px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_ai_c_porcelain)" 
-            strokeWidth="10" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_ai_c_gold)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* 3 Парящих печати Санбо Кюкай по бокам и верху (вынос 26px) */}
-      <g filter="url(#fr_ai_c_glow)">
-        {/* Топ-центр: Фарфоровая маска мудрости с золотыми рогами */}
-        <g transform="translate(50, -18)">
-          <path d="M 0,-12 C 14,-2 18,12 16,22 C 0,16 -16,16 -16,22 C -18,12 -14,-2 0,-12 Z" fill="url(#fr_ai_c_porcelain)" stroke="url(#fr_ai_c_gold)" strokeWidth="1.5" />
-          <polygon points="0,-16 3,-8 -3,-8" fill="url(#fr_ai_c_gold)" stroke="#713f12" strokeWidth="0.8" />
-          <circle cx="-6" cy="4" r="2.5" fill="#3b0764" />
-          <circle cx="6" cy="4" r="2.5" fill="#3b0764" />
-          <circle cx="0" cy="12" r="2" fill="url(#fr_ai_c_gold)" />
-        </g>
-        {/* Левая печать чакры */}
-        <g transform="translate(-22, 45) rotate(-18)">
-          <rect x="-6" y="-14" width="12" height="28" rx="3" fill="#ffffff" stroke="url(#fr_ai_c_lavender)" strokeWidth="1.4" />
-          <circle cx="0" cy="0" r="3" fill="url(#fr_ai_c_gold)" />
-        </g>
-        {/* Правая печать чакры */}
-        <g transform="translate(122, 45) rotate(18)">
-          <rect x="-6" y="-14" width="12" height="28" rx="3" fill="#ffffff" stroke="url(#fr_ai_c_lavender)" strokeWidth="1.4" />
-          <circle cx="0" cy="0" r="3" fill="url(#fr_ai_c_gold)" />
-        </g>
-      </g>
-      {/* Низ: Золотая подвеска Белого Механизма Чиё */}
-      <g transform="translate(50, 102)" filter="url(#fr_ai_c_glow)">
-        <polygon points="0,-4 14,8 0,20 -14,8" fill="url(#fr_ai_c_gold)" stroke="#713f12" strokeWidth="1.2" />
-        <circle cx="0" cy="8" r="3.5" fill="url(#fr_ai_c_lavender)" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-sky-300/90 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -1239,6 +967,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-orange-600 via-red-600 to-zinc-950"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -1260,94 +994,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_ai_m_titanium" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#475569" />
-        <stop offset="30%" stopColor="#1e293b" />
-        <stop offset="70%" stopColor="#0f172a" />
-        <stop offset="100%" stopColor="#020617" />
-      </linearGradient>
-      <linearGradient id="fr_ai_m_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="25%" stopColor="#fef08a" />
-        <stop offset="60%" stopColor="#f59e0b" />
-        <stop offset="100%" stopColor="#78350f" />
-      </linearGradient>
-      <linearGradient id="fr_ai_m_plasma" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#e0f2fe" />
-        <stop offset="40%" stopColor="#38bdf8" />
-        <stop offset="80%" stopColor="#2563eb" />
-        <stop offset="100%" stopColor="#1e1b4b" />
-      </linearGradient>
-      <filter id="fr_ai_m_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="10" floodColor="#f59e0b" floodOpacity="0.95" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-10" y="-10" width="120" height="120" rx="30" fill="none" stroke="#f59e0b" strokeWidth="6" opacity="0.5" filter="blur(10px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_ai_m_titanium)" 
-            strokeWidth="10.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_ai_m_gold)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* 9 Механических титановых хвостов с соплами плазмы (вынос 30px) */}
-      <g filter="url(#fr_ai_m_glow)">
-        {/* Левые хвосты */}
-        <path d="M 0,25 C -18,12 -30,0 -32,-14 C -22,-6 -12,8 0,18" fill="url(#fr_ai_m_titanium)" stroke="url(#fr_ai_m_plasma)" strokeWidth="1.5" />
-        <path d="M -2,50 C -22,42 -34,30 -35,18 C -25,24 -14,35 -2,44" fill="url(#fr_ai_m_titanium)" stroke="url(#fr_ai_m_plasma)" strokeWidth="1.5" />
-        <path d="M 0,75 C -18,78 -30,88 -32,104 C -22,96 -12,88 0,82" fill="url(#fr_ai_m_titanium)" stroke="url(#fr_ai_m_plasma)" strokeWidth="1.5" />
-        {/* Правые хвосты */}
-        <path d="M 100,25 C 118,12 130,0 132,-14 C 122,-6 112,8 100,18" fill="url(#fr_ai_m_titanium)" stroke="url(#fr_ai_m_plasma)" strokeWidth="1.5" />
-        <path d="M 102,50 C 122,42 134,30 135,18 C 125,24 114,35 102,44" fill="url(#fr_ai_m_titanium)" stroke="url(#fr_ai_m_plasma)" strokeWidth="1.5" />
-        <path d="M 100,75 C 118,78 130,88 132,104 C 122,96 112,88 100,82" fill="url(#fr_ai_m_titanium)" stroke="url(#fr_ai_m_plasma)" strokeWidth="1.5" />
-      </g>
-      {/* Топ: Ядро Сингулярности Меха-Курамы с лазерным прицелом (вынос 28px) */}
-      <g transform="translate(50, -18)" filter="url(#fr_ai_m_glow)">
-        <polygon points="0,-16 16,0 12,18 -12,18 -16,0" fill="url(#fr_ai_m_titanium)" stroke="url(#fr_ai_m_gold)" strokeWidth="1.8" />
-        <circle cx="0" cy="2" r="8" fill="url(#fr_ai_m_plasma)" stroke="#ffffff" strokeWidth="1.2" />
-        <circle cx="0" cy="2" r="3.5" fill="#ffffff" />
-        <line x1="-12" y1="2" x2="12" y2="2" stroke="#ef4444" strokeWidth="0.8" />
-        <line x1="0" y1="-10" x2="0" y2="14" stroke="#ef4444" strokeWidth="0.8" />
-      </g>
-      {/* Низ: Выхлопные сопла фотонного реактора */}
-      <g transform="translate(50, 104)" filter="url(#fr_ai_m_glow)">
-        <rect x="-18" y="-6" width="36" height="14" rx="3" fill="url(#fr_ai_m_titanium)" stroke="url(#fr_ai_m_gold)" strokeWidth="1.4" />
-        <circle cx="-9" cy="1" r="3" fill="url(#fr_ai_m_plasma)" />
-        <circle cx="0" cy="1" r="3" fill="url(#fr_ai_m_plasma)" />
-        <circle cx="9" cy="1" r="3" fill="url(#fr_ai_m_plasma)" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-amber-400/90 blur-[4px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -1374,6 +1029,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-yellow-400 via-amber-500 to-yellow-600"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -1395,88 +1056,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_blitz_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="30%" stopColor="#fef08a" />
-        <stop offset="70%" stopColor="#eab308" />
-        <stop offset="100%" stopColor="#854d0e" />
-      </linearGradient>
-      <linearGradient id="fr_blitz_steel" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#f8fafc" />
-        <stop offset="40%" stopColor="#94a3b8" />
-        <stop offset="100%" stopColor="#1e293b" />
-      </linearGradient>
-      <filter id="fr_blitz_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor="#fde047" floodOpacity="0.9" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#eab308" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_blitz_gold)" 
-            strokeWidth="9.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="#ffffff" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* Скрещенные трехзубчатые кунаи Минато вверху (вынос 28px) */}
-      <g transform="translate(50, -16)" filter="url(#fr_blitz_glow)">
-        {/* Левый кунай */}
-        <g transform="rotate(-35)">
-          <polygon points="0,-16 4,4 -4,4" fill="url(#fr_blitz_steel)" stroke="#ffffff" strokeWidth="1" />
-          <polygon points="-8,-6 -3,2 -3,-6" fill="url(#fr_blitz_steel)" stroke="#ffffff" strokeWidth="0.8" />
-          <polygon points="8,-6 3,2 3,-6" fill="url(#fr_blitz_steel)" stroke="#ffffff" strokeWidth="0.8" />
-          <rect x="-2" y="4" width="4" height="14" fill="#ca8a04" />
-        </g>
-        {/* Правый кунай */}
-        <g transform="rotate(35)">
-          <polygon points="0,-16 4,4 -4,4" fill="url(#fr_blitz_steel)" stroke="#ffffff" strokeWidth="1" />
-          <polygon points="-8,-6 -3,2 -3,-6" fill="url(#fr_blitz_steel)" stroke="#ffffff" strokeWidth="0.8" />
-          <polygon points="8,-6 3,2 3,-6" fill="url(#fr_blitz_steel)" stroke="#ffffff" strokeWidth="0.8" />
-          <rect x="-2" y="4" width="4" height="14" fill="#ca8a04" />
-        </g>
-        {/* Развевающаяся бирка печати Хирайшина */}
-        <rect x="-6" y="8" width="12" height="18" fill="#fef08a" stroke="#854d0e" strokeWidth="0.8" />
-        <line x1="-3" y1="12" x2="3" y2="12" stroke="#000000" strokeWidth="1.2" />
-        <line x1="-3" y1="16" x2="3" y2="16" stroke="#000000" strokeWidth="1.2" />
-        <line x1="-3" y1="20" x2="3" y2="20" stroke="#000000" strokeWidth="1.2" />
-      </g>
-      {/* Молнии Хирайшина по углам рамки */}
-      <g stroke="#ffffff" strokeWidth="1.5" fill="none" filter="url(#fr_blitz_glow)">
-        <polyline points="-14,30 -6,45 -16,55 -8,70" />
-        <polyline points="114,30 106,45 116,55 108,70" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-yellow-200/90 blur-[4px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -1503,6 +1091,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-rose-600 via-red-700 to-zinc-950"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -1524,76 +1118,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_one_blade" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="40%" stopColor="#fda4af" />
-        <stop offset="80%" stopColor="#e11d48" />
-        <stop offset="100%" stopColor="#4c0519" />
-      </linearGradient>
-      <linearGradient id="fr_one_steel" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="30%" stopColor="#e2e8f0" />
-        <stop offset="70%" stopColor="#475569" />
-        <stop offset="100%" stopColor="#0f172a" />
-      </linearGradient>
-      <filter id="fr_one_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="10" floodColor="#f43f5e" floodOpacity="0.95" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#f43f5e" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_one_steel)" 
-            strokeWidth="10" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_one_blade)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* Диагональный разрез катаны белого света через всю рамку (вынос 30px) */}
-      <g filter="url(#fr_one_glow)">
-        <line x1="-25" y1="-25" x2="125" y2="125" stroke="#ffffff" strokeWidth="3" strokeLinecap="round" />
-        <line x1="-25" y1="-25" x2="125" y2="125" stroke="#f43f5e" strokeWidth="6" opacity="0.6" strokeLinecap="round" />
-      </g>
-      {/* Топ-право: Рукоять самурайской катаны цуба с обмоткой цами */}
-      <g transform="translate(112, -12) rotate(45)" filter="url(#fr_one_glow)">
-        <rect x="-5" y="-18" width="10" height="24" rx="2" fill="#0f172a" stroke="url(#fr_one_blade)" strokeWidth="1.2" />
-        <ellipse cx="0" cy="8" rx="8" ry="4" fill="url(#fr_one_blade)" stroke="#ffffff" strokeWidth="1" />
-      </g>
-      {/* Центр: Вспышка критического удара 1-Hit Kill */}
-      <g transform="translate(50, 50)" filter="url(#fr_one_glow)">
-        <polygon points="0,-14 3,-3 14,0 3,3 0,14 -3,3 -14,0 -3,-3" fill="#ffffff" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-red-400/90 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -1620,6 +1153,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-cyan-400 via-blue-600 to-slate-900"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -1641,75 +1180,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_flaw_diamond" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="30%" stopColor="#a7f3d0" />
-        <stop offset="70%" stopColor="#10b981" />
-        <stop offset="100%" stopColor="#064e3b" />
-      </linearGradient>
-      <linearGradient id="fr_flaw_plat" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="40%" stopColor="#e2e8f0" />
-        <stop offset="80%" stopColor="#64748b" />
-        <stop offset="100%" stopColor="#1e293b" />
-      </linearGradient>
-      <filter id="fr_flaw_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor="#10b981" floodOpacity="0.85" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#10b981" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_flaw_plat)" 
-            strokeWidth="10" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_flaw_diamond)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* 4 Несокрушимых граненых изумрудных угла */}
-      <g fill="url(#fr_flaw_diamond)" stroke="#ffffff" strokeWidth="1" filter="url(#fr_flaw_glow)">
-        <polygon points="0,0 14,0 0,14" />
-        <polygon points="100,0 86,0 100,14" />
-        <polygon points="0,100 14,100 0,86" />
-        <polygon points="100,100 86,100 100,86" />
-      </g>
-      {/* Топ: Кристальный щит Абсолютной Защиты (вынос 26px) */}
-      <g transform="translate(50, -18)" filter="url(#fr_flaw_glow)">
-        <polygon points="0,-16 18,-4 14,16 0,24 -14,16 -18,-4" fill="url(#fr_flaw_diamond)" stroke="#ffffff" strokeWidth="1.5" />
-        <polygon points="0,-10 10,-2 8,10 0,16 -8,10 -10,-2" fill="#ffffff" opacity="0.6" />
-        <circle cx="0" cy="4" r="3.5" fill="#ffffff" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-cyan-300/90 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -1736,6 +1215,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-fuchsia-600 via-purple-700 to-violet-950"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -1757,78 +1242,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_byak_blood" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fca5a5" />
-        <stop offset="35%" stopColor="#ef4444" />
-        <stop offset="70%" stopColor="#991b1b" />
-        <stop offset="100%" stopColor="#450a0a" />
-      </linearGradient>
-      <linearGradient id="fr_byak_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fef08a" />
-        <stop offset="50%" stopColor="#eab308" />
-        <stop offset="100%" stopColor="#713f12" />
-      </linearGradient>
-      <linearGradient id="fr_byak_violet" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#d8b4fe" />
-        <stop offset="50%" stopColor="#9333ea" />
-        <stop offset="100%" stopColor="#3b0764" />
-      </linearGradient>
-      <filter id="fr_byak_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor="#ef4444" floodOpacity="0.85" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#ef4444" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_byak_blood)" 
-            strokeWidth="10" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_byak_gold)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* Ветвящиеся линии Регенерации Бьякуго по периметру */}
-      <g stroke="url(#fr_byak_gold)" strokeWidth="1.6" fill="none" filter="url(#fr_byak_glow)">
-        <path d="M 10,0 Q 25,-12 40,0 T 70,0" />
-        <path d="M 0,20 Q -14,35 0,50 T 0,80" />
-        <path d="M 100,20 Q 114,35 100,50 T 100,80" />
-        <path d="M 20,100 Q 35,114 50,100 T 80,100" />
-      </g>
-      {/* Топ: Фиолетовый ромб Печати Силы Сотни (вынос 26px) */}
-      <g transform="translate(50, -16)" filter="url(#fr_byak_glow)">
-        <polygon points="0,-16 12,0 0,16 -12,0" fill="url(#fr_byak_violet)" stroke="#ffffff" strokeWidth="1.4" />
-        <polygon points="0,-10 7,0 0,10 -7,0" fill="#ffffff" opacity="0.5" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-fuchsia-400/90 blur-[4px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -1855,6 +1277,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-800"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -1867,7 +1295,7 @@ export const PLAYER_FRAMES = [
         {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
         <img 
           src="./frames/frame_streak_unbroken_mlbb.png"
-          alt="Несокрушимый Авангард (5 Streak) 3D Frame"
+          alt="Несокрушимый Авангард 3D Frame"
           className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
             left: '50%', 
@@ -1876,79 +1304,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_strk_gold" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fffbeb" />
-        <stop offset="35%" stopColor="#f59e0b" />
-        <stop offset="70%" stopColor="#b45309" />
-        <stop offset="100%" stopColor="#451a03" />
-      </linearGradient>
-      <linearGradient id="fr_strk_fire" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fef08a" />
-        <stop offset="40%" stopColor="#f97316" />
-        <stop offset="80%" stopColor="#dc2626" />
-        <stop offset="100%" stopColor="#7f1d1d" />
-      </linearGradient>
-      <filter id="fr_strk_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="8" floodColor="#f97316" floodOpacity="0.9" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-8" y="-8" width="116" height="116" rx="28" fill="none" stroke="#f97316" strokeWidth="5" opacity="0.45" filter="blur(8px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_strk_gold)" 
-            strokeWidth="9.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_strk_fire)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* 2 Пылающих факела по верхним углам (вынос 24px) */}
-      <g filter="url(#fr_strk_glow)">
-        <g transform="translate(-10, -10)">
-          <polygon points="0,15 10,15 8,28 2,28" fill="#451a03" stroke="url(#fr_strk_gold)" strokeWidth="1" />
-          <path d="M 5,14 Q 12,4 5,-6 Q -2,4 5,14" fill="url(#fr_strk_fire)" />
-        </g>
-        <g transform="translate(100, -10)">
-          <polygon points="0,15 10,15 8,28 2,28" fill="#451a03" stroke="url(#fr_strk_gold)" strokeWidth="1" />
-          <path d="M 5,14 Q 12,4 5,-6 Q -2,4 5,14" fill="url(#fr_strk_fire)" />
-        </g>
-      </g>
-      {/* Топ: Золотой лавровый венок и эмблема цифры 5 */}
-      <g transform="translate(50, -14)" filter="url(#fr_strk_glow)">
-        <circle cx="0" cy="0" r="10" fill="url(#fr_strk_gold)" stroke="#ffffff" strokeWidth="1.2" />
-        <circle cx="0" cy="0" r="7" fill="#78350f" />
-        <circle cx="0" cy="0" r="4.5" fill="url(#fr_strk_fire)" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-yellow-300/90 blur-[3px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -1975,6 +1339,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-red-600 via-orange-600 to-stone-950"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -1987,7 +1357,7 @@ export const PLAYER_FRAMES = [
         {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
         <img 
           src="./frames/frame_streak_night_guy_mlbb.png"
-          alt="Ночной Мотылёк: Восьмые Врата (10 Streak) 3D Frame"
+          alt="Ночной Мотылёк: Восьмые Врата 3D Frame"
           className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
           style={{ 
             left: '50%', 
@@ -1996,77 +1366,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_guy_blood" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fca5a5" />
-        <stop offset="30%" stopColor="#ef4444" />
-        <stop offset="70%" stopColor="#991b1b" />
-        <stop offset="100%" stopColor="#450a0a" />
-      </linearGradient>
-      <linearGradient id="fr_guy_dragon" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="30%" stopColor="#f87171" />
-        <stop offset="70%" stopColor="#dc2626" />
-        <stop offset="100%" stopColor="#7f1d1d" />
-      </linearGradient>
-      <filter id="fr_guy_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="12" floodColor="#dc2626" floodOpacity="0.95" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-10" y="-10" width="120" height="120" rx="30" fill="none" stroke="#dc2626" strokeWidth="6" opacity="0.55" filter="blur(10px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_guy_blood)" 
-            strokeWidth="10.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_guy_dragon)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* Голова красного Дракона Ночного Гая вверху (вынос 30px) */}
-      <g transform="translate(50, -20)" filter="url(#fr_guy_glow)">
-        <path d="M 0,-18 C 18,-8 26,6 20,22 C 0,14 -20,14 -20,22 C -26,6 -18,-8 0,-18 Z" fill="url(#fr_guy_dragon)" stroke="#ffffff" strokeWidth="1.5" />
-        {/* Клыки дракона */}
-        <polygon points="-8,18 -5,26 -2,18" fill="#ffffff" />
-        <polygon points="2,18 5,26 8,18" fill="#ffffff" />
-        {/* Горящие рубиновые глаза */}
-        <circle cx="-8" cy="2" r="3" fill="#ffffff" stroke="#7f1d1d" strokeWidth="0.8" />
-        <circle cx="8" cy="2" r="3" fill="#ffffff" stroke="#7f1d1d" strokeWidth="0.8" />
-      </g>
-      {/* Клубящийся красный пар Врат Смерти по бокам */}
-      <g stroke="url(#fr_guy_blood)" strokeWidth="2.5" fill="none" opacity="0.85" filter="url(#fr_guy_glow)">
-        <path d="M -16,30 Q -28,50 -16,70" />
-        <path d="M 116,30 Q 128,50 116,70" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-red-500/90 blur-[5px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -2093,6 +1401,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-orange-600 via-amber-600 to-red-950"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -2114,77 +1428,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_kyu_plasma" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fdba74" />
-        <stop offset="40%" stopColor="#ea580c" />
-        <stop offset="80%" stopColor="#9a3412" />
-        <stop offset="100%" stopColor="#431407" />
-      </linearGradient>
-      <linearGradient id="fr_kyu_bone" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="50%" stopColor="#fed7aa" />
-        <stop offset="100%" stopColor="#7c2d12" />
-      </linearGradient>
-      <filter id="fr_kyu_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="11" floodColor="#ea580c" floodOpacity="0.9" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-10" y="-10" width="120" height="120" rx="30" fill="none" stroke="#ea580c" strokeWidth="6" opacity="0.5" filter="blur(10px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_kyu_plasma)" 
-            strokeWidth="10.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_kyu_bone)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* Костяной череп Лиса 4-хвостов вверху (вынос 28px) */}
-      <g transform="translate(50, -18)" filter="url(#fr_kyu_glow)">
-        <path d="M 0,-16 C 16,-6 22,10 18,22 C 0,16 -18,16 -18,22 C -22,10 -16,-6 0,-16 Z" fill="url(#fr_kyu_bone)" stroke="#431407" strokeWidth="1.5" />
-        <polygon points="-7,16 -4,24 -1,16" fill="#ffffff" />
-        <polygon points="1,16 4,24 7,16" fill="#ffffff" />
-        {/* Глаза лиса */}
-        <ellipse cx="-7" cy="4" rx="3" ry="1.5" fill="#fef08a" stroke="#431407" strokeWidth="0.8" />
-        <ellipse cx="7" cy="4" rx="3" ry="1.5" fill="#fef08a" stroke="#431407" strokeWidth="0.8" />
-      </g>
-      {/* Бурлящие пузыри черной чакры по бокам */}
-      <g fill="#180202" stroke="#ea580c" strokeWidth="1" filter="url(#fr_kyu_glow)">
-        <circle cx="-16" cy="30" r="5" />
-        <circle cx="-20" cy="55" r="7" />
-        <circle cx="116" cy="30" r="5" />
-        <circle cx="120" cy="55" r="7" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-orange-400/90 blur-[5px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>
@@ -2211,6 +1463,12 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
+        {/* 0. Фоновая 3D-аура */}
+        <div 
+          className="absolute -inset-4 rounded-full blur-xl opacity-75 animate-pulse pointer-events-none bg-gradient-to-r from-purple-600 via-fuchsia-700 to-indigo-950"
+          style={{ transform: 'translateZ(-10px)' }}
+        />
+
         {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
         <div 
           className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
@@ -2232,76 +1490,15 @@ export const PLAYER_FRAMES = [
             height: '215%', 
             transform: 'translate(-50%, -50%) translateZ(25px)' 
           }}
-          onError={(e) => {
-            // Если PNG загружается или отсутствует, скрываем битую картинку
-            e.currentTarget.style.display = 'none';
-          }}
         />
 
-        {/* 3. НАВЕСНОЙ 3D SVG ВЕКТОРНЫЙ СЛОЙ ШЕДЕВРА */}
-        <svg 
-          viewBox="-35 -35 170 170" 
-          className="absolute pointer-events-none overflow-visible"
-          style={{ 
-            left: '-35%', 
-            top: '-35%', 
-            width: '170%', 
-            height: '170%', 
-            transform: 'translateZ(20px)' 
-          }}
+        {/* 3. Живой световой блик/рубин */}
+        <div 
+          className="absolute inset-0 pointer-events-none overflow-visible"
+          style={{ transform: 'translateZ(32px)' }}
         >
-          <defs>
-            
-      <linearGradient id="fr_iza_silver" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#ffffff" />
-        <stop offset="35%" stopColor="#cbd5e1" />
-        <stop offset="70%" stopColor="#475569" />
-        <stop offset="100%" stopColor="#0f172a" />
-      </linearGradient>
-      <linearGradient id="fr_iza_ruby" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#fca5a5" />
-        <stop offset="40%" stopColor="#dc2626" />
-        <stop offset="80%" stopColor="#7f1d1d" />
-        <stop offset="100%" stopColor="#180202" />
-      </linearGradient>
-      <filter id="fr_iza_glow" x="-30%" y="-30%" width="160%" height="160%">
-        <feDropShadow dx="0" dy="0" stdDeviation="10" floodColor="#9333ea" floodOpacity="0.9" />
-      </filter>
-    
-          </defs>
-          
-      <rect x="-10" y="-10" width="120" height="120" rx="30" fill="none" stroke="#9333ea" strokeWidth="6" opacity="0.5" filter="blur(10px)" />
-    
-          <rect 
-            x="2" y="2" width="96" height="96" rx="20" 
-            fill="none" 
-            stroke="url(#fr_iza_silver)" 
-            strokeWidth="10.5" 
-          />
-          <rect 
-            x="5.5" y="5.5" width="89" height="89" rx="17" 
-            fill="none" 
-            stroke="url(#fr_iza_ruby)" 
-            strokeWidth="1.2" 
-            opacity="0.85" 
-          />
-          
-      {/* Око Вечного Мангекё Шарингана вверху (вынос 28px) */}
-      <g transform="translate(50, -18)" filter="url(#fr_iza_glow)">
-        <circle cx="0" cy="0" r="14" fill="url(#fr_iza_silver)" stroke="#ffffff" strokeWidth="1.2" />
-        <circle cx="0" cy="0" r="11" fill="url(#fr_iza_ruby)" />
-        {/* Узор Мангекё Итачи / Саске */}
-        <path d="M 0,-8 C 4,-2 4,2 0,8 C -4,2 -4,-2 0,-8 Z" fill="#000000" />
-        <path d="M -8,0 C -2,4 2,4 8,0 C 2,-4 -2,-4 -8,0 Z" fill="#000000" />
-        <circle cx="0" cy="0" r="3" fill="#000000" stroke="#ffffff" strokeWidth="0.6" />
-      </g>
-      {/* Черные перья ворона гендзюцу по углам */}
-      <g fill="#09090b" stroke="#9333ea" strokeWidth="1" filter="url(#fr_iza_glow)">
-        <path d="M -15,20 C -25,12 -30,28 -15,35 Z" />
-        <path d="M 115,20 C 125,12 130,28 115,35 Z" />
-      </g>
-    
-        </svg>
+          <div className="absolute top-[-9%] left-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-red-600/90 blur-[4px] animate-pulse" />
+        </div>
 
         {extraBadge}
       </div>

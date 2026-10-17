@@ -24,7 +24,7 @@ export const DOJUTSU_FAMILIES_META = {
       { id: 'sharingan_1', label: '1 томоэ', stageNum: 1, badge: 'Пробуждение', desc: '1 томоэ. Базовое чтение движений и видение чакры.' },
       { id: 'sharingan_2', label: '2 томоэ', stageNum: 2, badge: 'Копирование', desc: '2 томоэ под 180°. Копирование стихийных техник D–B ранга.' },
       { id: 'sharingan_3', label: '3 томоэ', stageNum: 3, badge: 'Отмена внезапности', desc: 'Ровно 3 томоэ (0°, 120°, 240°). Полная отмена 1 скрытой атаки.' },
-      { id: 'mangekyo', label: 'Вечный Мангёкё (ВМШ)', stageNum: 'awakened', badge: 'Абсолют Учиха', desc: 'Пробуждённая форма. Без риска слепоты. Аматерасу, Цукуёми, Камуи и Сусаноо.' }
+      { id: 'mangekyo', label: 'Мангёкё Шаринган', stageNum: 'awakened', badge: 'Абсолют Учиха', desc: 'Пробуждённая форма. Канонические узоры великих мастеров Учиха. Аматерасу, Цукуёми, Камуи и Сусаноо.' }
     ]
   },
   Byakugan: {
@@ -104,19 +104,6 @@ export const DOJUTSU_FAMILIES_META = {
       { id: 'ikadzutigan_3', label: '3 разряда', stageNum: 3, badge: 'Дуга Тесла +28%', desc: 'Ровно 3 громовых разряда (0°, 120°, 240°)! Каскад высокочастотного напряжения.' },
       { id: 'ikadzutigan_awakened', label: 'Божественная Молния', stageNum: 'awakened', badge: 'Курорайтон', desc: 'Пробуждённая сфера плазмы Райдзина. Ветвящаяся чёрная молния Курорайтон.' }
     ]
-  },
-  Jogan: {
-    family: 'Jogan',
-    name: 'Джоган',
-    kanji: '浄眼',
-    color: '#00f0ff',
-    secondaryColor: '#38bdf8',
-    coreColor: '#ffffff',
-    bgAura: 'rgba(0, 240, 255, 0.65)',
-    desc: 'Чистое Око Судьбы. Тёмная космическая склера с мерцающей звёздной пылью, неоновым циановым кольцом и звёздным зрачком.',
-    stages: [
-      { id: 'jogan', label: 'Чистое Око', stageNum: 'awakened', badge: 'Око Судьбы', desc: 'Видит невидимые барьеры измерений, ключевые потоки чакры и пространственные разломы Ооцуцуки.' }
-    ]
   }
 };
 
@@ -130,7 +117,6 @@ export function resolveDojutsuFamily(eyeId = '') {
   if (s.includes('kingan') || s.includes('кинган')) return 'Kingan';
   if (s.includes('aoigan') || s.includes('аойган') || s.includes('синкай')) return 'Aoigan';
   if (s.includes('ikadzutigan') || s.includes('икадзутиган') || s.includes('тэнрай')) return 'Ikadzutigan';
-  if (s.includes('jogan') || s.includes('джоган') || s.includes('чистое око')) return 'Jogan';
   return 'Sharingan';
 }
 

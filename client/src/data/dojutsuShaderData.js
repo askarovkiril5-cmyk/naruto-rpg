@@ -176,9 +176,9 @@ export const DOJUTSU_REGISTRY = {
     owner: 'Саске Учиха',
     inverted: true,
     stromePalette: [
-      { offset: '0%', color: '#260006' },
-      { offset: '38%', color: '#160003' },
-      { offset: '72%', color: '#090001' },
+      { offset: '0%', color: '#050508' },
+      { offset: '40%', color: '#07070a' },
+      { offset: '75%', color: '#030305' },
       { offset: '95%', color: '#000000' },
       { offset: '100%', color: '#000000' }
     ],
@@ -264,59 +264,7 @@ export const DOJUTSU_REGISTRY = {
   },
 
   // =========================================================================
-  // 3. ETERNAL MANGEKYO SHARINGAN (EMS) — INTERLOCKING COMPOSITE BLADES
-  // =========================================================================
-  sasuke_ems: {
-    id: 'sasuke_ems',
-    family: 'EternalMangekyo',
-    pattern: 'sasuke_ems',
-    name: 'Вечный Мангёкё Саске (ВМШ)',
-    nameEn: 'Sasuke Eternal Mangekyo Sharingan',
-    kanji: '永遠の万華鏡写輪眼 佐助',
-    owner: 'Саске Учиха (Глаза Итачи)',
-    stromePalette: [
-      { offset: '0%', color: '#ff2b3b' },
-      { offset: '28%', color: '#d20013' },
-      { offset: '58%', color: '#8e000c' },
-      { offset: '82%', color: '#400005' },
-      { offset: '95%', color: '#140001' },
-      { offset: '100%', color: '#030000' }
-    ],
-    fiberColor: '#ff5463',
-    fresnelColor: '#ff828d',
-    causticGlow: '#ff1f3e',
-    causticIntensity: 0.98,
-    dispersionColor: '#ff3366',
-    bgAura: 'rgba(225, 29, 72, 0.9)',
-    desc: 'Сложный композитный сплав: 6-конечная прямая звезда Саске, в межлучевые сектора которой монолитно впаяны 3 серпа Казагурумы Итачи.'
-  },
-  madara_ems: {
-    id: 'madara_ems',
-    family: 'EternalMangekyo',
-    pattern: 'madara_ems',
-    name: 'Вечный Мангёкё Мадары (ВМШ)',
-    nameEn: 'Madara Eternal Mangekyo Sharingan',
-    kanji: '永遠の万華鏡写輪眼 斑',
-    owner: 'Мадара Учиха (Глаза Изуны)',
-    stromePalette: [
-      { offset: '0%', color: '#ff2638' },
-      { offset: '30%', color: '#cd0012' },
-      { offset: '60%', color: '#88000b' },
-      { offset: '84%', color: '#3d0004' },
-      { offset: '96%', color: '#120001' },
-      { offset: '100%', color: '#020000' }
-    ],
-    fiberColor: '#ff4c5c',
-    fresnelColor: '#ff7884',
-    causticGlow: '#ff1737',
-    causticIntensity: 0.98,
-    dispersionColor: '#ff2a5f',
-    bgAura: 'rgba(225, 29, 72, 0.9)',
-    desc: 'Сплав 3 кольцевых томоэ Мадары с внешним пронзающим ободом и трехконечными клиньями Изуны. Неугасимый вечный свет.'
-  },
-
-  // =========================================================================
-  // 4. BYAKUGAN (MOON-PEARL TRANSLUCENT CRYSTAL & BAGUA 64 PALMS)
+  // 3. BYAKUGAN (MOON-PEARL TRANSLUCENT CRYSTAL & BAGUA 64 PALMS)
   // =========================================================================
   byakugan_clarity: {
     id: 'byakugan_1',
@@ -601,36 +549,7 @@ export const DOJUTSU_REGISTRY = {
   },
 
   // =========================================================================
-  // 8. JOGAN (DARK COSMIC SCLERA WITH CYAN STAR PUPIL)
-  // =========================================================================
-  jogan: {
-    id: 'jogan',
-    family: 'Jogan',
-    pattern: 'jogan',
-    name: 'Джоган (Чистое Око Судьбы)',
-    nameEn: 'Jōgan (Pure Eye of Origin)',
-    kanji: '浄眼 運命',
-    owner: 'Боруто Узумаки / Ооцуцуки',
-    cosmicSclera: true,
-    stromePalette: [
-      { offset: '0%', color: '#020208' },
-      { offset: '25%', color: '#060614' },
-      { offset: '50%', color: '#0b0c26' },
-      { offset: '75%', color: '#131438' },
-      { offset: '92%', color: '#050510' },
-      { offset: '100%', color: '#010104' }
-    ],
-    fiberColor: '#00f0ff',
-    fresnelColor: '#38bdf8',
-    causticGlow: '#00f0ff',
-    causticIntensity: 0.96,
-    dispersionColor: '#818cf8',
-    bgAura: 'rgba(0, 240, 255, 0.85)',
-    desc: 'Темная космическая склера глубокого бездонного космоса с мерцающей звездной пылью туманностей, неоновым циановым кольцом и звездным зрачком.'
-  },
-
-  // =========================================================================
-  // 9. KINGAN (GOLDEN CLEAVING PRISM)
+  // 8. KINGAN (GOLDEN CLEAVING PRISM)
   // =========================================================================
   kingan_1: {
     id: 'kingan_1',
@@ -695,16 +614,11 @@ export function getDojutsuShaderConfig(pattern = '', family = '', stageId = '') 
   if (DOJUTSU_REGISTRY[p]) return DOJUTSU_REGISTRY[p];
 
   // Specific canonical matches
-  if (p === 'sasuke_ems' || s === 'sasuke_ems') return DOJUTSU_REGISTRY.sasuke_ems;
   if (p === 'itachi' || s === 'itachi') return DOJUTSU_REGISTRY.itachi;
-  if (p === 'sasuke_ms' || s === 'sasuke_ms') return DOJUTSU_REGISTRY.sasuke_ms;
-  if (p === 'madara_ems' || s === 'madara_ems') return DOJUTSU_REGISTRY.madara_ems;
-  if (p === 'madara_ms' || s === 'madara_ms') return DOJUTSU_REGISTRY.madara_ms;
+  if (p === 'sasuke_ms' || s === 'sasuke_ms' || p === 'sasuke' || s === 'sasuke') return DOJUTSU_REGISTRY.sasuke_ms;
+  if (p === 'madara_ms' || s === 'madara_ms' || p === 'madara' || s === 'madara') return DOJUTSU_REGISTRY.madara_ms;
   if (p === 'kamui' || s === 'kamui') return DOJUTSU_REGISTRY.kamui;
   if (p === 'shisui' || s === 'shisui') return DOJUTSU_REGISTRY.shisui;
-
-  // Jogan
-  if (p.includes('jogan') || f.includes('jogan') || s.includes('jogan')) return DOJUTSU_REGISTRY.jogan;
 
   // Rinne-Sharingan
   if (p.includes('rinne_sharingan') || s.includes('rinne_sharingan') || p === 'kaguya') return DOJUTSU_REGISTRY.rinne_sharingan;
@@ -735,7 +649,7 @@ export function getDojutsuShaderConfig(pattern = '', family = '', stageId = '') 
   if (s === 'sharingan_1') return DOJUTSU_REGISTRY.sharingan_1;
   if (s === 'sharingan_2') return DOJUTSU_REGISTRY.sharingan_2;
   if (s === 'sharingan_3') return DOJUTSU_REGISTRY.sharingan_3;
-  if (s === 'mangekyo' || f.includes('mangekyo')) return DOJUTSU_REGISTRY.sasuke_ems;
+  if (s === 'mangekyo' || f.includes('mangekyo')) return DOJUTSU_REGISTRY.sasuke_ms;
 
   return DOJUTSU_REGISTRY.sharingan_3;
 }

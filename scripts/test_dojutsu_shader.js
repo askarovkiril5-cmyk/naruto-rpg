@@ -45,8 +45,6 @@ const requiredModels = [
   'madara_ms',
   'kamui',
   'shisui',
-  'sasuke_ems',
-  'madara_ems',
   'byakugan_clarity',
   'byakugan_tenketsu',
   'byakugan_bagua',
@@ -57,8 +55,7 @@ const requiredModels = [
   'ikadzutigan_1',
   'ikadzutigan_2',
   'ikadzutigan_3',
-  'ikadzutigan_awakened',
-  'jogan'
+  'ikadzutigan_awakened'
 ];
 
 let allValid = true;

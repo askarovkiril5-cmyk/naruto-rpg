@@ -1241,32 +1241,7 @@ class AudioManager {
       return;
     }
 
-    // 5.5. ДЖОГАН (ЧИСТОЕ ОКО ОРИДЖИНА - BORUTO)
-    if (id.includes('jogan') || fam.includes('jogan') || pat.includes('jogan')) {
-      const cosmicChime = ctx.createOscillator();
-      const cosmicGain = ctx.createGain();
-      cosmicChime.type = 'sine';
-      cosmicChime.frequency.setValueAtTime(2100, now);
-      cosmicChime.frequency.exponentialRampToValueAtTime(3200, now + 0.3);
-      cosmicChime.frequency.exponentialRampToValueAtTime(1050, now + 1.2);
-      cosmicGain.gain.setValueAtTime(0.3, now);
-      cosmicGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.5);
-      cosmicChime.connect(cosmicGain); cosmicGain.connect(this.sfxGain);
-      cosmicChime.start(now); cosmicChime.stop(now + 1.6);
-
-      const spaceSub = ctx.createOscillator();
-      const subG = ctx.createGain();
-      spaceSub.type = 'sine';
-      spaceSub.frequency.setValueAtTime(55, now);
-      spaceSub.frequency.exponentialRampToValueAtTime(35, now + 0.8);
-      subG.gain.setValueAtTime(0.35, now);
-      subG.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
-      spaceSub.connect(subG); subG.connect(this.sfxGain);
-      spaceSub.start(now); spaceSub.stop(now + 1.1);
-      return;
-    }
-
-    // 6. ШАРИНГАН & ВМШ
+    // 6. ШАРИНГАН & МАНГЁКЁ
     if (id.includes('mangekyo')) {
       // Вечный Мангёкё Шаринган: уникальный звук для каждого узора
       if (pat === 'kamui') {

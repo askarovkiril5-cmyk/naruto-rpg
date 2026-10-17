@@ -42,6 +42,16 @@ if (fs.existsSync(clientPublicAudio)) {
   app.use('/audio', express.static(clientPublicAudio));
 }
 
+// Статическая раздача 3D CGI рамок профиля
+const clientPublicFrames = path.join(__dirname, '..', 'client', 'public', 'frames');
+if (fs.existsSync(clientPublicFrames)) {
+  app.use('/frames', express.static(clientPublicFrames));
+}
+const clientDistFrames = path.join(__dirname, '..', 'client', 'dist', 'frames');
+if (fs.existsSync(clientDistFrames)) {
+  app.use('/frames', express.static(clientDistFrames));
+}
+
 // Статическая раздача собранного клиента (для деплоя на Render / Docker)
 const clientDistPath = path.join(__dirname, '..', 'client', 'dist');
 if (fs.existsSync(clientDistPath)) {

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import GlassSharinganOrb from './GlassSharinganOrb';
 import { resolveDojutsuFamily, DOJUTSU_FAMILIES_META } from './EyeActivationOverlay';
 import { getDojutsuById } from '../data/dojutsuData';
+import { getDojutsuShaderConfig } from '../data/dojutsuShaderData.js';
 
 /**
  * DojutsuBadgeMini.jsx
@@ -38,6 +39,12 @@ export default function DojutsuBadgeMini({
     dojutsuId
   );
 
+  const shaderConfig = useMemo(() => {
+    return getDojutsuShaderConfig(activePattern, familyKey, dojutsuId);
+  }, [activePattern, familyKey, dojutsuId]);
+
+  const themeColor = shaderConfig?.causticGlow || shaderConfig?.fresnelColor || meta.color;
+
   return (
     <div 
       onClick={onClick}
@@ -50,16 +57,16 @@ export default function DojutsuBadgeMini({
         className={`absolute inset-0 rounded-full blur-md transition-opacity duration-300 pointer-events-none ${
           isActive ? 'opacity-90 animate-pulse' : 'opacity-40 group-hover:opacity-80'
         }`}
-        style={{ backgroundColor: meta.color }}
+        style={{ backgroundColor: themeColor }}
       />
 
       {/* Внешний металлический безель ока */}
       <div 
         className="w-full h-full rounded-full p-[2px] shadow-xl flex items-center justify-center overflow-hidden border transition-colors duration-300"
         style={{ 
-          borderColor: `${meta.color}b0`, 
+          borderColor: `${themeColor}b0`, 
           backgroundColor: '#020305',
-          boxShadow: `0 4px 12px rgba(0,0,0,0.9), 0 0 8px ${meta.color}60`
+          boxShadow: `0 4px 12px rgba(0,0,0,0.9), 0 0 8px ${themeColor}60`
         }}
       >
         <GlassSharinganOrb
@@ -69,6 +76,7 @@ export default function DojutsuBadgeMini({
           size={size - 4}
           isSpinning={false}
           interactive={false}
+          trackCursor={true}
         />
       </div>
 
@@ -76,7 +84,7 @@ export default function DojutsuBadgeMini({
       {isActive && (
         <span 
           className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-black shadow-md animate-ping"
-          style={{ backgroundColor: meta.color }}
+          style={{ backgroundColor: themeColor }}
         />
       )}
     </div>

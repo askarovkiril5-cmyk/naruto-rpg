@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useRef, useMemo, useCallback, useEffect, useId } from 'react';
 import { 
   OPTICAL_CONSTANTS, 
   DOJUTSU_REGISTRY, 
@@ -98,7 +98,8 @@ const ChakraFiberWisps = ({ color = '#ff4d58', count = 36 }) => {
  * GEOMETRIC ORB PATTERN RENDERER
  * Canonical 2D/3D vectors for every Dojutsu model, centered at (0, 0)
  */
-export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = null }) => {
+export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = null, uid = '' }) => {
+  const u = uid ? `_${uid}` : '';
   const stage = String(stageId || '').toLowerCase();
   const fam = String(family || '').toLowerCase();
   const pat = String(pattern || '').toLowerCase();
@@ -374,7 +375,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
           <circle r="74" fill="none" stroke="#a855f7" strokeWidth="0.8" strokeDasharray="2 8" opacity="0.45" />
 
           {/* Secondary branching lightning sparks */}
-          <g stroke="#00ffff" strokeWidth="1.2" fill="none" opacity="0.85" filter="url(#lightningGlowCyan)">
+          <g stroke="#00ffff" strokeWidth="1.2" fill="none" opacity="0.85" filter={`url(#lightningGlowCyan${u})`}>
             <path d="M 6,-42 L 20,-48 L 26,-44 L 34,-52" />
             <circle cx="34" cy="-52" r="1.5" fill="#ffffff" />
             <path d="M -6,-62 L -20,-66 L -24,-76" />
@@ -383,7 +384,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
           </g>
 
           {/* Main lightning trunk */}
-          <g filter="url(#lightningGlowCyan)">
+          <g filter={`url(#lightningGlowCyan${u})`}>
             <path
               d="M -3,-14 L -8,-28 L 0,-32 L -7,-48 L 6,-42 L -6,-62 L 4,-66 L -2,-84 L 2,-84 L 8,-64 L -2,-60 L 9,-40 L -3,-46 L 4,-30 L 1,-14 Z"
               fill="#050014"
@@ -400,7 +401,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
           </g>
 
           {/* Spark capacitor node */}
-          <g transform="translate(0, -84)" filter="url(#lightningGlowCyan)">
+          <g transform="translate(0, -84)" filter={`url(#lightningGlowCyan${u})`}>
             <polygon points="0,-7 -5,0 0,7 5,0" fill="#ffffff" stroke="#00ffff" strokeWidth="1.5" />
             <circle r="2" fill="#00ffff" />
             <line x1="-9" y1="0" x2="9" y2="0" stroke="#ffffff" strokeWidth="1.2" />
@@ -418,7 +419,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
       return (
         <g id="ikadzutigan_2">
           {/* Dual Tesla plasma bridge arcs */}
-          <g filter="url(#lightningGlowCyan)">
+          <g filter={`url(#lightningGlowCyan${u})`}>
             <path d="M 0,-76 C -52,-64 -72,-36 -72,0 C -72,36 -52,64 0,76" fill="none" stroke="#00ffff" strokeWidth="2.4" />
             <path d="M 0,-76 C -48,-60 -66,-32 -66,0 C -66,32 -48,60 0,76" fill="none" stroke="#ffffff" strokeWidth="1.2" strokeDasharray="12 4" />
             <path d="M 0,-76 C 52,-64 72,-36 72,0 C 72,36 52,64 0,76" fill="none" stroke="#00ffff" strokeWidth="2.4" />
@@ -430,7 +431,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
           <circle r="36" fill="none" stroke="#a855f7" strokeWidth="1.8" strokeDasharray="6 3" />
 
           {[0, 180].map((deg) => (
-            <g key={deg} transform={`rotate(${deg})`} filter="url(#lightningGlowCyan)">
+            <g key={deg} transform={`rotate(${deg})`} filter={`url(#lightningGlowCyan${u})`}>
               <path d="M 6,-42 L 22,-46 L 28,-40" fill="none" stroke="#00ffff" strokeWidth="1.4" />
               <path d="M -6,-58 L -20,-62 L -24,-72" fill="none" stroke="#00ffff" strokeWidth="1.4" />
               <path
@@ -458,7 +459,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
       return (
         <g id="ikadzutigan_3">
           {/* Delta 3-phase resonant triad */}
-          <g filter="url(#plasmaVioletGlow)">
+          <g filter={`url(#plasmaVioletGlow${u})`}>
             <polygon points="0,-48 41.6,24 -41.6,24" fill="rgba(168, 85, 247, 0.12)" stroke="#a855f7" strokeWidth="2.4" />
             <polygon points="0,48 -41.6,-24 41.6,-24" fill="none" stroke="#00ffff" strokeWidth="1.4" strokeDasharray="8 4" />
           </g>
@@ -476,7 +477,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
 
           {/* 3 Thunder Scythe Claws */}
           {[0, 120, 240].map((deg) => (
-            <g key={`blade-${deg}`} transform={`rotate(${deg})`} filter="url(#lightningGlowCyan)">
+            <g key={`blade-${deg}`} transform={`rotate(${deg})`} filter={`url(#lightningGlowCyan${u})`}>
               <path
                 d="M -4,-16 L -10,-34 L -3,-38 L -14,-56 L -4,-60 L -12,-76 L 0,-85 L 3,-74 L -2,-70 L 6,-52 L 0,-48 L 7,-30 L 3,-16 Z"
                 fill="#050014"
@@ -498,7 +499,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
     // Stage 4 / Awakened: Sacred Raijin Octagram & Kuroraiton
     return (
       <g id="ikadzutigan_awakened">
-        <g filter="url(#plasmaVioletGlow)">
+        <g filter={`url(#plasmaVioletGlow${u})`}>
           <polygon
             points="0,-82 58,-58 82,0 58,58 0,82 -58,58 -82,0 -58,-58"
             fill="rgba(5, 0, 20, 0.55)"
@@ -510,7 +511,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
 
         {/* 4 Intermediate plasma tongues with Taiko drums and gold tomoe */}
         {[45, 135, 225, 315].map((deg) => (
-          <g key={deg} transform={`rotate(${deg})`} filter="url(#plasmaVioletGlow)">
+          <g key={deg} transform={`rotate(${deg})`} filter={`url(#plasmaVioletGlow${u})`}>
             <path d="M 0,-18 C -14,-32 -16,-52 0,-72 C 16,-52 14,-32 0,-18 Z" fill="rgba(168, 85, 247, 0.4)" stroke="#c084fc" strokeWidth="2" />
             <line x1="0" y1="-20" x2="0" y2="-70" stroke="#ffffff" strokeWidth="1.8" />
             <g transform="translate(0, -72)">
@@ -522,7 +523,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
 
         {/* 4 Cardinal Black Lightning Blades (Kuroraiton) */}
         {[0, 90, 180, 270].map((deg) => (
-          <g key={deg} transform={`rotate(${deg})`} filter="url(#lightningGlowCyan)">
+          <g key={deg} transform={`rotate(${deg})`} filter={`url(#lightningGlowCyan${u})`}>
             <path
               d="M -5,-18 L -12,-38 L -4,-40 L -16,-62 L -6,-64 L -18,-78 L 0,-86 L 4,-74 L -3,-72 L 7,-54 L 0,-52 L 9,-32 L 4,-18 Z"
               fill="#030008"
@@ -537,8 +538,8 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
 
         <circle r="72" fill="none" stroke="#00ffff" strokeWidth="1.8" strokeDasharray="16 4" opacity="0.85" />
 
-        <g filter="url(#lightningGlowCyan)">
-          <circle r="24" fill="url(#plasmaBallSingularity)" />
+        <g filter={`url(#lightningGlowCyan${u})`}>
+          <circle r="24" fill={`url(#plasmaBallSingularity${u})`} />
           <circle r="16" fill="#030008" stroke="#00ffff" strokeWidth="3" />
           <circle r="6.5" fill="#ffffff" />
         </g>
@@ -700,7 +701,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             <path
               key={`fill-${deg}`}
               d="M 0,-83 A 211 211 0 0 1 0,83 A 211 211 0 0 1 0,-83 Z"
-              fill="url(#sasukePetalGrad)"
+              fill={`url(#sasukePetalGrad${u})`}
               transform={`rotate(${deg})`}
             />
           ))}
@@ -844,36 +845,92 @@ export default function GlassSharinganOrb({
   rotation = 0,
   isSpinning = false,
   interactive = true,
+  trackCursor = true,
   className = '',
   ...props
 }) {
+  const rawId = useId();
+  const uid = useMemo(() => rawId.replace(/[^a-zA-Z0-9_-]/g, '_'), [rawId]);
+
   // Resolve unified shader configuration
   const config = useMemo(() => {
     return getDojutsuShaderConfig(pattern, family, stageId);
   }, [pattern, family, stageId]);
 
-  // Interactive 3D Parallax State (Z = -15px behind front dome)
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  // Real-time Smooth Cursor Tracking & 3D Gaze Physics
+  const [gaze, setGaze] = useState({ x: 0, y: 0 });
   const orbRef = useRef(null);
+  const targetGazeRef = useRef({ x: 0, y: 0 });
+  const currentGazeRef = useRef({ x: 0, y: 0 });
+  const rafIdRef = useRef(null);
 
-  const handleMouseMove = useCallback((e) => {
-    if (!interactive || !orbRef.current) return;
-    const rect = orbRef.current.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    setTilt({
-      x: Math.max(-1, Math.min(1, nx)),
-      y: Math.max(-1, Math.min(1, ny))
-    });
-  }, [interactive]);
+  useEffect(() => {
+    if (!trackCursor) {
+      setGaze({ x: 0, y: 0 });
+      return;
+    }
 
-  const handleMouseLeave = useCallback(() => {
-    setTilt({ x: 0, y: 0 });
-  }, []);
+    const handleWindowMouseMove = (e) => {
+      if (!orbRef.current) return;
+      const rect = orbRef.current.getBoundingClientRect();
+      const orbCenterX = rect.left + rect.width / 2;
+      const orbCenterY = rect.top + rect.height / 2;
 
-  // Parallax displacement for iris at Z = -15px
-  const irisTranslateX = tilt.x * 6.5;
-  const irisTranslateY = tilt.y * 6.5;
+      const dx = e.clientX - orbCenterX;
+      const dy = e.clientY - orbCenterY;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 1) {
+        targetGazeRef.current = { x: 0, y: 0 };
+      } else {
+        const angle = Math.atan2(dy, dx);
+        // Max motility of iris/pupil: 16 SVG units (cornea radius is 88)
+        const maxOffset = 16.0;
+        // Hyperbolic tangent compression produces natural organic eye tracking
+        const travel = Math.tanh(dist / 280) * maxOffset;
+        targetGazeRef.current = {
+          x: Math.cos(angle) * travel,
+          y: Math.sin(angle) * travel
+        };
+      }
+    };
+
+    const handleWindowMouseLeave = () => {
+      targetGazeRef.current = { x: 0, y: 0 };
+    };
+
+    // Organic damping loop (lerp interpolation at ~60-120fps)
+    const updateGaze = () => {
+      const cur = currentGazeRef.current;
+      const tgt = targetGazeRef.current;
+      const diffX = tgt.x - cur.x;
+      const diffY = tgt.y - cur.y;
+
+      if (Math.abs(diffX) > 0.02 || Math.abs(diffY) > 0.02) {
+        cur.x += diffX * 0.14;
+        cur.y += diffY * 0.14;
+        setGaze({ x: cur.x, y: cur.y });
+      } else if (cur.x !== tgt.x || cur.y !== tgt.y) {
+        cur.x = tgt.x;
+        cur.y = tgt.y;
+        setGaze({ x: cur.x, y: cur.y });
+      }
+
+      rafIdRef.current = requestAnimationFrame(updateGaze);
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove, { passive: true });
+    document.addEventListener('mouseleave', handleWindowMouseLeave);
+    rafIdRef.current = requestAnimationFrame(updateGaze);
+
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      document.removeEventListener('mouseleave', handleWindowMouseLeave);
+      if (rafIdRef.current) {
+        cancelAnimationFrame(rafIdRef.current);
+      }
+    };
+  }, [trackCursor]);
 
   // Iris radial color stops
   const irisColorStops = config.stromePalette.map((stop, idx) => (
@@ -883,10 +940,8 @@ export default function GlassSharinganOrb({
   return (
     <div
       ref={orbRef}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
       className={`relative flex items-center justify-center select-none ${className}`}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, perspective: 800 }}
       {...props}
     >
       <svg
@@ -894,16 +949,20 @@ export default function GlassSharinganOrb({
         width={size}
         height={size}
         className="overflow-visible select-none drop-shadow-[0_20px_50px_rgba(0,0,0,0.98)]"
+        style={{
+          transform: `rotateX(${-gaze.y * 0.65}deg) rotateY(${gaze.x * 0.65}deg)`,
+          transition: 'transform 0.04s ease-out'
+        }}
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
           {/* 1. Softbox Specular Feather Blur */}
-          <filter id="softGlossBlur" x="-30%" y="-30%" width="160%" height="160%">
+          <filter id={`softGlossBlur_${uid}`} x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="2.4" />
           </filter>
 
           {/* 2. 5500K Hotspot Bloom Filter */}
-          <filter id="hotspotGlowFilter" x="-50%" y="-50%" width="200%" height="200%">
+          <filter id={`hotspotGlowFilter_${uid}`} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="1.6" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -912,7 +971,7 @@ export default function GlassSharinganOrb({
           </filter>
 
           {/* 3. Lightning Glow for Ikadzutigan */}
-          <filter id="lightningGlowCyan" x="-40%" y="-40%" width="180%" height="180%">
+          <filter id={`lightningGlowCyan_${uid}`} x="-40%" y="-40%" width="180%" height="180%">
             <feGaussianBlur stdDeviation="1.6" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
@@ -921,7 +980,7 @@ export default function GlassSharinganOrb({
           </filter>
 
           {/* 4. Plasma Glow for Tesla Discharge */}
-          <filter id="plasmaVioletGlow" x="-50%" y="-50%" width="200%" height="200%">
+          <filter id={`plasmaVioletGlow_${uid}`} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="2.4" result="glow" />
             <feMerge>
               <feMergeNode in="glow" />
@@ -930,35 +989,35 @@ export default function GlassSharinganOrb({
           </filter>
 
           {/* 5. Drop Shadow for Iris Geometry (Z = -15px depth) */}
-          <filter id="glassOrbBladeShadow" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx={irisTranslateX * 0.4} dy={irisTranslateY * 0.4 + 4.8} stdDeviation="4.2" floodColor="#000000" floodOpacity="0.92" />
+          <filter id={`glassOrbBladeShadow_${uid}`} x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx={gaze.x * 0.35} dy={gaze.y * 0.35 + 4.2} stdDeviation="4.2" floodColor="#000000" floodOpacity="0.92" />
           </filter>
 
-          {/* 6. Centered Radial Gradient for Iris Base (Eliminates Wobble) */}
-          <radialGradient id="orbIrisBase" cx="50%" cy="50%" r="68%">
+          {/* 6. Centered Radial Gradient for Iris Base (Instance Scoped) */}
+          <radialGradient id={`orbIrisBase_${uid}`} cx="50%" cy="50%" r="68%">
             {irisColorStops}
           </radialGradient>
 
-          {/* 7. 3D Plano-Convex Lens Volume Shading */}
-          <radialGradient id="sphereLensVolume" cx="35%" cy="30%" r="68%" fx="35%" fy="30%">
+          {/* 7. 3D Plano-Convex Lens Volume Shading (Crystal Clear Optical Glass) */}
+          <radialGradient id={`sphereLensVolume_${uid}`} cx="35%" cy="30%" r="68%" fx="35%" fy="30%">
             <stop offset="0%" stopColor="#ffffff" stopOpacity={config.pearlGlass ? 0.35 : 0.40} />
-            <stop offset="30%" stopColor={config.dispersionColor || '#ff404a'} stopOpacity="0.08" />
-            <stop offset="62%" stopColor="#000000" stopOpacity="0.30" />
-            <stop offset="82%" stopColor="#000000" stopOpacity="0.75" />
-            <stop offset="94%" stopColor="#000000" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="1.0" />
+            <stop offset="35%" stopColor={config.dispersionColor || '#ff404a'} stopOpacity="0.06" />
+            <stop offset="68%" stopColor="#000000" stopOpacity="0.12" />
+            <stop offset="86%" stopColor="#000000" stopOpacity="0.38" />
+            <stop offset="96%" stopColor="#000000" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.82" />
           </radialGradient>
 
           {/* 8. Peripheral Limb Darkening (Ambient Occlusion Vignette) */}
-          <radialGradient id="rimOcclusion" cx="50%" cy="50%" r="50%">
-            <stop offset="68%" stopColor="#000000" stopOpacity="0" />
-            <stop offset="84%" stopColor="#000000" stopOpacity="0.55" />
-            <stop offset="95%" stopColor="#000000" stopOpacity="0.92" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="1.0" />
+          <radialGradient id={`rimOcclusion_${uid}`} cx="50%" cy="50%" r="50%">
+            <stop offset="78%" stopColor="#000000" stopOpacity="0" />
+            <stop offset="88%" stopColor="#000000" stopOpacity="0.35" />
+            <stop offset="96%" stopColor="#000000" stopOpacity="0.65" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.85" />
           </radialGradient>
 
           {/* 9. Fresnel Rim Bounce (Secondary Counter-Reflex at 135°) */}
-          <linearGradient id="fresnelBounce" x1="100%" y1="100%" x2="55%" y2="55%">
+          <linearGradient id={`fresnelBounce_${uid}`} x1="100%" y1="100%" x2="55%" y2="55%">
             <stop offset="0%" stopColor={config.fresnelColor} stopOpacity="0.65" />
             <stop offset="16%" stopColor={config.fresnelColor} stopOpacity="0.35" />
             <stop offset="38%" stopColor={config.fresnelColor} stopOpacity="0.0" />
@@ -966,7 +1025,7 @@ export default function GlassSharinganOrb({
           </linearGradient>
 
           {/* 10. Internal Caustic Flare Gradient (Converging at Lower-Right) */}
-          <radialGradient id="causticFlareGrad" cx="72%" cy="72%" r="48%">
+          <radialGradient id={`causticFlareGrad_${uid}`} cx="72%" cy="72%" r="48%">
             <stop offset="0%" stopColor={config.causticGlow} stopOpacity={config.causticIntensity} />
             <stop offset="35%" stopColor={config.causticGlow} stopOpacity={config.causticIntensity * 0.55} />
             <stop offset="70%" stopColor={config.causticGlow} stopOpacity="0.08" />
@@ -974,7 +1033,7 @@ export default function GlassSharinganOrb({
           </radialGradient>
 
           {/* 11. Primary 5500K Studio Softbox Curved Specular Reflection */}
-          <linearGradient id="studioReflectGrad" x1="0%" y1="0%" x2="80%" y2="80%">
+          <linearGradient id={`studioReflectGrad_${uid}`} x1="0%" y1="0%" x2="80%" y2="80%">
             <stop offset="0%" stopColor={OPTICAL_CONSTANTS.KEYLIGHT_5500K} stopOpacity="0.90" />
             <stop offset="35%" stopColor={OPTICAL_CONSTANTS.KEYLIGHT_5500K_HALO} stopOpacity="0.48" />
             <stop offset="70%" stopColor="#ffffff" stopOpacity="0.12" />
@@ -982,7 +1041,7 @@ export default function GlassSharinganOrb({
           </linearGradient>
 
           {/* 12. 5500K Hotspot Core Radial Glow */}
-          <radialGradient id="hotspotGlow" cx="50%" cy="50%" r="50%">
+          <radialGradient id={`hotspotGlow_${uid}`} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#ffffff" stopOpacity="1.0" />
             <stop offset="35%" stopColor={OPTICAL_CONSTANTS.KEYLIGHT_5500K} stopOpacity="0.85" />
             <stop offset="75%" stopColor={OPTICAL_CONSTANTS.KEYLIGHT_5500K_HALO} stopOpacity="0.22" />
@@ -990,7 +1049,7 @@ export default function GlassSharinganOrb({
           </radialGradient>
 
           {/* 13. Single-turn Petal Gradient for Sasuke MS */}
-          <radialGradient id="sasukePetalGrad" cx="0" cy="0" r="83" gradientUnits="userSpaceOnUse">
+          <radialGradient id={`sasukePetalGrad_${uid}`} cx="0" cy="0" r="83" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor="#990000" />
             <stop offset="35%" stopColor="#cc0010" />
             <stop offset="70%" stopColor="#ef4444" />
@@ -998,7 +1057,7 @@ export default function GlassSharinganOrb({
           </radialGradient>
 
           {/* 14. Singularity Core for Ikadzutigan */}
-          <radialGradient id="plasmaBallSingularity" cx="50%" cy="50%" r="50%">
+          <radialGradient id={`plasmaBallSingularity_${uid}`} cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
             <stop offset="28%" stopColor="#00ffff" stopOpacity="0.95" />
             <stop offset="60%" stopColor="#a855f7" stopOpacity="0.6" />
@@ -1007,7 +1066,7 @@ export default function GlassSharinganOrb({
           </radialGradient>
 
           {/* Master Meniscus Circular Clip (r=88) */}
-          <clipPath id="sphereClip">
+          <clipPath id={`sphereClip_${uid}`}>
             <circle cx="100" cy="100" r="88" />
           </clipPath>
         </defs>
@@ -1015,11 +1074,11 @@ export default function GlassSharinganOrb({
         {/* ========================================================================= */}
         {/* CLIPPED INTERNAL ORB MASS                                                 */}
         {/* ========================================================================= */}
-        <g clipPath="url(#sphereClip)">
-          {/* Layer 1: Recessed Iris Stroma Plate (Z = -15px with parallax offset) */}
-          <g transform={`translate(${100 + irisTranslateX}, ${100 + irisTranslateY})`}>
-            {/* Clean, vibrant Iris Base Circle (no dirty turbulence noise) */}
-            <circle cx="0" cy="0" r="88" fill="url(#orbIrisBase)" />
+        <g clipPath={`url(#sphereClip_${uid})`}>
+          {/* Layer 1: Recessed Iris Stroma Plate (Z = -15px with organic cursor gaze) */}
+          <g transform={`translate(${100 + gaze.x}, ${100 + gaze.y})`}>
+            {/* Clean, vibrant Iris Base Circle (Scoped ID) */}
+            <circle cx="0" cy="0" r="88" fill={`url(#orbIrisBase_${uid})`} />
 
             {/* Subtle Iris Stroma Concentric Rings */}
             <circle cx="0" cy="0" r="85" fill="none" stroke="#000000" strokeWidth="1.2" opacity="0.4" />
@@ -1029,7 +1088,7 @@ export default function GlassSharinganOrb({
             <ChakraFiberWisps color={config.fiberColor} />
 
             {/* Layer 2: Geometric Pattern with stationary Z-depth drop shadow */}
-            <g filter="url(#glassOrbBladeShadow)">
+            <g filter={`url(#glassOrbBladeShadow_${uid})`}>
               <g>
                 {isSpinning && (
                   <animateTransform
@@ -1043,21 +1102,21 @@ export default function GlassSharinganOrb({
                 )}
                 {rotation !== 0 && !isSpinning && (
                   <g transform={`rotate(${rotation})`}>
-                    <OrbPatternRenderer pattern={pattern} family={family} stageId={stageId} />
+                    <OrbPatternRenderer pattern={pattern} family={family} stageId={stageId} uid={uid} />
                   </g>
                 )}
                 {(rotation === 0 || isSpinning) && (
-                  <OrbPatternRenderer pattern={pattern} family={family} stageId={stageId} />
+                  <OrbPatternRenderer pattern={pattern} family={family} stageId={stageId} uid={uid} />
                 )}
               </g>
             </g>
           </g>
 
           {/* Layer 3: Internal Caustic Flare (Converged on lower-right rear bowl) */}
-          <circle cx="100" cy="100" r="88" fill="url(#causticFlareGrad)" style={{ mixBlendMode: 'screen' }} pointerEvents="none" />
+          <circle cx="100" cy="100" r="88" fill={`url(#causticFlareGrad_${uid})`} style={{ mixBlendMode: 'screen' }} pointerEvents="none" />
 
           {/* Layer 4: 3D Plano-Convex Lens Shading (Refraction & Volume) */}
-          <circle cx="100" cy="100" r="88" fill="url(#sphereLensVolume)" pointerEvents="none" />
+          <circle cx="100" cy="100" r="88" fill={`url(#sphereLensVolume_${uid})`} pointerEvents="none" />
 
           {/* Layer 5: Fresnel Refraction Rim Ring (IOR 1.54) & Chromatic Dispersion */}
           {/* Subtle Chromatic Dispersion: Violet outer fringe */}
@@ -1065,28 +1124,29 @@ export default function GlassSharinganOrb({
           {/* Subtle Chromatic Dispersion: Cyan/Green mid fringe */}
           <circle cx="100" cy="100" r="85.5" fill="none" stroke={OPTICAL_CONSTANTS.DISPERSION_COLORS.GREEN} strokeWidth="1.4" opacity="0.38" pointerEvents="none" />
           {/* Fresnel Counter-Reflex Kicker (at 135°) */}
-          <circle cx="100" cy="100" r="88" fill="url(#fresnelBounce)" pointerEvents="none" />
+          <circle cx="100" cy="100" r="88" fill={`url(#fresnelBounce_${uid})`} pointerEvents="none" />
 
           {/* Layer 6: Deep Peripheral Limb Darkening (Ambient Occlusion Socket) */}
-          <circle cx="100" cy="100" r="88" fill="url(#rimOcclusion)" pointerEvents="none" />
+          <circle cx="100" cy="100" r="88" fill={`url(#rimOcclusion_${uid})`} pointerEvents="none" />
 
           {/* Layer 7: 5500K Primary Studio Softbox Curved Reflection (10:30 dome) */}
           <path
             d="M 44,58 C 48,38 72,28 98,26 C 88,34 74,44 62,68 C 52,66 46,62 44,58 Z"
-            fill="url(#studioReflectGrad)"
-            filter="url(#softGlossBlur)"
+            transform={`translate(${-gaze.x * 0.15}, ${-gaze.y * 0.15})`}
+            fill={`url(#studioReflectGrad_${uid})`}
+            filter={`url(#softGlossBlur_${uid})`}
             pointerEvents="none"
           />
 
-          {/* Layer 8: 5500K Key Light Specular Hotspot (Hot core at ~10:30) */}
-          <g transform="translate(74, 72)" filter="url(#hotspotGlowFilter)" pointerEvents="none">
-            <circle cx="0" cy="0" r="14" fill="url(#hotspotGlow)" />
+          {/* Layer 8: 5500K Key Light Specular Hotspot (Hot core at ~10:30 with corneal counter-displacement) */}
+          <g transform={`translate(${74 - gaze.x * 0.25}, ${72 - gaze.y * 0.25})`} filter={`url(#hotspotGlowFilter_${uid})`} pointerEvents="none">
+            <circle cx="0" cy="0" r="14" fill={`url(#hotspotGlow_${uid})`} />
             <ellipse cx="0" cy="0" rx="4.8" ry="3.4" transform="rotate(-30)" fill="#ffffff" opacity="0.98" />
           </g>
 
           {/* Layer 9: Secondary Ground Rim Reflex Kicker (135° lower right) */}
-          <g transform="translate(132, 134)" opacity="0.48" pointerEvents="none">
-            <ellipse cx="0" cy="0" rx="12" ry="6" transform="rotate(45)" fill="url(#hotspotGlow)" />
+          <g transform={`translate(${132 - gaze.x * 0.15}, ${134 - gaze.y * 0.15})`} opacity="0.48" pointerEvents="none">
+            <ellipse cx="0" cy="0" rx="12" ry="6" transform="rotate(45)" fill={`url(#hotspotGlow_${uid})`} />
           </g>
         </g>
 

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Artifact3DStage } from './common/Artifact3D';
 import GlassSharinganOrb from './GlassSharinganOrb';
 import { resolveDojutsuFamily, DOJUTSU_FAMILIES_META } from './EyeActivationOverlay';
 import { getDojutsuById } from '../data/dojutsuData';
+import { getDojutsuShaderConfig } from '../data/dojutsuShaderData.js';
 
 /**
  * DojutsuOrb3D.jsx
@@ -43,6 +44,13 @@ export default function DojutsuOrb3D({
     dojutsuId
   );
 
+  // Канонический цвет ауры и шейдера
+  const shaderConfig = useMemo(() => {
+    return getDojutsuShaderConfig(activePattern, familyKey, dojutsuId);
+  }, [activePattern, familyKey, dojutsuId]);
+
+  const themeColor = shaderConfig?.causticGlow || shaderConfig?.fresnelColor || meta.color;
+
   return (
     <div 
       className={`relative inline-flex items-center justify-center select-none ${className}`}
@@ -54,7 +62,7 @@ export default function DojutsuOrb3D({
         idleFloat={idleFloat}
         maxTilt={18}
         scaleOnHover={1.12}
-        themeColor={meta.color}
+        themeColor={themeColor}
         onClick={onClick}
         className="shrink-0"
       >
@@ -80,7 +88,7 @@ export default function DojutsuOrb3D({
             style={{
               width: size * 1.35,
               height: size * 1.35,
-              backgroundColor: meta.color,
+              backgroundColor: themeColor,
               opacity: isHovered ? 0.72 : 0.38,
               transform: 'translateZ(-25px)'
             }}
@@ -92,12 +100,12 @@ export default function DojutsuOrb3D({
             style={{
               width: size * 1.18,
               height: size * 1.18,
-              borderColor: `${meta.color}85`,
+              borderColor: `${themeColor}85`,
               transform: isHovered ? 'translateZ(-10px) rotate(60deg) scale(1.05)' : 'translateZ(-10px) rotate(0deg) scale(1)'
             }}
           />
 
-          {/* Слой Z: +15px — 3D Оптическая Сфера GlassSharinganOrb */}
+          {/* Слой Z: +15px — 3D Оптическая Сфера GlassSharinganOrb с живым слежением за курсором */}
           <div style={{ transform: 'translateZ(15px)' }}>
             <GlassSharinganOrb
               pattern={activePattern}
@@ -105,7 +113,8 @@ export default function DojutsuOrb3D({
               stageId={dojutsuId}
               size={size}
               isSpinning={isHovered}
-              interactive={false}
+              interactive={interactive}
+              trackCursor={true}
             />
           </div>
 
@@ -114,10 +123,10 @@ export default function DojutsuOrb3D({
             <span 
               className="absolute -bottom-2.5 px-2.5 py-0.5 rounded-full text-[9px] font-mono font-black uppercase bg-black/95 border shadow-2xl pointer-events-none whitespace-nowrap tracking-wide"
               style={{
-                borderColor: meta.color,
-                color: meta.color,
+                borderColor: themeColor,
+                color: themeColor,
                 transform: 'translateZ(35px)',
-                boxShadow: `0 4px 14px rgba(0,0,0,0.95), 0 0 12px ${meta.color}75`
+                boxShadow: `0 4px 14px rgba(0,0,0,0.95), 0 0 12px ${themeColor}75`
               }}
             >
               {dojutsu?.badge || meta.kanji}
@@ -131,21 +140,21 @@ export default function DojutsuOrb3D({
         <div 
           className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-60 p-3.5 rounded-2xl bg-zinc-950/98 border border-white/20 shadow-2xl backdrop-blur-xl z-50 pointer-events-none animate-in fade-in zoom-in-95 duration-200 text-left"
           style={{ 
-            boxShadow: `0 16px 36px rgba(0,0,0,0.95), 0 0 20px ${meta.color}35`,
-            borderColor: `${meta.color}55`
+            boxShadow: `0 16px 36px rgba(0,0,0,0.95), 0 0 20px ${themeColor}35`,
+            borderColor: `${themeColor}55`
           }}
         >
           {/* Шапка тултипа */}
           <div className="flex items-center justify-between border-b border-white/10 pb-2 mb-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="w-2.5 h-2.5 rounded-full shrink-0 shadow-md animate-pulse" style={{ backgroundColor: meta.color }} />
+              <span className="w-2.5 h-2.5 rounded-full shrink-0 shadow-md animate-pulse" style={{ backgroundColor: themeColor }} />
               <span className="text-xs font-black text-white truncate">
                 {dojutsu.name || meta.name}
               </span>
             </div>
             <span 
               className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase shrink-0"
-              style={{ borderColor: `${meta.color}60`, color: meta.color, backgroundColor: `${meta.color}15` }}
+              style={{ borderColor: `${themeColor}60`, color: themeColor, backgroundColor: `${themeColor}15` }}
             >
               {meta.kanji}
             </span>

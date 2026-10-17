@@ -5,6 +5,7 @@ import {
 import { audioManager } from '../utils/audioManager';
 import { DOJUTSU_OPTIONS, getDojutsuById } from '../data/dojutsuData';
 import GlassSharinganOrb, { MANGEKYO_LIST } from './GlassSharinganOrb';
+import { getDojutsuShaderConfig } from '../data/dojutsuShaderData.js';
 
 /**
  * DOJUTSU_FAMILIES_META
@@ -280,8 +281,13 @@ export default function EyeActivationOverlay({
   const isAwakened = currentEyeId.includes('awakened') || currentEyeId === 'mangekyo';
   const activeMangekyo = MANGEKYO_LIST.find(m => m.id === selectedPattern) || MANGEKYO_LIST[0];
   const isKaguyaRinne = currentEyeId === 'rinnegan_awakened' && selectedRinnePattern === 'kaguya';
-  const activeThemeColor = isKaguyaRinne ? '#ef4444' : familyMeta.color;
-  const activeBgAura = isKaguyaRinne ? 'rgba(239, 68, 68, 0.55)' : familyMeta.bgAura;
+  
+  const shaderCfg = useMemo(() => {
+    return getDojutsuShaderConfig(activePatternProp, familyKey, currentEyeId);
+  }, [activePatternProp, familyKey, currentEyeId]);
+
+  const activeThemeColor = isKaguyaRinne ? '#ef4444' : (shaderCfg?.causticGlow || shaderCfg?.fresnelColor || familyMeta.color);
+  const activeBgAura = isKaguyaRinne ? 'rgba(239, 68, 68, 0.55)' : (shaderCfg?.bgAura || familyMeta.bgAura);
   const CX = 160;
   const CY = 160;
 
@@ -560,6 +566,8 @@ export default function EyeActivationOverlay({
               size={300}
               rotation={0}
               isSpinning={isSpinning}
+              interactive={true}
+              trackCursor={true}
             />
           </div>
         </div>

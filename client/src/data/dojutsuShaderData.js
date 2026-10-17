@@ -549,6 +549,106 @@ export const DOJUTSU_REGISTRY = {
   },
 
   // =========================================================================
+  // 7. AOIGAN (OCEANIC SHINKAI VORTEX & ABYSSAL ARMOR)
+  // =========================================================================
+  aoigan_1: {
+    id: 'aoigan_1',
+    family: 'Aoigan',
+    pattern: 'aoigan_1',
+    name: 'Аойган (1 капля)',
+    nameEn: 'Aoigan (1-Drop Hydro Accord)',
+    kanji: '青眼 一滴',
+    owner: 'Клан Синкай',
+    stromePalette: [
+      { offset: '0%', color: '#e0f7fa' },
+      { offset: '25%', color: '#22d3ee' },
+      { offset: '55%', color: '#0891b2' },
+      { offset: '80%', color: '#0e7490' },
+      { offset: '95%', color: '#083344' },
+      { offset: '100%', color: '#021820' }
+    ],
+    fiberColor: '#67e8f9',
+    fresnelColor: '#a5f3fc',
+    causticGlow: '#06b6d4',
+    causticIntensity: 0.94,
+    dispersionColor: '#22d3ee',
+    bgAura: 'rgba(6, 182, 212, 0.85)',
+    desc: 'Лазурное око клана Синкай 1 ступени: гидродинамическое восприятие и разгон нервной проводимости.'
+  },
+  aoigan_2: {
+    id: 'aoigan_2',
+    family: 'Aoigan',
+    pattern: 'aoigan_2',
+    name: 'Аойган (2 капли)',
+    nameEn: 'Aoigan (2-Drop Fluid Current)',
+    kanji: '青眼 雙滴',
+    owner: 'Клан Синкай',
+    stromePalette: [
+      { offset: '0%', color: '#e0f7fa' },
+      { offset: '24%', color: '#06b6d4' },
+      { offset: '55%', color: '#0284c7' },
+      { offset: '80%', color: '#0369a1' },
+      { offset: '95%', color: '#082f49' },
+      { offset: '100%', color: '#021820' }
+    ],
+    fiberColor: '#38bdf8',
+    fresnelColor: '#7dd3fc',
+    causticGlow: '#0284c7',
+    causticIntensity: 0.95,
+    dispersionColor: '#38bdf8',
+    bgAura: 'rgba(2, 132, 199, 0.85)',
+    desc: '2 лазурные капли: ускорение синапсов и чтение встречных водных и физических ударов.'
+  },
+  aoigan_3: {
+    id: 'aoigan_3',
+    family: 'Aoigan',
+    pattern: 'aoigan_3',
+    name: 'Аойган (3 капли / Водоворот)',
+    nameEn: 'Aoigan (3-Drop Maelstrom)',
+    kanji: '青眼 三滴',
+    owner: 'Клан Синкай',
+    stromePalette: [
+      { offset: '0%', color: '#ecfeff' },
+      { offset: '22%', color: '#06b6d4' },
+      { offset: '54%', color: '#0284c7' },
+      { offset: '80%', color: '#075985' },
+      { offset: '95%', color: '#0c4a6e' },
+      { offset: '100%', color: '#02141e' }
+    ],
+    fiberColor: '#00e5ff',
+    fresnelColor: '#67e8f9',
+    causticGlow: '#00d4ff',
+    causticIntensity: 0.96,
+    dispersionColor: '#00f5ff',
+    bgAura: 'rgba(6, 182, 212, 0.9)',
+    desc: '3 капли водоворота Синкай: максимальное гидроускорение.'
+  },
+  aoigan_awakened: {
+    id: 'aoigan_awakened',
+    family: 'Aoigan',
+    pattern: 'aoigan_awakened',
+    name: 'Аойган (Глубинная Бездна / Доспех Глубин)',
+    nameEn: 'Aoigan Awakened (Abyssal Sovereign)',
+    kanji: '青眼 深淵 魚鱗鎧',
+    owner: 'Клан Синкай (Пробужденный)',
+    stromePalette: [
+      { offset: '0%', color: '#ffffff' },
+      { offset: '20%', color: '#22d3ee' },
+      { offset: '50%', color: '#0284c7' },
+      { offset: '78%', color: '#1e3a8a' },
+      { offset: '94%', color: '#0f172a' },
+      { offset: '100%', color: '#020617' }
+    ],
+    fiberColor: '#67e8f9',
+    fresnelColor: '#38bdf8',
+    causticGlow: '#00e5ff',
+    causticIntensity: 0.98,
+    dispersionColor: '#00f5ff',
+    bgAura: 'rgba(6, 182, 212, 0.95)',
+    desc: '6 чешуйчатых лепестков Бездны Гёрин но Ёрой, сапфировый вихрь и абсолютная сверхзвуковая реакция.'
+  },
+
+  // =========================================================================
   // 8. KINGAN (GOLDEN CLEAVING PRISM)
   // =========================================================================
   kingan_1: {
@@ -574,6 +674,54 @@ export const DOJUTSU_REGISTRY = {
     dispersionColor: '#f59e0b',
     bgAura: 'rgba(250, 204, 21, 0.75)',
     desc: 'Золотое рассекающее око 1 ступени: калибровка фокуса на узлах чакры.'
+  },
+  kingan_2: {
+    id: 'kingan_2',
+    family: 'Kingan',
+    pattern: 'kingan_2',
+    name: 'Кинган (2 кольца анализа)',
+    nameEn: 'Kingan (Golden Calibration 2)',
+    kanji: '金眼 二輪',
+    owner: 'Золотой Клан',
+    stromePalette: [
+      { offset: '0%', color: '#fffbeb' },
+      { offset: '24%', color: '#facc15' },
+      { offset: '54%', color: '#ca8a04' },
+      { offset: '78%', color: '#854d0e' },
+      { offset: '94%', color: '#451a03' },
+      { offset: '100%', color: '#1c0a00' }
+    ],
+    fiberColor: '#fef08a',
+    fresnelColor: '#fef08a',
+    causticGlow: '#facc15',
+    causticIntensity: 0.95,
+    dispersionColor: '#f59e0b',
+    bgAura: 'rgba(250, 204, 21, 0.8)',
+    desc: '2 золотых кольца: анализ швов и узлов чакры.'
+  },
+  kingan_3: {
+    id: 'kingan_3',
+    family: 'Kingan',
+    pattern: 'kingan_3',
+    name: 'Кинган (3 кольца рассечения)',
+    nameEn: 'Kingan (Golden Calibration 3)',
+    kanji: '金眼 三輪',
+    owner: 'Золотой Клан',
+    stromePalette: [
+      { offset: '0%', color: '#ffffff' },
+      { offset: '22%', color: '#fde047' },
+      { offset: '52%', color: '#eab308' },
+      { offset: '76%', color: '#a16207' },
+      { offset: '94%', color: '#542a06' },
+      { offset: '100%', color: '#1e0c01' }
+    ],
+    fiberColor: '#ffffff',
+    fresnelColor: '#fef08a',
+    causticGlow: '#facc15',
+    causticIntensity: 0.96,
+    dispersionColor: '#fbbf24',
+    bgAura: 'rgba(250, 204, 21, 0.85)',
+    desc: '3 золотых кольца с клинописными рунами печатей.'
   },
   kingan_awakened: {
     id: 'kingan_awakened',
@@ -601,6 +749,13 @@ export const DOJUTSU_REGISTRY = {
   }
 };
 
+// Aliases for direct ID indexing
+DOJUTSU_REGISTRY.byakugan_1 = DOJUTSU_REGISTRY.byakugan_clarity;
+DOJUTSU_REGISTRY.byakugan_2 = DOJUTSU_REGISTRY.byakugan_tenketsu;
+DOJUTSU_REGISTRY.byakugan_3 = DOJUTSU_REGISTRY.byakugan_bagua;
+DOJUTSU_REGISTRY.byakugan_awakened = DOJUTSU_REGISTRY.tenseigan;
+DOJUTSU_REGISTRY.rinnegan_awakened = DOJUTSU_REGISTRY.rinnegan_sasuke;
+
 /**
  * Resolver for finding shader config from pattern/family/stageId
  */
@@ -625,31 +780,40 @@ export function getDojutsuShaderConfig(pattern = '', family = '', stageId = '') 
 
   // Rinnegan
   if (p.includes('sasuke') && (f.includes('rinne') || s.includes('rinne'))) return DOJUTSU_REGISTRY.rinnegan_sasuke;
+  if (s === 'rinnegan_awakened' || p === 'rinnegan_awakened') return DOJUTSU_REGISTRY.rinnegan_sasuke;
   if (f.includes('rinne') || s.includes('rinne')) return DOJUTSU_REGISTRY.rinnegan;
 
   // Tenseigan
   if (s === 'byakugan_awakened' || p === 'tensei' || p === 'tenseigan' || f.includes('tensei')) return DOJUTSU_REGISTRY.tenseigan;
 
   // Byakugan stages
-  if (s === 'byakugan_3') return DOJUTSU_REGISTRY.byakugan_bagua;
-  if (s === 'byakugan_2') return DOJUTSU_REGISTRY.byakugan_tenketsu;
-  if (s === 'byakugan_1' || f.includes('byakugan')) return DOJUTSU_REGISTRY.byakugan_clarity;
+  if (s === 'byakugan_3' || p === 'byakugan_3') return DOJUTSU_REGISTRY.byakugan_bagua;
+  if (s === 'byakugan_2' || p === 'byakugan_2') return DOJUTSU_REGISTRY.byakugan_tenketsu;
+  if (s === 'byakugan_1' || p === 'byakugan_1' || f.includes('byakugan')) return DOJUTSU_REGISTRY.byakugan_clarity;
+
+  // Aoigan stages
+  if (s === 'aoigan_awakened' || p === 'aoigan_awakened') return DOJUTSU_REGISTRY.aoigan_awakened;
+  if (s === 'aoigan_3' || p === 'aoigan_3') return DOJUTSU_REGISTRY.aoigan_3;
+  if (s === 'aoigan_2' || p === 'aoigan_2') return DOJUTSU_REGISTRY.aoigan_2;
+  if (s.includes('aoigan') || p.includes('aoigan') || f.includes('aoigan') || f.includes('синкай')) return DOJUTSU_REGISTRY.aoigan_1;
 
   // Ikadzutigan stages
-  if (s === 'ikadzutigan_awakened') return DOJUTSU_REGISTRY.ikadzutigan_awakened;
-  if (s === 'ikadzutigan_3') return DOJUTSU_REGISTRY.ikadzutigan_3;
-  if (s === 'ikadzutigan_2') return DOJUTSU_REGISTRY.ikadzutigan_2;
-  if (s === 'ikadzutigan_1' || f.includes('ikadzutigan') || f.includes('тэнрай')) return DOJUTSU_REGISTRY.ikadzutigan_1;
+  if (s === 'ikadzutigan_awakened' || p === 'ikadzutigan_awakened') return DOJUTSU_REGISTRY.ikadzutigan_awakened;
+  if (s === 'ikadzutigan_3' || p === 'ikadzutigan_3') return DOJUTSU_REGISTRY.ikadzutigan_3;
+  if (s === 'ikadzutigan_2' || p === 'ikadzutigan_2') return DOJUTSU_REGISTRY.ikadzutigan_2;
+  if (s.includes('ikadzutigan') || p.includes('ikadzutigan') || f.includes('ikadzutigan') || f.includes('тэнрай')) return DOJUTSU_REGISTRY.ikadzutigan_1;
 
-  // Kingan
-  if (s === 'kingan_awakened') return DOJUTSU_REGISTRY.kingan_awakened;
-  if (s.includes('kingan') || f.includes('kingan')) return DOJUTSU_REGISTRY.kingan_1;
+  // Kingan stages
+  if (s === 'kingan_awakened' || p === 'kingan_awakened') return DOJUTSU_REGISTRY.kingan_awakened;
+  if (s === 'kingan_3' || p === 'kingan_3') return DOJUTSU_REGISTRY.kingan_3;
+  if (s === 'kingan_2' || p === 'kingan_2') return DOJUTSU_REGISTRY.kingan_2;
+  if (s.includes('kingan') || p.includes('kingan') || f.includes('kingan')) return DOJUTSU_REGISTRY.kingan_1;
 
   // Sharingan stages
-  if (s === 'sharingan_1') return DOJUTSU_REGISTRY.sharingan_1;
-  if (s === 'sharingan_2') return DOJUTSU_REGISTRY.sharingan_2;
-  if (s === 'sharingan_3') return DOJUTSU_REGISTRY.sharingan_3;
-  if (s === 'mangekyo' || f.includes('mangekyo')) return DOJUTSU_REGISTRY.sasuke_ms;
+  if (s === 'sharingan_1' || p === 'sharingan_1') return DOJUTSU_REGISTRY.sharingan_1;
+  if (s === 'sharingan_2' || p === 'sharingan_2') return DOJUTSU_REGISTRY.sharingan_2;
+  if (s === 'sharingan_3' || p === 'sharingan_3') return DOJUTSU_REGISTRY.sharingan_3;
+  if (s === 'mangekyo' || p === 'mangekyo' || f.includes('mangekyo') || f.includes('sharingan')) return DOJUTSU_REGISTRY.sasuke_ms;
 
   return DOJUTSU_REGISTRY.sharingan_3;
 }

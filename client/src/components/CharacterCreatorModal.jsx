@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { DOJUTSU_OPTIONS, getDojutsuById } from '../data/dojutsuData';
 import EyeActivationOverlay from './EyeActivationOverlay';
+import GlassSharinganOrb from './GlassSharinganOrb';
+import DojutsuBadgeMini from './DojutsuBadgeMini';
 
 // 9 Каноничных кланов по Разделу 1 и Разделу 3 регламента игры
 export const CLAN_OPTIONS = [
@@ -882,7 +884,16 @@ export default function CharacterCreatorModal({
                 <span>• Поддержка: <b className="text-amber-300">{combinedUpkeep.toLocaleString()} ед./ход</b></span>
                 {combinedSpeedBonus > 0 && <span>• Скорость: <b className="text-emerald-300">+{combinedSpeedBonus}%</b></span>}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {selectedDojutsuList.filter(id => id !== 'auto' && id !== 'none').map((id) => (
+                  <DojutsuBadgeMini
+                    key={id}
+                    dojutsuId={id}
+                    size={32}
+                    onClick={() => setPreviewEyeId(id)}
+                    className="hover:scale-115"
+                  />
+                ))}
                 {selectedDojutsuList.some(id => id !== 'auto' && id !== 'none') && (
                   <button
                     type="button"
@@ -891,14 +902,14 @@ export default function CharacterCreatorModal({
                       if (validId) setPreviewEyeId(validId);
                     }}
                     className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black text-xs flex items-center gap-1.5 transition shadow-md shadow-cyan-500/20 cursor-pointer active:scale-95"
-                    title="Посмотреть анимацию пробуждения выбранного ока по центру экрана"
+                    title="Посмотреть 3D-анимацию пробуждения выбранного ока"
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    <span>👁️ Посмотреть анимацию</span>
+                    <span>3D-Инспекция ока</span>
                   </button>
                 )}
                 <span className="text-[10px] text-zinc-400 max-w-xs text-right">
-                  Кликните на кнопку «Анимация» на карточке любого глаза для предпросмотра вращения и звука!
+                  Кликните на кнопку «3D-Осмотр» на карточке любого глаза для предпросмотра вращения и звука!
                 </span>
               </div>
             </div>
@@ -939,8 +950,20 @@ export default function CharacterCreatorModal({
                   >
                     <div>
                       <div className="flex items-center justify-between mb-1.5 gap-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-xl group-hover:scale-110 transition-transform shrink-0">{dojutsu.icon}</span>
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          {dojutsu.id !== 'auto' && dojutsu.id !== 'none' ? (
+                            <div className="w-8 h-8 rounded-full p-[2px] bg-black/90 border border-white/20 shadow-md flex items-center justify-center shrink-0 overflow-hidden group-hover:scale-115 transition-transform">
+                              <GlassSharinganOrb
+                                stageId={dojutsu.id}
+                                family={dojutsu.family}
+                                size={28}
+                                interactive={false}
+                                isSpinning={false}
+                              />
+                            </div>
+                          ) : (
+                            <span className="text-xl group-hover:scale-110 transition-transform shrink-0">{dojutsu.icon}</span>
+                          )}
                           <span className={`text-xs font-black truncate ${isSelected ? 'text-cyan-300' : allowed ? 'text-zinc-100' : 'text-zinc-400'}`}>
                             {dojutsu.name}
                           </span>
@@ -978,10 +1001,10 @@ export default function CharacterCreatorModal({
                               setPreviewEyeId(dojutsu.id);
                             }}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-950/70 hover:bg-cyan-500 text-cyan-300 hover:text-black border border-cyan-500/30 text-[9px] font-bold transition shadow-sm cursor-pointer"
-                            title="Посмотреть анимацию ока по центру экрана"
+                            title="Посмотреть 3D-инспекцию и вращение ока"
                           >
                             <Eye className="w-2.5 h-2.5" />
-                            <span>Анимация ока</span>
+                            <span>3D-Осмотр</span>
                           </span>
                         </div>
                       )}

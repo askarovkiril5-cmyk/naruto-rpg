@@ -7,6 +7,7 @@ import {
 import { getJutsuDesc, getJutsuRange, getJutsuTacticalInfo } from '../utils/jutsuHelper';
 import { DOJUTSU_OPTIONS, getDojutsuById } from '../data/dojutsuData';
 import EyeActivationOverlay from './EyeActivationOverlay';
+import DojutsuOrb3D from './DojutsuOrb3D';
 
 /**
  * Извлечение списка всех индивидуальных глаз персонажа
@@ -699,12 +700,20 @@ export default function SecretProfileDrawer({
       <div className="space-y-3">
         {/* Карточка конкретного глаза */}
         <div className="bg-zinc-900/90 border border-rose-500/30 rounded-2xl p-4 shadow-lg space-y-3">
-          <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="text-base">{eyeObj.icon || '👁️'}</span>
+          <div className="flex items-center justify-between border-b border-white/10 pb-3">
+            <div className="flex items-center gap-3">
+              <div className="shrink-0">
+                <DojutsuOrb3D
+                  dojutsuId={eyeObj.id}
+                  size={64}
+                  showTooltip={false}
+                  showKanji={false}
+                  onClick={() => setEyeOverlayState({ isOpen: true, dojutsuId: eyeObj?.id || 'mangekyo' })}
+                />
+              </div>
               <div>
-                <h4 className="text-xs font-bold text-rose-300 uppercase tracking-wider">
-                  {eyeName}
+                <h4 className="text-sm font-black text-rose-300 uppercase tracking-wider flex items-center gap-2">
+                  <span>{eyeName}</span>
                 </h4>
                 {totalEyes > 1 && (
                   <span className="text-[10px] text-zinc-400 font-mono">

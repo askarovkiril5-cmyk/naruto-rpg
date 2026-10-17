@@ -104,6 +104,19 @@ export const DOJUTSU_FAMILIES_META = {
       { id: 'ikadzutigan_3', label: '3 разряда', stageNum: 3, badge: 'Дуга Тесла +28%', desc: 'Ровно 3 громовых разряда (0°, 120°, 240°)! Каскад высокочастотного напряжения.' },
       { id: 'ikadzutigan_awakened', label: 'Божественная Молния', stageNum: 'awakened', badge: 'Курорайтон', desc: 'Пробуждённая сфера плазмы Райдзина. Ветвящаяся чёрная молния Курорайтон.' }
     ]
+  },
+  Jogan: {
+    family: 'Jogan',
+    name: 'Джоган',
+    kanji: '浄眼',
+    color: '#00f0ff',
+    secondaryColor: '#38bdf8',
+    coreColor: '#ffffff',
+    bgAura: 'rgba(0, 240, 255, 0.65)',
+    desc: 'Чистое Око Судьбы. Тёмная космическая склера с мерцающей звёздной пылью, неоновым циановым кольцом и звёздным зрачком.',
+    stages: [
+      { id: 'jogan', label: 'Чистое Око', stageNum: 'awakened', badge: 'Око Судьбы', desc: 'Видит невидимые барьеры измерений, ключевые потоки чакры и пространственные разломы Ооцуцуки.' }
+    ]
   }
 };
 
@@ -117,6 +130,7 @@ export function resolveDojutsuFamily(eyeId = '') {
   if (s.includes('kingan') || s.includes('кинган')) return 'Kingan';
   if (s.includes('aoigan') || s.includes('аойган') || s.includes('синкай')) return 'Aoigan';
   if (s.includes('ikadzutigan') || s.includes('икадзутиган') || s.includes('тэнрай')) return 'Ikadzutigan';
+  if (s.includes('jogan') || s.includes('джоган') || s.includes('чистое око')) return 'Jogan';
   return 'Sharingan';
 }
 
@@ -141,6 +155,7 @@ export default function EyeActivationOverlay({
   
   const [isSpinning, setIsSpinning] = useState(true);
   const [isSurging, setIsSurging] = useState(false);
+  const [activationPhase, setActivationPhase] = useState(4); // 0: Blackout, 1: Ignition, 2: Shockwave, 3: Kanji Slam, 4: Ready
   const [showDemonstrateNotice, setShowDemonstrateNotice] = useState(false);
   const [alwaysShowToOpponent, setAlwaysShowToOpponent] = useState(() => {
     return localStorage.getItem('naruto_always_show_eye_opponent') === 'true';
@@ -149,6 +164,7 @@ export default function EyeActivationOverlay({
   const containerRef = useRef(null);
   const spinTimerRef = useRef(null);
   const surgeTimerRef = useRef(null);
+  const phaseTimersRef = useRef([]);
 
   const familyKey = resolveDojutsuFamily(currentEyeId);
   const familyMeta = DOJUTSU_FAMILIES_META[familyKey] || DOJUTSU_FAMILIES_META.Sharingan;
@@ -168,14 +184,18 @@ export default function EyeActivationOverlay({
     return currentEyeId;
   }, [currentEyeId, familyKey, selectedPattern, selectedRinnePattern]);
 
-  // Звук и 3D импульс при смене формы или узора
+  // Звук и 3D импульс при смене формы или узора (5-Phase Cinematic Sequence)
   const triggerActivation = (eyeIdToPlay, subPat = null, customFamKey = null) => {
     if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
     if (surgeTimerRef.current) clearTimeout(surgeTimerRef.current);
+    phaseTimersRef.current.forEach(t => clearTimeout(t));
+    phaseTimersRef.current = [];
 
+    // Phase 0: Blackout & Heartbeat
+    setActivationPhase(0);
     setIsSpinning(true);
     setIsSurging(true);
-    
+
     const targetFamKey = customFamKey || resolveDojutsuFamily(eyeIdToPlay);
     const activePat = subPat !== null 
       ? subPat 
@@ -185,8 +205,17 @@ export default function EyeActivationOverlay({
 
     audioManager.playEyeSound(eyeIdToPlay, targetFamKey, activePat);
 
-    spinTimerRef.current = setTimeout(() => setIsSpinning(false), 2400);
-    surgeTimerRef.current = setTimeout(() => setIsSurging(false), 520);
+    // Phase 1: Ignition (350ms)
+    phaseTimersRef.current.push(setTimeout(() => setActivationPhase(1), 350));
+    // Phase 2: Shockwave Eruption (850ms)
+    phaseTimersRef.current.push(setTimeout(() => setActivationPhase(2), 850));
+    // Phase 3: Kanji Slam (1900ms)
+    phaseTimersRef.current.push(setTimeout(() => setActivationPhase(3), 1900));
+    // Phase 4: Ready (3200ms)
+    phaseTimersRef.current.push(setTimeout(() => setActivationPhase(4), 3200));
+
+    spinTimerRef.current = setTimeout(() => setIsSpinning(false), 2600);
+    surgeTimerRef.current = setTimeout(() => setIsSurging(false), 550);
   };
 
   // Синхронизация при открытии
@@ -308,6 +337,15 @@ export default function EyeActivationOverlay({
           40% { opacity: 0.9; }
           100% { transform: translate(var(--tx), var(--ty)) scale(1.3); opacity: 0; }
         }
+        @keyframes shockwaveExpand {
+          0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; border-width: 6px; }
+          100% { transform: translate(-50%, -50%) scale(3.2); opacity: 0; border-width: 1px; }
+        }
+        @keyframes kanjiSlamIn {
+          0% { transform: translateY(-40px) scale(1.6); opacity: 0; }
+          60% { transform: translateY(0px) scale(0.96); opacity: 1; }
+          100% { transform: translateY(0px) scale(1.0); opacity: 1; }
+        }
       `}</style>
 
       {/* 3D Атмосферные световые столбы и ореолы */}
@@ -343,6 +381,46 @@ export default function EyeActivationOverlay({
           );
         })}
       </div>
+
+      {/* Фаза 0: Blackout & Heartbeat */}
+      {activationPhase === 0 && (
+        <div className="absolute inset-0 bg-black/95 z-50 pointer-events-none transition-opacity duration-300 flex items-center justify-center animate-pulse" />
+      )}
+
+      {/* Фаза 2 & 3: Шоковая волна плазмы (Shockwave Eruption) */}
+      {(activationPhase === 2 || activationPhase === 3) && (
+        <div 
+          className="absolute top-1/2 left-1/2 rounded-full pointer-events-none border shadow-2xl z-20"
+          style={{
+            width: 440,
+            height: 440,
+            borderColor: activeThemeColor,
+            boxShadow: `0 0 50px ${activeThemeColor}`,
+            animation: 'shockwaveExpand 1.1s cubic-bezier(0.1, 0.9, 0.2, 1) forwards'
+          }}
+        />
+      )}
+
+      {/* Фаза 3: Каллиграфический баннер превосходства (Kanji Slam & Power Burst) */}
+      {activationPhase === 3 && (
+        <div 
+          className="absolute top-20 sm:top-24 left-1/2 -translate-x-1/2 pointer-events-none z-40 flex flex-col items-center gap-2"
+          style={{ animation: 'kanjiSlamIn 0.6s cubic-bezier(0.2, 1.4, 0.4, 1) forwards' }}
+        >
+          <div 
+            className="text-6xl sm:text-7xl font-serif font-black tracking-widest text-white drop-shadow-[0_0_35px_rgba(255,255,255,0.95)]"
+            style={{ textShadow: `0 0 40px ${activeThemeColor}` }}
+          >
+            『{isKaguyaRinne ? '輪廻写輪眼' : familyMeta.kanji}』
+          </div>
+          <div 
+            className="px-4 py-1.5 rounded-full bg-black/90 border text-xs sm:text-sm font-mono font-black uppercase tracking-wider text-amber-300 shadow-2xl"
+            style={{ borderColor: activeThemeColor, boxShadow: `0 0 25px ${activeThemeColor}80` }}
+          >
+            ⚡ ПРЕДВИДЕНИЕ +{dojutsuData.predvidenie || 45}% • УСИЛЕНИЕ +{dojutsuData.techniqueAmp || 30}%
+          </div>
+        </div>
+      )}
 
       {/* Верхняя шапка: Заголовок и кнопка закрытия */}
       <div className="absolute top-3 inset-x-3 sm:inset-x-6 flex items-center justify-between z-30">

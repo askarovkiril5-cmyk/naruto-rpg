@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { audioManager, AUDIO_TRACKS } from '../utils/audioManager';
 import { isDeveloperAccount } from '../data/playerFramesData';
+import DojutsuBadgeMini from './DojutsuBadgeMini';
+import EyeActivationOverlay from './EyeActivationOverlay';
 
 export default function TopMenu({ 
   onOpenRules, 
@@ -53,6 +55,24 @@ export default function TopMenu({
       setAudioState({ ...st });
     });
   }, []);
+
+  const [isEyeOverlayOpen, setIsEyeOverlayOpen] = useState(false);
+
+  const savedNinja = React.useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('naruto_custom_ninja')) || null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const rawEyeId = userProfile?.dojutsuId || savedNinja?.dojutsuList?.[0] || savedNinja?.dojutsuId || (
+    savedNinja?.dojutsu && !savedNinja.dojutsu.includes('auto') && !savedNinja.dojutsu.includes('none')
+      ? savedNinja.dojutsu.split(' + ')[0]
+      : 'sharingan_3'
+  );
+  const activeDojutsuId = (rawEyeId === 'auto' || rawEyeId === 'none') ? 'sharingan_3' : rawEyeId;
+
   return (
     <aside className="shrink-0 p-2 sm:p-3 z-30 flex flex-col select-none h-screen max-h-screen">
       <div className="glass-panel border border-white/10 rounded-2xl p-2 sm:p-2.5 flex flex-col gap-1.5 sm:gap-2 shadow-2xl backdrop-blur-md w-16 sm:w-44 max-h-[calc(100vh-1.5rem)] overflow-y-auto overflow-x-hidden transition-all duration-300">
@@ -68,9 +88,19 @@ export default function TopMenu({
               <span className="group-hover:scale-125 transition-transform">{userProfile?.rank?.icon || '🥋'}</span>
               <span className="hidden sm:inline truncate max-w-[85px] group-hover:text-amber-200">{userProfile?.rank?.title || 'Генин'}</span>
             </span>
-            <span className="text-[10px] font-mono font-black px-1.5 py-0.2 rounded bg-amber-500/25 text-amber-300 border border-amber-500/30 group-hover:bg-amber-400 group-hover:text-zinc-950 transition">
-              Ур.{userProfile?.level || 1}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <DojutsuBadgeMini 
+                dojutsuId={activeDojutsuId}
+                size={22}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsEyeOverlayOpen(true);
+                }}
+              />
+              <span className="text-[10px] font-mono font-black px-1.5 py-0.2 rounded bg-amber-500/25 text-amber-300 border border-amber-500/30 group-hover:bg-amber-400 group-hover:text-zinc-950 transition">
+                Ур.{userProfile?.level || 1}
+              </span>
+            </div>
           </div>
 
           {activeTitle && (
@@ -300,6 +330,24 @@ export default function TopMenu({
           </span>
         </button>
 
+        {/* 6.965. Священное Додзюцу (3D Glass Orb) */}
+        <button
+          type="button"
+          onClick={() => setIsEyeOverlayOpen(true)}
+          title="Священное Додзюцу шиноби. Нажмите для 3D-инспекции и кинематографичной вспышки ока!"
+          className="w-full flex items-center justify-center sm:justify-start gap-2.5 px-2.5 py-2 rounded-xl hover:bg-white/10 text-zinc-300 hover:text-cyan-400 transition cursor-pointer group"
+        >
+          <div className="shrink-0 flex items-center justify-center">
+            <DojutsuBadgeMini 
+              dojutsuId={activeDojutsuId}
+              size={24}
+            />
+          </div>
+          <span className="text-xs font-semibold hidden sm:inline text-zinc-200 group-hover:text-cyan-300 truncate">
+            Око Шиноби
+          </span>
+        </button>
+
         {/* 6.97. Кастомизация: Аватарка & Рамка профиля */}
         {onOpenCustomization && (
           <button
@@ -442,6 +490,15 @@ export default function TopMenu({
         )}
 
       </div>
+
+      {/* 3D Кинематографичная демонстрация Додзюцу при клике */}
+      {isEyeOverlayOpen && (
+        <EyeActivationOverlay
+          isOpen={isEyeOverlayOpen}
+          onClose={() => setIsEyeOverlayOpen(false)}
+          dojutsuId={activeDojutsuId}
+        />
+      )}
     </aside>
   );
 }

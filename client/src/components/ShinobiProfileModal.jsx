@@ -9,6 +9,10 @@ import { TITLES_DATA } from '../data/titlesData';
 import { getPlayerFrameById, isDeveloperAccount } from '../data/playerFramesData';
 import { Frame3D } from './common/Artifact3D';
 import { audioManager } from '../utils/audioManager';
+import DojutsuOrb3D from './DojutsuOrb3D';
+import DojutsuBadgeMini from './DojutsuBadgeMini';
+import EyeActivationOverlay from './EyeActivationOverlay';
+import { getDojutsuById } from '../data/dojutsuData';
 
 export default function ShinobiProfileModal({
   isOpen,
@@ -44,6 +48,23 @@ export default function ShinobiProfileModal({
   const [statusMessage, setStatusMessage] = useState('');
   const [isEditingNick, setIsEditingNick] = useState(false);
   const [nickInputValue, setNickInputValue] = useState(playerName || '');
+  const [isEyeOverlayOpen, setIsEyeOverlayOpen] = useState(false);
+
+  const savedNinja = React.useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem('naruto_custom_ninja')) || null;
+    } catch {
+      return null;
+    }
+  }, [isOpen]);
+
+  const rawEyeId = userProfile?.dojutsuId || savedNinja?.dojutsuList?.[0] || savedNinja?.dojutsuId || (
+    savedNinja?.dojutsu && !savedNinja.dojutsu.includes('auto') && !savedNinja.dojutsu.includes('none')
+      ? savedNinja.dojutsu.split(' + ')[0]
+      : 'sharingan_3'
+  );
+  const activeDojutsuId = (rawEyeId === 'auto' || rawEyeId === 'none') ? 'sharingan_3' : rawEyeId;
+  const activeDojutsuData = getDojutsuById(activeDojutsuId);
 
   React.useEffect(() => {
     if (isOpen) {
@@ -347,14 +368,34 @@ export default function ShinobiProfileModal({
             </div>
           </div>
 
-          <button 
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer border border-white/5"
-            title="Закрыть профиль"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-3">
+            {/* 3D Мини-сфера Додзюцу в шапке профиля */}
+            <div 
+              onClick={() => setIsEyeOverlayOpen(true)}
+              className="hidden sm:flex items-center gap-2 px-2.5 py-1.5 rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-amber-500/50 transition cursor-pointer group shadow-lg"
+              title={`Священное Око: ${activeDojutsuData?.name || 'Додзюцу'}. Нажмите для 3D-инспекции ока!`}
+            >
+              <DojutsuBadgeMini 
+                dojutsuId={activeDojutsuId}
+                size={34}
+              />
+              <div className="text-left font-mono">
+                <span className="text-[9px] text-zinc-400 block uppercase tracking-wider">Око Шиноби</span>
+                <span className="text-[11px] font-black text-zinc-100 group-hover:text-amber-300 transition truncate max-w-[90px] block">
+                  {activeDojutsuData?.badge || 'Додзюцу'}
+                </span>
+              </div>
+            </div>
+
+            <button 
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-white transition cursor-pointer border border-white/5"
+              title="Закрыть профиль"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* ПЕРЕКЛЮЧАТЕЛЬ ВКЛАДОК */}
@@ -458,6 +499,81 @@ export default function ShinobiProfileModal({
                 <div className="flex justify-between items-center text-[10px] font-mono text-zinc-500 pt-0.5">
                   <span>Всего боевого опыта шиноби:</span>
                   <span className="text-zinc-300 font-semibold">{totalXp.toLocaleString()} XP</span>
+                </div>
+              </div>
+
+              {/* СВЯЩЕННОЕ ДОДЗЮЦУ ШИНОБИ (3D РЕЛИКВАРНАЯ СФЕРА MLBB 3D) */}
+              <div className="bg-gradient-to-br from-zinc-950 via-zinc-900/90 to-zinc-950 border border-white/10 hover:border-amber-500/40 rounded-2xl p-4 shadow-2xl relative overflow-hidden flex flex-col sm:flex-row items-center gap-5 transition group">
+                {/* 3D Сфера с физическим преломлением и наклоном */}
+                <div className="shrink-0 flex items-center justify-center">
+                  <DojutsuOrb3D
+                    dojutsuId={activeDojutsuId}
+                    size={110}
+                    showTooltip={false}
+                    onClick={() => setIsEyeOverlayOpen(true)}
+                  />
+                </div>
+
+                {/* Описание и боевая квадро-сетка */}
+                <div className="flex-1 text-center sm:text-left min-w-0 space-y-2">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2 border-b border-white/10 pb-2">
+                    <div>
+                      <div className="flex items-center justify-center sm:justify-start gap-2">
+                        <h3 className="text-sm font-black text-zinc-100 uppercase tracking-wider">
+                          {activeDojutsuData?.name || 'Священное Око'}
+                        </h3>
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                          {activeDojutsuData?.badge || 'Додзюцу'}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-zinc-400 mt-0.5">
+                        {activeDojutsuData?.stageName || activeDojutsuData?.family || 'Кровный реликварный дар'}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsEyeOverlayOpen(true)}
+                      className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black text-xs flex items-center gap-1.5 transition shadow-lg shadow-cyan-500/20 cursor-pointer active:scale-95"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>3D-Инспекция & Вспышка</span>
+                    </button>
+                  </div>
+
+                  {/* Квадро-сетка параметров */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] font-mono">
+                    <div className="bg-black/50 p-2 rounded-xl border border-white/5">
+                      <span className="text-zinc-500 block text-[8px] uppercase">Предвидение</span>
+                      <span className="text-cyan-300 font-bold text-xs">
+                        +{activeDojutsuData?.predvidenie || (activeDojutsuData?.stats?.predvidenie ? activeDojutsuData.stats.predvidenie.replace(/[^\d]/g, '') : 0)}%
+                      </span>
+                    </div>
+                    <div className="bg-black/50 p-2 rounded-xl border border-white/5">
+                      <span className="text-zinc-500 block text-[8px] uppercase">Точность</span>
+                      <span className="text-emerald-300 font-bold text-xs">
+                        +{activeDojutsuData?.accuracy || 10}%
+                      </span>
+                    </div>
+                    <div className="bg-black/50 p-2 rounded-xl border border-white/5">
+                      <span className="text-zinc-500 block text-[8px] uppercase">
+                        {activeDojutsuData?.speedBonusPercent ? 'Скорость' : 'Усиление'}
+                      </span>
+                      <span className="text-amber-300 font-bold text-xs">
+                        +{activeDojutsuData?.speedBonusPercent || activeDojutsuData?.techniqueAmp || 15}%
+                      </span>
+                    </div>
+                    <div className="bg-black/50 p-2 rounded-xl border border-white/5">
+                      <span className="text-zinc-500 block text-[8px] uppercase">Расход чакры</span>
+                      <span className="text-rose-400 font-bold text-xs">
+                        {(activeDojutsuData?.upkeepNumber || (activeDojutsuData?.stats?.upkeep ? parseInt(activeDojutsuData.stats.upkeep.replace(/\D/g, '')) : 0) || 1500).toLocaleString('ru-RU')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-zinc-300 line-clamp-2 leading-relaxed">
+                    {activeDojutsuData?.desc}
+                  </p>
                 </div>
               </div>
 
@@ -953,6 +1069,14 @@ export default function ShinobiProfileModal({
           )}
         </div>
 
+        {/* 3D Кинематографичная вспышка Додзюцу при инспекции */}
+        {isEyeOverlayOpen && (
+          <EyeActivationOverlay
+            isOpen={isEyeOverlayOpen}
+            onClose={() => setIsEyeOverlayOpen(false)}
+            dojutsuId={activeDojutsuId}
+          />
+        )}
       </div>
     </div>
   );

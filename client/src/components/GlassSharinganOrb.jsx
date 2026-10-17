@@ -1,21 +1,30 @@
-import React from 'react';
+import React, { useState, useRef, useMemo, useCallback } from 'react';
+import { 
+  OPTICAL_CONSTANTS, 
+  DOJUTSU_REGISTRY, 
+  getDojutsuShaderConfig, 
+  calculateSchlickFresnel 
+} from '../data/dojutsuShaderData.js';
 
 /**
- * 3D GLASS ORB / MARBLE SHADER FOR NARUTO DŌJUTSU
- * Эталонная реализация оптической 3D-сферы (Glass Orb).
+ * 3D PHOTOREALISTIC GLASS ORB (DŌJUTSU RELIC) SHADER ENGINE
+ * Standard: MLBB Masterpiece / AAA Photorealistic Optical Shader
  * 
- * КАНОНИЧЕСКАЯ РЕВИЗИЯ:
- * 1. РИННЕ-ШАРИНГАН: каноническая версия с 9 ТОМОЭ (Кагуя / Мадара / Бесконечное Цукуёми) на алом куполе + 4 кольца!
- * 2. РИННЕГАН САСКЕ: 6 томоэ на фиолетовом куполе (Аменотедзикара).
- * 3. РИННЕГАН ШЕСТИ ПУТЕЙ: концентрические кольца без томоэ (Пейн / Нагато).
- * 4. ТОП-5 ОФИЦИАЛЬНЫХ МАНГЁКЁ:
- *    - Саске: инвертированный МШ (красная 6-конечная звезда Чоку-Томоэ на черном поле) + каноничный ВМШ
- *    - Итачи: 3 органических серпа мельницы
- *    - Мадара: 3 петли томоэ (МШ) + внешний обод с дисками и клиньями Изуны (ВМШ)
- *    - Обито (Камуи): 3 хищных клыка-крюка воронки сингулярности
- *    - Шисуи (Кото): 4-лопастной сюрикен абсолютного гендзюцу под 45°
- * 5. БЬЯКУГАН: 4 уникальные стадии (1 кольцо фокуса -> 2 кольца + 16 Тэнкэцу + Кейракукей -> 3 кольца Багуа + 8 Триграмм + Инь-Ян -> Тэнсэйган)
- * 6. КИНГАН, АОЙГАН, ИКАДЗУТИГАН: 4 уникальные стадии для каждого.
+ * Physical Specifications:
+ * 1. Physical Glass Marble Shader:
+ *    - Spherical dome specular highlights (primary 5500K key light, secondary rim reflex).
+ *    - Fresnel refraction ring (IOR 1.54) with subtle chromatic dispersion.
+ *    - Deep shadow socket & ambient occlusion.
+ *    - Internal caustic flare and iris depth (Z: -15px behind front glass dome).
+ * 2. Canonical Dojutsu Models:
+ *    - Sharingan (1, 2, 3 tomoe with ruby core and golden prongs).
+ *    - Mangekyo Top-5: Itachi (3 curved scythes), Sasuke (6-point straight star), Madara (linked tomoe tri-ring), Obito/Kamui (inward singularity vortex), Shisui (4-blade pinwheel).
+ *    - Eternal Mangekyo: Sasuke EMS & Madara EMS (layered composite interlocking blades).
+ *    - Byakugan: Moon-pearl translucent crystal with pulsing blue chakra veins & Bagua 64 palms trigrams.
+ *    - Rinnegan: Deep purple cosmic ripple sphere with 6 paths concentric rings, Sasuke 6-tomoe, and Rinne-Sharingan 9-tomoe variant.
+ *    - Tenseigan: Cyan-azure 8-petal celestial flower.
+ *    - Ikadzutigan: Golden & cyan Tesla lightning arcs.
+ *    - Jogan: Dark cosmic sclera with cyan star pupil.
  */
 
 export const MANGEKYO_PATTERNS = {
@@ -25,33 +34,35 @@ export const MANGEKYO_PATTERNS = {
   MADARA_EMS: 'madara_ems',
   MADARA_MS: 'madara_ms',
   KAMUI: 'kamui',
-  SHISUI: 'shisui'
+  SHISUI: 'shisui',
+  JOGAN: 'jogan'
 };
 
-// ТОЛЬКО ОФИЦИАЛЬНЫЕ КАНОНИЧЕСКИЕ ОБЛАДАТЕЛИ МАНГЁКЁ
 export const MANGEKYO_LIST = [
   { id: 'sasuke_ms', name: 'Саске (МШ)', owner: 'Саске Учиха', desc: 'Каноническая 6-конечная звезда Чоку-Томоэ (прямое томоэ) со сквозными черными дугами. Контроль пламени Энтон.' },
   { id: 'itachi', name: 'Итачи (МШ)', owner: 'Итачи Учиха', desc: 'Каноническая Казагурума (ветряная мельница) с 3 закрученными лопастями и алым ядром. Аматэрасу и Цукуёми.' },
   { id: 'madara_ms', name: 'Мадара (МШ)', owner: 'Мадара Учиха', desc: 'Канонический монолитный трилистник с 3 кольцевыми томоэ, алыми окнами и изолированным зрачком. Абсолютное Сусаноо.' },
   { id: 'kamui', name: 'Камуи (Обито)', owner: 'Обито / Какаши', desc: '3 вихревых серпа сингулярности по часовой стрелке, промежуточное кольцо и круглое алое ядро.' },
-  { id: 'shisui', name: 'Шисуи (Кото)', owner: 'Шисуи Учиха', desc: '4-лопастной сюрикен с гипнотической мишенью (алое кольцо + черный зрачок). Котоамацуками.' }
+  { id: 'shisui', name: 'Шисуи (Кото)', owner: 'Шисуи Учиха', desc: '4-лопастной сюрикен с гипнотической мишенью (алое кольцо + черный зрачок). Котоамацуками.' },
+  { id: 'sasuke_ems', name: 'Саске (ВМШ)', owner: 'Саске Учиха', desc: 'Композитное слияние 6-конечной звезды Саске и серпов Казагурумы Итачи.' },
+  { id: 'madara_ems', name: 'Мадара (ВМШ)', owner: 'Мадара Учиха', desc: 'Сплав 3 кольцевых томоэ Мадары с внешним пронзающим ободом Изуны.' }
 ];
 
 /**
- * 8 Сакральных Триграмм Багуа (八卦) для 3 ступени Бьякугана
+ * 8 Sacred Bagua Trigrams (八卦) for Byakugan 64 Palms
  */
-const Trigram = ({ lines, angle }) => {
+const Trigram = ({ lines, angle, color = '#0284c7' }) => {
   return (
     <g transform={`rotate(${angle})`}>
       {lines.map((isYang, idx) => {
         const y = -58 - idx * 4.2;
         if (isYang) {
-          return <line key={idx} x1="-7" y1={y} x2="7" y2={y} stroke="#0284c7" strokeWidth="1.8" strokeLinecap="round" />;
+          return <line key={idx} x1="-7" y1={y} x2="7" y2={y} stroke={color} strokeWidth="1.8" strokeLinecap="round" />;
         }
         return (
           <g key={idx}>
-            <line x1="-7" y1={y} x2="-1.5" y2={y} stroke="#0284c7" strokeWidth="1.8" strokeLinecap="round" />
-            <line x1="1.5" y1={y} x2="7" y2={y} stroke="#0284c7" strokeWidth="1.8" strokeLinecap="round" />
+            <line x1="-7" y1={y} x2="-1.5" y2={y} stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+            <line x1="1.5" y1={y} x2="7" y2={y} stroke={color} strokeWidth="1.8" strokeLinecap="round" />
           </g>
         );
       })}
@@ -60,7 +71,7 @@ const Trigram = ({ lines, angle }) => {
 };
 
 /**
- * Procedural Chakra Fiber Wisps (Радиальные волокна стромы)
+ * Procedural Chakra Stromal Fiber Wisps
  */
 const ChakraFiberWisps = ({ color = '#ff4d58', count = 36 }) => {
   return (
@@ -91,30 +102,73 @@ const ChakraFiberWisps = ({ color = '#ff4d58', count = 36 }) => {
 };
 
 /**
- * Рендерер геометрических узоров по центру (0, 0)
+ * Golden Prongs / Focus Locks for Uchiha Sharingan
+ */
+const GoldenProngs = ({ count = 3, color = '#fbbf24', radius = 52 }) => {
+  const angles = count === 1 ? [0] : (count === 2 ? [0, 180] : [0, 120, 240]);
+  return (
+    <g filter="url(#goldGlowFilter)">
+      {angles.map((deg, i) => (
+        <g key={i} transform={`rotate(${deg})`}>
+          {/* Triangular clasp */}
+          <polygon
+            points={`0,-${radius + 3} -3.5,-${radius - 4} 3.5,-${radius - 4}`}
+            fill={color}
+            stroke="#78350f"
+            strokeWidth="0.6"
+          />
+          {/* Circular rivet pin */}
+          <circle cx="0" cy={-(radius - 1)} r="1.4" fill="#ffffff" />
+        </g>
+      ))}
+    </g>
+  );
+};
+
+/**
+ * GEOMETRIC ORB PATTERN RENDERER
+ * Canonical 2D/3D vectors for every Dojutsu model, centered at (0, 0)
  */
 export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = null }) => {
   const stage = String(stageId || '').toLowerCase();
   const fam = String(family || '').toLowerCase();
   const pat = String(pattern || '').toLowerCase();
 
-  // ========================================================
-  // [1] БАЗОВЫЙ ШАРИНГАН (1, 2, 3 ТОМОЭ)
-  // ========================================================
+  // =========================================================================
+  // 1. SHARINGAN (1, 2, 3 TOMOE) WITH RUBY CORE & GOLDEN PRONGS
+  // =========================================================================
   if (stage === 'sharingan_1' || stage === 'sharingan_2' || stage === 'sharingan_3') {
     const tomoeCount = stage === 'sharingan_1' ? 1 : (stage === 'sharingan_2' ? 2 : 3);
     const angles = tomoeCount === 1 ? [0] : (tomoeCount === 2 ? [0, 180] : [0, 120, 240]);
     return (
-      <g>
+      <g id="sharingan_base_pattern">
+        {/* Outer and inner calibration focus rings */}
         <circle r="52" fill="none" stroke="#09090b" strokeWidth="2.5" opacity="0.85" />
-        <circle r="12" fill="#050505" stroke="#7f1d1d" strokeWidth="1.5" />
-        <circle r="4" fill="#ffffff" filter="drop-shadow(0 0 3px #ff2a4b)" />
+        <circle r="52" fill="none" stroke="#fbbf24" strokeWidth="0.8" opacity="0.65" strokeDasharray="3 6" />
+
+        {/* Central ruby core and black pupil */}
+        <circle r="14" fill="#050505" stroke="#7f1d1d" strokeWidth="1.5" />
+        <circle r="7" fill="#990000" />
+        <circle r="3.5" fill="#ffffff" filter="drop-shadow(0 0 4px #ff2a4b)" />
+
+        {/* Golden prongs holding the tomoe alignment ring */}
+        <GoldenProngs count={tomoeCount} color="#fbbf24" radius={52} />
+
+        {/* Canonical Tomoe Comma Marks */}
         {angles.map((deg, i) => (
           <g key={i} transform={`rotate(${deg})`}>
             <g transform="translate(0, -52)">
-              <circle r="8" fill="#050505" stroke="#ef4444" strokeWidth="1" />
-              <path d="M -7 0 C -7 -10, 4 -14, 8 -22 C 6 -14, 2 -8, 0 -5 Z" fill="#050505" stroke="#ff2a4b" strokeWidth="0.8" />
-              <circle r="2.5" fill="#ffffff" />
+              {/* Tomoe round head */}
+              <circle r="8.2" fill="#050505" stroke="#ef4444" strokeWidth="1" />
+              {/* Aerodynamic curved tail */}
+              <path
+                d="M -7.2 0 C -7.2 -10.5, 4.2 -14.5, 8.5 -22.5 C 6.2 -14.5, 2.2 -8.2, 0 -5.2 Z"
+                fill="#050505"
+                stroke="#ff2a4b"
+                strokeWidth="0.8"
+              />
+              {/* Central specular highlight */}
+              <circle r="2.6" fill="#ffffff" />
             </g>
           </g>
         ))}
@@ -122,15 +176,15 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
     );
   }
 
-  // ========================================================
-  // [2] РИННЕГАН И РИННЕ-ШАРИНГАН
-  // ========================================================
+  // =========================================================================
+  // 2. RINNEGAN & RINNE-SHARINGAN
+  // =========================================================================
   if (fam.includes('rinne') || stage.includes('rinne') || pat === 'rinne_sharingan' || pat === 'kaguya') {
     const isRinneSharingan = pat === 'rinne_sharingan' || pat === 'kaguya' || stage === 'rinne_sharingan';
     if (isRinneSharingan) {
       return (
         <g id="rinne_sharingan_9_tomoe">
-          {/* 4 Концентрических кольца Бесконечного Цукуёми */}
+          {/* 4 Concentric celestial rings of Infinite Tsukuyomi */}
           <circle r="80" fill="none" stroke="#050505" strokeWidth="2.8" />
           <circle r="62" fill="none" stroke="#050505" strokeWidth="2.8" />
           <circle r="44" fill="none" stroke="#050505" strokeWidth="2.8" />
@@ -138,8 +192,8 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
           <circle r="12" fill="#050505" stroke="#7f1d1d" strokeWidth="1.5" />
           <circle r="4" fill="#ffffff" filter="drop-shadow(0 0 4px #ffffff)" />
 
-          {/* РОВНО 9 ТОМОЭ: 3 кольца по 3 томоэ */}
-          {/* Кольцо 1 (внутреннее r=44): 3 томоэ под 0°, 120°, 240° */}
+          {/* EXACTLY 9 CANONICAL TOMOE: 3 rings of 3 tomoe each */}
+          {/* Ring 1 (inner r=44): 3 tomoe at 0°, 120°, 240° */}
           {[0, 120, 240].map((deg) => (
             <g key={`inner-r1-${deg}`} transform={`rotate(${deg})`}>
               <g transform="translate(0, -44) scale(0.68)">
@@ -150,7 +204,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             </g>
           ))}
 
-          {/* Кольцо 2 (среднее r=62): 3 томоэ со сдвигом на 60°: 60°, 180°, 300° */}
+          {/* Ring 2 (mid r=62): 3 tomoe offset by 60°: 60°, 180°, 300° */}
           {[60, 180, 300].map((deg) => (
             <g key={`mid-r2-${deg}`} transform={`rotate(${deg})`}>
               <g transform="translate(0, -62) scale(0.68)">
@@ -161,7 +215,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             </g>
           ))}
 
-          {/* Кольцо 3 (внешнее r=80): 3 томоэ под 0°, 120°, 240° */}
+          {/* Ring 3 (outer r=80): 3 tomoe at 0°, 120°, 240° */}
           {[0, 120, 240].map((deg) => (
             <g key={`outer-r3-${deg}`} transform={`rotate(${deg})`}>
               <g transform="translate(0, -80) scale(0.68)">
@@ -185,7 +239,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
         <circle r="14" fill="#1e0538" stroke="#a855f7" strokeWidth="1.5" />
         <circle r="5" fill="#ffffff" filter="drop-shadow(0 0 4px #c084fc)" />
 
-        {/* РОВНО 6 ТОМОЭ САСКЕ: 3 на внутреннем, 3 на среднем */}
+        {/* SASUKE 6-TOMOE RINNEGAN (Amenotejikara) */}
         {isSasukeAwakened && (
           <g>
             {[0, 120, 240].map(deg => (
@@ -212,11 +266,11 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
     );
   }
 
-  // ========================================================
-  // [3] БЬЯКУГАН — 4 КАНОНИЧЕСКИЕ УНИКАЛЬНЫЕ СТУПЕНИ
-  // ========================================================
+  // =========================================================================
+  // 3. BYAKUGAN — 4 CANONICAL STAGES
+  // =========================================================================
   if (fam.includes('byakugan') || stage.includes('byakugan')) {
-    // 1 этап: Око Ясности (Базовый обзор 360°)
+    // Stage 1: Clarity (360° overview)
     if (stage === 'byakugan_1') {
       return (
         <g id="byakugan_1">
@@ -243,7 +297,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
       );
     }
 
-    // 2 этап: Прозрение (361 узел Тэнкэцу и сеть Кейракукей)
+    // Stage 2: Tenketsu & Keirakukei Network
     if (stage === 'byakugan_2') {
       return (
         <g id="byakugan_2">
@@ -279,7 +333,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
       );
     }
 
-    // 3 этап: Поле Багуа 64 ладоней (Ровно 3 кольца, 8 Триграмм и Тайцзи Инь-Ян)
+    // Stage 3: Bagua 64 Palms (3 Rings, 8 Trigrams, Taijitu Yin-Yang)
     if (stage === 'byakugan_3') {
       return (
         <g id="byakugan_3">
@@ -287,7 +341,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
           <circle r="52" fill="none" stroke="#5d7cd4" strokeWidth="2.2" />
           <circle r="78" fill="none" stroke="#0284c7" strokeWidth="2.6" strokeDasharray="1.6 2.22" />
 
-          {/* Центральный сакральный символ Инь-Ян (Тайдзи Мягкого кулака Хьюга) */}
+          {/* Central Taijitu Yin-Yang Core */}
           <g id="yin_yang">
             <circle r="16" fill="#f8faff" stroke="#0284c7" strokeWidth="1.6" />
             <path d="M 0,-16 A 16 16 0 0 0 0,16 A 8 8 0 0 1 0,0 A 8 8 0 0 0 0,-16 Z" fill="#0284c7" />
@@ -295,20 +349,20 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             <circle cy="8" r="2.8" fill="#0284c7" />
           </g>
 
-          {/* 8 Священных Триграмм Багуа (八卦) */}
-          <Trigram angle={0} lines={[true, true, true]} />       {/* Цянь ☰ */}
-          <Trigram angle={45} lines={[false, true, true]} />     {/* Дуй ☱ */}
-          <Trigram angle={90} lines={[true, false, true]} />     {/* Ли ☲ */}
-          <Trigram angle={135} lines={[false, false, true]} />   {/* Чжэнь ☳ */}
-          <Trigram angle={180} lines={[false, false, false]} />  {/* Кунь ☷ */}
-          <Trigram angle={225} lines={[true, false, false]} />   {/* Гэнь ☶ */}
-          <Trigram angle={270} lines={[false, true, false]} />   {/* Кань ☵ */}
-          <Trigram angle={315} lines={[true, true, false]} />    {/* Сюнь ☴ */}
+          {/* 8 Sacred Bagua Trigrams (八卦) */}
+          <Trigram angle={0} lines={[true, true, true]} />       {/* Qian ☰ */}
+          <Trigram angle={45} lines={[false, true, true]} />     {/* Dui ☱ */}
+          <Trigram angle={90} lines={[true, false, true]} />     {/* Li ☲ */}
+          <Trigram angle={135} lines={[false, false, true]} />   {/* Zhen ☳ */}
+          <Trigram angle={180} lines={[false, false, false]} />  {/* Kun ☷ */}
+          <Trigram angle={225} lines={[true, false, false]} />   {/* Gen ☶ */}
+          <Trigram angle={270} lines={[false, true, false]} />   {/* Kan ☵ */}
+          <Trigram angle={315} lines={[true, true, false]} />    {/* Xun ☴ */}
         </g>
       );
     }
 
-    // 4 этап: Пробуждённый Тэнсэйган (Цветок Хамуры Ооцуцуки из The Last)
+    // Stage 4 / Awakened: Tenseigan (Otsutsuki Celestial Flower)
     return (
       <g id="tensei_awakened">
         {[22.5, 67.5, 112.5, 157.5, 202.5, 247.5, 292.5, 337.5].map((deg) => (
@@ -344,182 +398,84 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
     );
   }
 
-  // ========================================================
-  // [4] КИНГАН, АОЙГАН, ИКАДЗУТИГАН
-  // ========================================================
-  if (fam.includes('kingan') || stage.includes('kingan')) {
-    if (stage === 'kingan_1') {
-      return (
-        <g id="kingan_1">
-          <circle r="13" fill="#181002" stroke="#ffe100" strokeWidth="2.5" />
-          <circle r="4.5" fill="#ffffff" filter="drop-shadow(0 0 5px #ffffff)" />
-          <circle r="54" fill="none" stroke="#ffe100" strokeWidth="2.5" strokeDasharray="4 3" />
-          <circle r="54" fill="none" stroke="#ffaa00" strokeWidth="1" opacity="0.6" />
-          {[0, 90, 180, 270].map((deg) => (
-            <line key={deg} x1="0" y1="-44" x2="0" y2="-66" stroke="#ffe100" strokeWidth="2.8" strokeLinecap="round" transform={`rotate(${deg})`} />
-          ))}
-          {[45, 135, 225, 315].map((deg) => (
-            <line key={deg} x1="0" y1="-50" x2="0" y2="-58" stroke="#ffffff" strokeWidth="1.5" transform={`rotate(${deg})`} />
-          ))}
-        </g>
-      );
-    }
-    if (stage === 'kingan_2') {
-      return (
-        <g id="kingan_2">
-          <circle r="14" fill="#181002" stroke="#ffe100" strokeWidth="2.8" />
-          <circle r="5" fill="#ffffff" filter="drop-shadow(0 0 5px #ffffff)" />
-          <circle r="44" fill="none" stroke="#ffe100" strokeWidth="2.6" />
-          <circle r="72" fill="none" stroke="#ffaa00" strokeWidth="2.2" />
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-            <g key={deg} transform={`rotate(${deg})`}>
-              <polygon points="-4,-54 0,-66 4,-54" fill="#ffe100" stroke="#ffffff" strokeWidth="0.8" />
-              <line x1="0" y1="-44" x2="0" y2="-50" stroke="#ffffff" strokeWidth="1.6" />
-            </g>
-          ))}
-          <circle r="58" fill="none" stroke="#ffe100" strokeWidth="1" strokeDasharray="2 5" opacity="0.75" />
-        </g>
-      );
-    }
-    if (stage === 'kingan_3') {
-      return (
-        <g id="kingan_3">
-          <circle r="15" fill="#181002" stroke="#ffe100" strokeWidth="3" />
-          <circle r="5.5" fill="#ffffff" filter="drop-shadow(0 0 6px #ffffff)" />
-          <circle r="36" fill="none" stroke="#ffe100" strokeWidth="2.2" />
-          <circle r="56" fill="none" stroke="#ffc400" strokeWidth="2.8" strokeDasharray="16 4" />
-          <circle r="76" fill="none" stroke="#ff9400" strokeWidth="2" />
-          {[0, 90, 180, 270].map((deg) => (
-            <g key={deg} transform={`rotate(${deg})`}>
-              <path d="M -5,-22 L 0,-84 L 5,-22 L 2.5,-16 L -2.5,-16 Z" fill="#ffe100" stroke="#ffffff" strokeWidth="1" />
-              <line x1="0" y1="-20" x2="0" y2="-82" stroke="#ffffff" strokeWidth="1.6" />
-            </g>
-          ))}
-          {[45, 135, 225, 315].map((deg) => (
-            <g key={deg} transform={`rotate(${deg})`}>
-              <line x1="-7" y1="-64" x2="7" y2="-64" stroke="#ffe100" strokeWidth="2.2" />
-              <line x1="-7" y1="-68" x2="7" y2="-68" stroke="#ffe100" strokeWidth="2.2" />
-            </g>
-          ))}
-        </g>
-      );
-    }
+  // =========================================================================
+  // 4. JŌGAN (DARK COSMIC SCLERA WITH CYAN STAR PUPIL)
+  // =========================================================================
+  if (fam.includes('jogan') || stage.includes('jogan') || pat.includes('jogan')) {
     return (
-      <g id="kingan_awakened">
-        <circle r="18" fill="#181002" stroke="#ffe100" strokeWidth="3.2" />
-        <circle r="6.5" fill="#ffffff" filter="drop-shadow(0 0 8px #ffffff)" />
-        <polygon points="0,-80 80,0 0,80 -80,0" fill="none" stroke="#ffe100" strokeWidth="3.2" />
-        <polygon points="56,-56 56,56 -56,56 -56,-56" fill="none" stroke="#ffaa00" strokeWidth="2.6" />
-        <polygon
-          points="0,-54 38.2,-38.2 54,0 38.2,38.2 0,54 -38.2,38.2 -54,0 -38.2,-38.2"
-          fill="rgba(255, 225, 0, 0.2)"
-          stroke="#ffffff"
-          strokeWidth="1.6"
-        />
-        {[0, 90, 180, 270].map((deg) => (
-          <g key={deg} transform={`rotate(${deg})`}>
-            <line x1="0" y1="-18" x2="0" y2="-86" stroke="#ffffff" strokeWidth="3" />
-            <line x1="0" y1="-18" x2="0" y2="-86" stroke="#ffe100" strokeWidth="6" opacity="0.4" />
-            <polygon points="0,-88 -6,-80 0,-72 6,-80" fill="#ffffff" stroke="#ffe100" strokeWidth="1.6" />
-          </g>
+      <g id="jogan_pattern">
+        {/* Shimmering cosmic stardust nodes */}
+        {Array.from({ length: 24 }).map((_, i) => {
+          const ang = (i * 15 * Math.PI) / 180;
+          const r = 24 + ((i * 13) % 48);
+          return (
+            <circle
+              key={i}
+              cx={Math.cos(ang) * r}
+              cy={Math.sin(ang) * r}
+              r={0.8 + (i % 3) * 0.5}
+              fill="#c4b5fd"
+              opacity={0.4 + (i % 2) * 0.4}
+            />
+          );
+        })}
+
+        {/* Luminous cyan celestial boundary rings */}
+        <circle r="68" fill="none" stroke="#00f0ff" strokeWidth="1.8" opacity="0.65" strokeDasharray="6 4" />
+        <circle r="48" fill="none" stroke="#22d3ee" strokeWidth="2.2" opacity="0.85" />
+        <circle r="26" fill="none" stroke="#00f0ff" strokeWidth="1.5" />
+
+        {/* Radiant divine chakra corona rays */}
+        {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(deg => (
+          <line
+            key={deg}
+            x1="0"
+            y1="-26"
+            x2="0"
+            y2="-48"
+            stroke="#00f0ff"
+            strokeWidth="1.4"
+            opacity="0.75"
+            transform={`rotate(${deg})`}
+          />
         ))}
-        {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-          <circle key={deg} cx="0" cy="-80" r="3.2" fill="#ffffff" filter="drop-shadow(0 0 4px #ffe100)" transform={`rotate(${deg})`} />
-        ))}
+
+        {/* Glowing electric cyan iris ring */}
+        <circle r="20" fill="#020617" stroke="#00f0ff" strokeWidth="3" filter="drop-shadow(0 0 6px #00f0ff)" />
+
+        {/* White-hot 4-point starburst pupil */}
+        <g filter="drop-shadow(0 0 5px #ffffff)">
+          <path
+            d="M 0,-14 Q 2,-4 14,0 Q 2,4 0,14 Q -2,4 -14,0 Q -2,-4 0,-14 Z"
+            fill="#ffffff"
+          />
+          <circle r="4" fill="#00f0ff" />
+          <circle r="2" fill="#ffffff" />
+        </g>
       </g>
     );
   }
 
-  if (fam.includes('aoigan') || stage.includes('aoigan')) {
-    if (stage === 'aoigan_1') {
-      return (
-        <g id="aoigan_1">
-          <circle r="13" fill="#010d21" stroke="#00e5ff" strokeWidth="2.6" />
-          <circle r="4.5" fill="#ffffff" filter="drop-shadow(0 0 5px #00e5ff)" />
-          <circle r="46" fill="none" stroke="#00b4d8" strokeWidth="1.6" opacity="0.75" />
-          <circle r="70" fill="none" stroke="#0077b6" strokeWidth="1.4" strokeDasharray="6 4" opacity="0.6" />
-          <path d="M 0,-32 C -13,-46 -15,-62 0,-80 C 15,-62 13,-46 0,-32 Z" fill="#00e5ff" stroke="#ffffff" strokeWidth="1" />
-          <path d="M 0,-40 C -5,-48 -5,-60 0,-70" stroke="#ffffff" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-          <circle cx="0" cy="-52" r="3" fill="#ffffff" />
-        </g>
-      );
-    }
-    if (stage === 'aoigan_2') {
-      return (
-        <g id="aoigan_2">
-          <circle r="14" fill="#010d21" stroke="#00e5ff" strokeWidth="2.8" />
-          <circle r="5" fill="#ffffff" filter="drop-shadow(0 0 5px #00e5ff)" />
-          <circle r="58" fill="none" stroke="#0096c7" strokeWidth="2" strokeDasharray="32 14" />
-          {[0, 180].map((deg) => (
-            <g key={deg} transform={`rotate(${deg})`}>
-              <path d="M 0,-30 C -14,-44 -16,-62 0,-80 C 16,-62 14,-44 0,-30 Z" fill="#00e5ff" stroke="#ffffff" strokeWidth="1" />
-              <path d="M 0,-38 C -5,-46 -5,-58 0,-70" stroke="#ffffff" strokeWidth="2" fill="none" strokeLinecap="round" />
-              <path d="M 0,-30 C 18,-28 36,-14 36,0" fill="none" stroke="#00f0ff" strokeWidth="2.2" strokeLinecap="round" />
-            </g>
-          ))}
-        </g>
-      );
-    }
-    if (stage === 'aoigan_3') {
-      return (
-        <g id="aoigan_3">
-          <circle r="15" fill="#010d21" stroke="#00e5ff" strokeWidth="3" />
-          <circle r="5.5" fill="#ffffff" filter="drop-shadow(0 0 6px #00e5ff)" />
-          {[0, 120, 240].map((deg) => (
-            <g key={deg} transform={`rotate(${deg})`}>
-              <path d="M 0,-15 C 16,-22 42,-36 52,-70 C 35,-66 17,-47 9,-31 C 5,-23 2,-16 0,-15 Z" fill="#00e5ff" stroke="#0077b6" strokeWidth="1.2" />
-              <path d="M 6,-24 C 20,-34 32,-46 38,-62" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
-            </g>
-          ))}
-          <circle r="74" fill="none" stroke="#00b4d8" strokeWidth="2.2" strokeDasharray="18 8" />
-        </g>
-      );
-    }
-    return (
-      <g id="aoigan_awakened">
-        <circle r="18" fill="#010d21" stroke="#00f5ff" strokeWidth="3.2" />
-        <circle r="6.5" fill="#ffffff" filter="drop-shadow(0 0 8px #00f5ff)" />
-        {[0, 60, 120, 180, 240, 300].map((deg) => (
-          <g key={deg} transform={`rotate(${deg})`}>
-            <path d="M 0,-26 C -15,-40 -18,-64 0,-84 C 18,-64 15,-40 0,-26 Z" fill="rgba(0, 200, 255, 0.5)" stroke="#00f5ff" strokeWidth="2.4" />
-            <line x1="0" y1="-28" x2="0" y2="-82" stroke="#ffffff" strokeWidth="2" />
-          </g>
-        ))}
-        {[0, 60, 120, 180, 240, 300].map((deg) => (
-          <path key={deg} d="M 0,-40 C 26,-46 48,-25 48,0" fill="none" stroke="#00ffff" strokeWidth="2.6" strokeLinecap="round" transform={`rotate(${deg})`} />
-        ))}
-        {Array.from({ length: 12 }).map((_, i) => (
-          <circle key={i} cx="0" cy="-78" r="2.4" fill="#ffffff" filter="drop-shadow(0 0 4px #00f5ff)" transform={`rotate(${i * 30})`} />
-        ))}
-      </g>
-    );
-  }
-
-  // ========================================================
-  // [5] ИКАДЗУТИГАН — 4 ВЕЛИКИХ СТУПЕНИ ГРОМА РАЙДЗИНА (ТЭНРАЙ)
-  // ========================================================
+  // =========================================================================
+  // 5. IKADZUTIGAN (GOLDEN & CYAN TESLA LIGHTNING ARCS)
+  // =========================================================================
   if (fam.includes('ikadzutigan') || stage.includes('ikadzutigan')) {
-    // 1 СТАДИЯ: 1 разряд / Статическое напряжение (пробой диэлектрика)
     if (stage === 'ikadzutigan_1') {
       return (
         <g id="ikadzutigan_1">
-          {/* Ионизационные кольца предпробоя с фазовыми импульсами */}
           <circle r="54" fill="none" stroke="#00ffff" strokeWidth="1.2" strokeDasharray="3 6" opacity="0.6" />
           <circle r="74" fill="none" stroke="#a855f7" strokeWidth="0.8" strokeDasharray="2 8" opacity="0.45" />
 
-          {/* Вторичные ветви-ответвления от главного ствола молнии */}
+          {/* Secondary branching lightning sparks */}
           <g stroke="#00ffff" strokeWidth="1.2" fill="none" opacity="0.85" filter="url(#lightningGlowCyan)">
-            {/* Ответвление вправо на r=42 */}
             <path d="M 6,-42 L 20,-48 L 26,-44 L 34,-52" />
             <circle cx="34" cy="-52" r="1.5" fill="#ffffff" />
-            {/* Ответвление влево на r=62 */}
             <path d="M -6,-62 L -20,-66 L -24,-76" />
             <circle cx="-24" cy="-76" r="1.5" fill="#ffffff" />
-            {/* Прикорневая микро-искра у ядра */}
             <path d="M -5,-26 L -16,-22 L -22,-28" />
           </g>
 
-          {/* Главный ствол молнии Райдзина (темное тело + неоновый кант + раскаленный сердечник) */}
+          {/* Main lightning trunk */}
           <g filter="url(#lightningGlowCyan)">
             <path
               d="M -3,-14 L -8,-28 L 0,-32 L -7,-48 L 6,-42 L -6,-62 L 4,-66 L -2,-84 L 2,-84 L 8,-64 L -2,-60 L 9,-40 L -3,-46 L 4,-30 L 1,-14 Z"
@@ -536,7 +492,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             />
           </g>
 
-          {/* Искровой фокус-конденсатор на острие разряда (0°, r=84) */}
+          {/* Spark capacitor node */}
           <g transform="translate(0, -84)" filter="url(#lightningGlowCyan)">
             <polygon points="0,-7 -5,0 0,7 5,0" fill="#ffffff" stroke="#00ffff" strokeWidth="1.5" />
             <circle r="2" fill="#00ffff" />
@@ -544,7 +500,6 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             <line x1="0" y1="-9" x2="0" y2="9" stroke="#ffffff" strokeWidth="1.2" />
           </g>
 
-          {/* Центральный экранированный зрачок с плазменной точкой */}
           <circle r="14" fill="#050014" stroke="#a855f7" strokeWidth="2.5" />
           <circle r="14" fill="none" stroke="#00ffff" strokeWidth="1.2" strokeDasharray="4 2" />
           <circle r="4.5" fill="#ffffff" filter="drop-shadow(0 0 5px #00ffff)" />
@@ -552,71 +507,32 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
       );
     }
 
-    // 2 СТАДИЯ: 2 разряда / Ионный дуговой ток (двуполярный LC-разрядник Тесла)
     if (stage === 'ikadzutigan_2') {
       return (
         <g id="ikadzutigan_2">
-          {/* Высокочастотные дуговые плазменные мосты Тесла (слева и справа) */}
+          {/* Dual Tesla plasma bridge arcs */}
           <g filter="url(#lightningGlowCyan)">
-            {/* Левая дуга разрядника */}
-            <path
-              d="M 0,-76 C -52,-64 -72,-36 -72,0 C -72,36 -52,64 0,76"
-              fill="none"
-              stroke="#00ffff"
-              strokeWidth="2.4"
-            />
-            <path
-              d="M 0,-76 C -48,-60 -66,-32 -66,0 C -66,32 -48,60 0,76"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="1.2"
-              strokeDasharray="12 4"
-            />
-            {/* Правая дуга разрядника */}
-            <path
-              d="M 0,-76 C 52,-64 72,-36 72,0 C 72,36 52,64 0,76"
-              fill="none"
-              stroke="#00ffff"
-              strokeWidth="2.4"
-            />
-            <path
-              d="M 0,-76 C 48,-60 66,-32 66,0 C 66,32 48,60 0,76"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="1.2"
-              strokeDasharray="12 4"
-            />
-            {/* Искровые пробои по бокам (электрический джиттер) */}
+            <path d="M 0,-76 C -52,-64 -72,-36 -72,0 C -72,36 -52,64 0,76" fill="none" stroke="#00ffff" strokeWidth="2.4" />
+            <path d="M 0,-76 C -48,-60 -66,-32 -66,0 C -66,32 -48,60 0,76" fill="none" stroke="#ffffff" strokeWidth="1.2" strokeDasharray="12 4" />
+            <path d="M 0,-76 C 52,-64 72,-36 72,0 C 72,36 52,64 0,76" fill="none" stroke="#00ffff" strokeWidth="2.4" />
+            <path d="M 0,-76 C 48,-60 66,-32 66,0 C 66,32 48,60 0,76" fill="none" stroke="#ffffff" strokeWidth="1.2" strokeDasharray="12 4" />
             <polyline points="-72,0 -80,-5 -74,-12 -82,-18" fill="none" stroke="#ffffff" strokeWidth="1.4" />
             <polyline points="72,0 80,5 74,12 82,18" fill="none" stroke="#ffffff" strokeWidth="1.4" />
           </g>
 
-          {/* Внутреннее резонаторное кольцо */}
           <circle r="36" fill="none" stroke="#a855f7" strokeWidth="1.8" strokeDasharray="6 3" />
 
-          {/* 2 Зеркальные громовые ветви под 180° (0° и 180°) */}
           {[0, 180].map((deg) => (
             <g key={deg} transform={`rotate(${deg})`} filter="url(#lightningGlowCyan)">
-              {/* Боковые отростки разряда */}
               <path d="M 6,-42 L 22,-46 L 28,-40" fill="none" stroke="#00ffff" strokeWidth="1.4" />
               <path d="M -6,-58 L -20,-62 L -24,-72" fill="none" stroke="#00ffff" strokeWidth="1.4" />
-
-              {/* Тело молнии */}
               <path
                 d="M -3,-14 L -8,-28 L 0,-32 L -7,-48 L 6,-42 L -6,-62 L 4,-66 L 0,-82 L 4,-66 L -2,-60 L 9,-40 L -3,-46 L 4,-30 L 1,-14 Z"
                 fill="#050014"
                 stroke="#00ffff"
                 strokeWidth="1.8"
               />
-              <path
-                d="M 0,-14 L -4,-28 L 3,-31 L -3,-48 L 8,-41 L -3,-62 L 5,-65 L 0,-80"
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-
-              {/* Плазменный полюсный узел (spark capacitor на r=78) */}
+              <path d="M 0,-14 L -4,-28 L 3,-31 L -3,-48 L 8,-41 L -3,-62 L 5,-65 L 0,-80" fill="none" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" />
               <g transform="translate(0, -78)">
                 <circle r="6" fill="#050014" stroke="#00ffff" strokeWidth="2" />
                 <circle r="3" fill="#ffffff" />
@@ -625,63 +541,35 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             </g>
           ))}
 
-          {/* Центральный плазменный зрачок */}
           <circle r="15" fill="#050014" stroke="#00ffff" strokeWidth="2.5" />
           <circle r="5" fill="#ffffff" filter="drop-shadow(0 0 6px #00ffff)" />
         </g>
       );
     }
 
-    // 3 СТАДИЯ: 3 разряда / Каскад Тесла (трехфазный Дельта-резонатор Райдзина)
     if (stage === 'ikadzutigan_3') {
       return (
         <g id="ikadzutigan_3">
-          {/* Вращающийся треугольный плазменный резонатор (Дельта Тесла) */}
+          {/* Delta 3-phase resonant triad */}
           <g filter="url(#plasmaVioletGlow)">
-            {/* Внешний равносторонний треугольник плазмы */}
-            <polygon
-              points="0,-48 41.6,24 -41.6,24"
-              fill="rgba(168, 85, 247, 0.12)"
-              stroke="#a855f7"
-              strokeWidth="2.4"
-            />
-            {/* Внутренний контр-треугольник со сдвигом фазы на 60° */}
-            <polygon
-              points="0,48 -41.6,-24 41.6,-24"
-              fill="none"
-              stroke="#00ffff"
-              strokeWidth="1.4"
-              strokeDasharray="8 4"
-            />
+            <polygon points="0,-48 41.6,24 -41.6,24" fill="rgba(168, 85, 247, 0.12)" stroke="#a855f7" strokeWidth="2.4" />
+            <polygon points="0,48 -41.6,-24 41.6,-24" fill="none" stroke="#00ffff" strokeWidth="1.4" strokeDasharray="8 4" />
           </g>
 
-          {/* 3 Священные Триграммы Грома «Чжэнь» (☳) под 60°, 180°, 300° */}
+          {/* 3 Sacred Thunder Trigrams Zhen (☳) */}
           {[60, 180, 300].map((deg) => (
             <g key={`trigram-${deg}`} transform={`rotate(${deg})`}>
               <g transform="translate(0, -74)" stroke="#38bdf8" strokeWidth="1.8" strokeLinecap="round" filter="drop-shadow(0 0 4px #0284c7)">
-                {/* Прерывистая черта 1 (верх) */}
                 <line x1="-8" y1="-4" x2="-2" y2="-4" /><line x1="2" y1="-4" x2="8" y2="-4" />
-                {/* Прерывистая черта 2 (середина) */}
                 <line x1="-8" y1="0" x2="-2" y2="0" /><line x1="2" y1="0" x2="8" y2="0" />
-                {/* Сплошная черта 3 (низ) */}
                 <line x1="-8" y1="4" x2="8" y2="4" />
               </g>
             </g>
           ))}
 
-          {/* Ветвящиеся дуговые микроразряды (паутина коронного пробоя между клыками) */}
-          {[0, 120, 240].map((deg) => (
-            <g key={`arc-${deg}`} transform={`rotate(${deg})`} stroke="#00ffff" strokeWidth="1.2" fill="none" opacity="0.75" filter="url(#lightningGlowCyan)">
-              <path d="M 0,-70 C 24,-68 45,-52 52,-32" />
-              <polyline points="28,-62 36,-68 42,-64" />
-              <circle cx="52" cy="-32" r="1.5" fill="#ffffff" />
-            </g>
-          ))}
-
-          {/* 3 Хищных громовых серпа-клыка (0°, 120°, 240°) */}
+          {/* 3 Thunder Scythe Claws */}
           {[0, 120, 240].map((deg) => (
             <g key={`blade-${deg}`} transform={`rotate(${deg})`} filter="url(#lightningGlowCyan)">
-              {/* Массивное зазубренное тело клыка из черного обсидиана с циановым кантом */}
               <path
                 d="M -4,-16 L -10,-34 L -3,-38 L -14,-56 L -4,-60 L -12,-76 L 0,-85 L 3,-74 L -2,-70 L 6,-52 L 0,-48 L 7,-30 L 3,-16 Z"
                 fill="#050014"
@@ -689,83 +577,45 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
                 strokeWidth="2.2"
                 strokeLinejoin="round"
               />
-              {/* Раскаленный сердечник молнии внутри клыка */}
-              <path
-                d="M 0,-18 L -6,-36 L 1,-39 L -8,-58 L 1,-61 L -5,-76 L 0,-83"
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-              />
-              {/* Искровые шпоры на изломах */}
-              <polygon points="-14,-56 -20,-58 -16,-52" fill="#ffffff" />
-              <polygon points="-12,-76 -18,-80 -13,-72" fill="#ffffff" />
+              <path d="M 0,-18 L -6,-36 L 1,-39 L -8,-58 L 1,-61 L -5,-76 L 0,-83" fill="none" stroke="#ffffff" strokeWidth="1.6" strokeLinecap="round" />
             </g>
           ))}
 
-          {/* Внешнее ограничительное кольцо вспышки */}
           <circle r="76" fill="none" stroke="#a855f7" strokeWidth="1.8" strokeDasharray="20 10" opacity="0.6" />
-
-          {/* Центральный искрящийся зрачок */}
           <circle r="16" fill="#04000a" stroke="#00ffff" strokeWidth="2.8" />
           <circle r="6" fill="#ffffff" filter="drop-shadow(0 0 6px #00ffff)" />
         </g>
       );
     }
 
-    // 4 СТАДИЯ: Пробуждённый Икадзутиган / Высший Райдзин Курорайтон (Чёрная Молния)
+    // Stage 4 / Awakened: Sacred Raijin Octagram & Kuroraiton
     return (
       <g id="ikadzutigan_awakened">
-        {/* Слой 0: Октаграмма грома (сакральная печать Райдзина) */}
         <g filter="url(#plasmaVioletGlow)">
-          {/* Октагональный периметр */}
           <polygon
             points="0,-82 58,-58 82,0 58,58 0,82 -58,58 -82,0 -58,-58"
             fill="rgba(5, 0, 20, 0.55)"
             stroke="#a855f7"
             strokeWidth="2.5"
           />
-          {/* Звездный внутренний ромб печати */}
-          <polygon
-            points="0,-82 82,0 0,82 -82,0"
-            fill="none"
-            stroke="#00ffff"
-            strokeWidth="1.8"
-            strokeDasharray="6 3"
-          />
-          <polygon
-            points="58,-58 58,58 -58,58 -58,-58"
-            fill="none"
-            stroke="#c084fc"
-            strokeWidth="1.5"
-            strokeDasharray="6 3"
-          />
+          <polygon points="0,-82 82,0 0,82 -82,0" fill="none" stroke="#00ffff" strokeWidth="1.8" strokeDasharray="6 3" />
         </g>
 
-        {/* Слой 1: 4 Промежуточных плазменных дуги с барабанами томоэ (45°, 135°, 225°, 315°) */}
+        {/* 4 Intermediate plasma tongues with Taiko drums and gold tomoe */}
         {[45, 135, 225, 315].map((deg) => (
           <g key={deg} transform={`rotate(${deg})`} filter="url(#plasmaVioletGlow)">
-            {/* Извивающийся язык фиолетовой плазмы */}
-            <path
-              d="M 0,-18 C -14,-32 -16,-52 0,-72 C 16,-52 14,-32 0,-18 Z"
-              fill="rgba(168, 85, 247, 0.4)"
-              stroke="#c084fc"
-              strokeWidth="2"
-            />
+            <path d="M 0,-18 C -14,-32 -16,-52 0,-72 C 16,-52 14,-32 0,-18 Z" fill="rgba(168, 85, 247, 0.4)" stroke="#c084fc" strokeWidth="2" />
             <line x1="0" y1="-20" x2="0" y2="-70" stroke="#ffffff" strokeWidth="1.8" />
-            {/* Священный барабан Райдзина с символом томоэ на вершине (r=72) */}
             <g transform="translate(0, -72)">
               <circle r="7" fill="#04000a" stroke="#00ffff" strokeWidth="1.8" />
-              {/* Золотисто-белый микро-томоэ внутри барабана */}
-              <path d="M 0,-3 C 3,-3 4,0 2,2 C 0,4 -3,2 -2,0 Z" fill="#ffffff" />
+              <path d="M 0,-3 C 3,-3 4,0 2,2 C 0,4 -3,2 -2,0 Z" fill="#fbbf24" />
             </g>
           </g>
         ))}
 
-        {/* Слой 2: 4 Кардинальных Черных Разряда Курорайтон (0°, 90°, 180°, 270°) */}
+        {/* 4 Cardinal Black Lightning Blades (Kuroraiton) */}
         {[0, 90, 180, 270].map((deg) => (
           <g key={deg} transform={`rotate(${deg})`} filter="url(#lightningGlowCyan)">
-            {/* Мощное обсидиановое тело Черной Молнии Курорайтон */}
             <path
               d="M -5,-18 L -12,-38 L -4,-40 L -16,-62 L -6,-64 L -18,-78 L 0,-86 L 4,-74 L -3,-72 L 7,-54 L 0,-52 L 9,-32 L 4,-18 Z"
               fill="#030008"
@@ -773,60 +623,154 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
               strokeWidth="2.5"
               strokeLinejoin="round"
             />
-            {/* Раскаленный добела сверхпроводящий сердечник */}
-            <path
-              d="M 0,-18 L -8,-39 L 2,-41 L -10,-63 L 2,-65 L -4,-78 L 0,-85"
-              fill="none"
-              stroke="#ffffff"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-            {/* Боковые шипы черной плазмы */}
-            <polygon points="-16,-62 -24,-65 -19,-58" fill="#030008" stroke="#00ffff" strokeWidth="1.2" />
-            <polygon points="-18,-78 -26,-82 -21,-74" fill="#030008" stroke="#00ffff" strokeWidth="1.2" />
-            {/* Вершинный плазменный конденсатор */}
+            <path d="M 0,-18 L -8,-39 L 2,-41 L -10,-63 L 2,-65 L -4,-78 L 0,-85" fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" />
             <circle cx="0" cy="-86" r="3" fill="#ffffff" />
           </g>
         ))}
 
-        {/* Слой 3: Сакральное внешнее кольцо барабанов томоэ (Raijin Taiko Ring) */}
         <circle r="72" fill="none" stroke="#00ffff" strokeWidth="1.8" strokeDasharray="16 4" opacity="0.85" />
 
-        {/* Слой 4: Центральная шаровая плазма Райдзина (Singularity Core) */}
         <g filter="url(#lightningGlowCyan)">
-          {/* Ореол рассеяния */}
           <circle r="24" fill="url(#plasmaBallSingularity)" />
-          {/* Черная граница горизонта событий зрачка */}
           <circle r="16" fill="#030008" stroke="#00ffff" strokeWidth="3" />
-          <circle r="16" fill="none" stroke="#a855f7" strokeWidth="1.5" strokeDasharray="6 3" />
-          {/* Чисто белое ядро плазмы */}
           <circle r="6.5" fill="#ffffff" />
-          {/* 4 микро-орбитальных плазменных вихря */}
-          {[0, 90, 180, 270].map((deg) => (
-            <circle key={deg} cx="0" cy="-11" r="1.5" fill="#00ffff" transform={`rotate(${deg})`} />
-          ))}
         </g>
       </g>
     );
   }
 
-  // ========================================================
-  // [6] ТОЛЬКО 5 КАНОНИЧЕСКИХ ОБЛАДАТЕЛЕЙ МАНГЁКЁ (ПО АНИМЕ И ЭТАЛОНУ)
-  // ========================================================
+  // =========================================================================
+  // 5.6. KINGAN (GOLDEN CLEAVING PRISM — 4 CANONICAL STAGES)
+  // =========================================================================
+  if (fam.includes('kingan') || stage.includes('kingan') || pat.includes('kingan')) {
+    const isAwakened = stage === 'kingan_awakened' || pat === 'kingan_awakened';
+    const isStage3 = stage === 'kingan_3' || pat === 'kingan_3';
+    const isStage2 = stage === 'kingan_2' || pat === 'kingan_2';
+
+    if (isAwakened) {
+      return (
+        <g id="kingan_awakened_prism">
+          {/* Octagonal Golden Laser Prism */}
+          <polygon
+            points="0,-82 58,-58 82,0 58,58 0,82 -58,58 -82,0 -58,-58"
+            fill="none"
+            stroke="#facc15"
+            strokeWidth="2.8"
+            filter="drop-shadow(0 0 8px #facc15)"
+          />
+          <polygon
+            points="0,-60 42,-42 60,0 42,42 0,60 -42,42 -60,0 -42,-42"
+            fill="none"
+            stroke="#ca8a04"
+            strokeWidth="1.8"
+            strokeDasharray="4 2"
+          />
+          {/* 4 Crossing Cleaving Lasers */}
+          {[0, 45, 90, 135].map(deg => (
+            <line
+              key={deg}
+              x1="0"
+              y1="-84"
+              x2="0"
+              y2="84"
+              stroke="#fef08a"
+              strokeWidth="2"
+              transform={`rotate(${deg})`}
+              filter="drop-shadow(0 0 6px #facc15)"
+            />
+          ))}
+          <circle r="18" fill="#181403" stroke="#facc15" strokeWidth="2.5" />
+          <circle r="8" fill="#ffffff" filter="drop-shadow(0 0 8px #ffffff)" />
+        </g>
+      );
+    }
+
+    // Stages 1, 2, 3
+    const ringCount = isStage3 ? 3 : (isStage2 ? 2 : 1);
+    return (
+      <g id="kingan_stages">
+        {ringCount >= 1 && <circle r="72" fill="none" stroke="#facc15" strokeWidth="2.6" />}
+        {ringCount >= 2 && <circle r="50" fill="none" stroke="#eab308" strokeWidth="2" strokeDasharray="6 3" />}
+        {ringCount >= 3 && <circle r="30" fill="none" stroke="#ca8a04" strokeWidth="2.2" />}
+        
+        {/* Runic Cuneiform Wedges */}
+        {Array.from({ length: ringCount * 4 }).map((_, i) => (
+          <g key={i} transform={`rotate(${i * (360 / (ringCount * 4))})`}>
+            <polygon points="0,-72 -3,-64 3,-64" fill="#facc15" />
+            {ringCount >= 3 && <polygon points="0,-50 -2,-44 2,-44" fill="#ffffff" />}
+          </g>
+        ))}
+
+        <circle r="15" fill="#181403" stroke="#facc15" strokeWidth="2" />
+        <circle r="5.5" fill="#ffffff" filter="drop-shadow(0 0 5px #facc15)" />
+      </g>
+    );
+  }
+
+  // =========================================================================
+  // 5.7. AOIGAN (OCEANIC SHINKAI VORTEX — 4 CANONICAL STAGES)
+  // =========================================================================
+  if (fam.includes('aoigan') || stage.includes('aoigan') || pat.includes('aoigan')) {
+    const isAwakened = stage === 'aoigan_awakened' || pat === 'aoigan_awakened';
+    const isStage3 = stage === 'aoigan_3' || pat === 'aoigan_3';
+    const isStage2 = stage === 'aoigan_2' || pat === 'aoigan_2';
+
+    if (isAwakened) {
+      return (
+        <g id="aoigan_awakened_abyss">
+          {/* 6 Fish-scale petals */}
+          {[0, 60, 120, 180, 240, 300].map(deg => (
+            <path
+              key={deg}
+              d="M 0,-18 C -22,-38 -25,-68 0,-85 C 25,-68 22,-38 0,-18 Z"
+              fill="#0891b2"
+              stroke="#06b6d4"
+              strokeWidth="2"
+              transform={`rotate(${deg})`}
+              opacity="0.85"
+            />
+          ))}
+          <circle r="48" fill="none" stroke="#22d3ee" strokeWidth="2.4" strokeDasharray="8 4" />
+          <circle r="22" fill="#021c24" stroke="#06b6d4" strokeWidth="2.8" />
+          <circle r="8" fill="#ffffff" filter="drop-shadow(0 0 8px #22d3ee)" />
+        </g>
+      );
+    }
+
+    const dropAngles = isStage3 ? [0, 120, 240] : (isStage2 ? [0, 180] : [0]);
+    return (
+      <g id="aoigan_stages">
+        <circle r="68" fill="none" stroke="#0891b2" strokeWidth="2.2" opacity="0.75" />
+        <circle r="44" fill="none" stroke="#06b6d4" strokeWidth="1.6" strokeDasharray="4 4" />
+        {dropAngles.map((deg, i) => (
+          <g key={i} transform={`rotate(${deg})`}>
+            {/* Hydro Droplet */}
+            <path
+              d="M 0,-34 C -12,-48 -14,-62 0,-76 C 14,-62 12,-48 0,-34 Z"
+              fill="#06b6d4"
+              stroke="#22d3ee"
+              strokeWidth="1.8"
+            />
+            <circle cx="0" cy="-56" r="3" fill="#ffffff" />
+          </g>
+        ))}
+        <circle r="14" fill="#021820" stroke="#06b6d4" strokeWidth="2" />
+        <circle r="5" fill="#ffffff" filter="drop-shadow(0 0 5px #06b6d4)" />
+      </g>
+    );
+  }
+
+  // =========================================================================
+  // 6. TOP-5 CANONICAL MANGEKYO & ETERNAL MANGEKYO (EMS)
+  // =========================================================================
   switch (pattern) {
-    // 1. ИТАЧИ УЧИХА (Казагурума — 100% точная копия канонического эталона Кирилла)
+    // 1. ITACHI (Kazaguruma — 3 curved scythe blades)
     case MANGEKYO_PATTERNS.ITACHI:
       return (
         <g id="itachi_ms_canon">
-          {/* 1. Алая основа радужки */}
           <circle r="88" fill="url(#orbIrisBase)" />
-
-          {/* 2. Черная ступица и 3 аэродинамические лопасти мельницы Итачи */}
           <g fill="#000000">
-            {/* Центральная монолитная черная ступица */}
             <circle r="25" />
-
-            {/* 3 аэродинамические лопасти (по часовой стрелке, 0°, 120°, 240°) */}
             {[0, 120, 240].map((deg) => (
               <path
                 key={deg}
@@ -835,38 +779,29 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
               />
             ))}
           </g>
-
-          {/* 3. Открытая алая центральная апертура (зрачок Итачи по эталону!) */}
-          <circle r="14" fill="url(#orbIrisBase)" />
-          <circle r="14" fill="none" stroke="#000000" strokeWidth="1.5" />
-
-          {/* 4. Внешний четкий черный лимбальный обод */}
+          {/* Open red pupil aperture */}
+          <circle r="14" fill="url(#orbIrisBase)" stroke="#000000" strokeWidth="1.5" />
           <circle r="85" fill="none" stroke="#000000" strokeWidth="4.5" />
         </g>
       );
 
-    // 2а. САСКЕ УЧИХА — ВМШ (Слияние 6-конечной звезды Чоку-Томоэ Саске и лезвий Итачи)
+    // 2A. SASUKE EMS (6-Point Star + Itachi 3 Scythes)
     case MANGEKYO_PATTERNS.SASUKE_EMS:
       return (
         <g id="sasuke_ems">
-          {/* Подложка: 6 заостренных алых лепестков звезды Саске */}
-          <g id="sasuke_ems_bg_petals">
-            {[0, 60, 120].map((deg) => (
-              <path
-                key={deg}
-                d="M 0,-83 A 211 211 0 0 1 0,83 A 211 211 0 0 1 0,-83 Z"
-                fill="url(#sasukePetalGrad)"
-                transform={`rotate(${deg})`}
-              />
-            ))}
-          </g>
+          {/* Glowing crimson mandorla petals */}
+          {[0, 60, 120].map((deg) => (
+            <path
+              key={deg}
+              d="M 0,-83 A 211 211 0 0 1 0,83 A 211 211 0 0 1 0,-83 Z"
+              fill="url(#sasukePetalGrad)"
+              transform={`rotate(${deg})`}
+            />
+          ))}
 
-          {/* Черный слитый узор ВМШ: 6-конечная прямая звезда + 3 серпа Итачи */}
+          {/* Interlocking composite: 6-pointed star + 3 curved scythes */}
           <g fill="#050505">
-            {/* 6-конечная прямая звезда Саске */}
             <path d="M 0,-78 L 14,-28 L 67.5,-39 L 28,0 L 67.5,39 L 14,28 L 0,78 L -14,28 L -67.5,39 L -28,0 L -67.5,-39 L -14,-28 Z" />
-
-            {/* 3 серпа Итачи в межлучевых секторах (30°, 150°, 270°) */}
             {[30, 150, 270].map((deg) => (
               <path
                 key={deg}
@@ -874,22 +809,17 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
                 transform={`rotate(${deg})`}
               />
             ))}
-
-            {/* Центральный черный зрачок и блик */}
             <circle r="14" fill="#050505" />
             <circle r="3.5" fill="#ffffff" filter="drop-shadow(0 0 4px #ffffff)" />
           </g>
         </g>
       );
 
-    // 2б. САСКЕ УЧИХА — МШ (Чоку-Томоэ — 100% точная копия канонического эталона Кирилла)
+    // 2B. SASUKE MS (Choku-Tomoe 6-Point Straight Star)
     case MANGEKYO_PATTERNS.SASUKE_MS:
       return (
         <g id="sasuke_ms_canon">
-          {/* 1. Глубокий черный фон сферы */}
           <circle r="88" fill="#000000" />
-
-          {/* 2. Заливка 3 заостренных линз (мандорл) под 0°, 60°, 120° */}
           {[0, 60, 120].map((deg) => (
             <path
               key={`fill-${deg}`}
@@ -898,8 +828,6 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
               transform={`rotate(${deg})`}
             />
           ))}
-
-          {/* 3. Сквозной черный каркас пересечений (контуры всех 3 линз, образующие шестиугольный узел) */}
           {[0, 60, 120].map((deg) => (
             <path
               key={`stroke-${deg}`}
@@ -911,31 +839,38 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
               transform={`rotate(${deg})`}
             />
           ))}
-
-          {/* 4. Внешний черный лимбальный ободок */}
           <circle r="88" fill="none" stroke="#000000" strokeWidth="2.5" />
-
-          {/* 5. Монолитный черный каноничный зрачок */}
           <circle r="14" fill="#000000" />
         </g>
       );
 
-    // 3. МАДАРА УЧИХА — МШ (100% точная копия канонического эталона Кирилла)
+    // 3. MADARA MS / EMS (Linked Tomoe Tri-Ring + Izuna's Blades)
     case MANGEKYO_PATTERNS.MADARA_MS:
     case MANGEKYO_PATTERNS.MADARA_EMS:
+      const isMadaraEMS = pattern === MANGEKYO_PATTERNS.MADARA_EMS;
       return (
-        <g id="madara_ms_canon">
-          {/* 1. Алая основа радужки */}
+        <g id="madara_canon">
           <circle r="88" fill="url(#orbIrisBase)" />
 
-          {/* 2. Монолитный черный массив 3 взаимосвязанных кольцевых томоэ */}
+          {/* Izuna's interlocking spiked blades for EMS */}
+          {isMadaraEMS && (
+            <g fill="#050505">
+              {[0, 60, 120, 180, 240, 300].map((deg) => (
+                <polygon
+                  key={`blade-${deg}`}
+                  points="0,-86 -6,-65 6,-65"
+                  transform={`rotate(${deg})`}
+                />
+              ))}
+              <circle r="68" fill="none" stroke="#050505" strokeWidth="3" />
+            </g>
+          )}
+
+          {/* 3 linked circular tomoe heads and connecting trails */}
           <g fill="#000000">
-            {/* 3 круглых массивных обода головок томоэ */}
             {[0, 120, 240].map((deg) => (
               <circle key={`head-${deg}`} cx="0" cy="-50" r="22" transform={`rotate(${deg})`} />
             ))}
-
-            {/* 3 серповидных соединительных хвоста (закрутка по часовой стрелке) */}
             {[0, 120, 240].map((deg) => (
               <path
                 key={`tail-${deg}`}
@@ -952,7 +887,7 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             ))}
           </g>
 
-          {/* 3. Три круглых алых окна внутри головок томоэ (R=50px, r=12.5px) */}
+          {/* 3 Circular crimson windows */}
           {[0, 120, 240].map((deg) => (
             <circle
               key={`win-${deg}`}
@@ -966,25 +901,17 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
             />
           ))}
 
-          {/* 4. Центральный черный изолированный зрачок с открытым алым зазором */}
           <circle r="16.5" fill="#000000" />
-
-          {/* 5. Внешний четкий черный лимбальный обод */}
           <circle r="85" fill="none" stroke="#000000" strokeWidth="4.5" />
         </g>
       );
 
-    // 4. ОБИТО УЧИХА / КАКАШИ (Камуи — 100% точная копия канонического эталона Кирилла)
+    // 4. OBITO / KAMUI (Inward Singularity Vortex)
     case MANGEKYO_PATTERNS.KAMUI:
       return (
         <g id="kamui_canon">
-          {/* 1. Алая основа радужки */}
           <circle r="88" fill="url(#orbIrisBase)" />
-
-          {/* 2. Промежуточное концентрическое черное кольцо (канон эталона) */}
           <circle r="60" fill="none" stroke="#000000" strokeWidth="2.8" />
-
-          {/* 3. Трилистная вихревая воронка Камуи (3 клыка сингулярности под 0°, 120°, 240°) */}
           <g fill="#000000">
             {[0, 120, 240].map((deg) => (
               <path
@@ -994,24 +921,16 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
               />
             ))}
           </g>
-
-          {/* 4. Открытая алая апертура / зрачок сингулярности в центре (Канон эталона!) */}
-          <circle r="15" fill="url(#orbIrisBase)" />
-          <circle r="15" fill="none" stroke="#000000" strokeWidth="1.8" />
-
-          {/* 5. Внешний массивный черный лимбальный обод */}
+          <circle r="15" fill="url(#orbIrisBase)" stroke="#000000" strokeWidth="1.8" />
           <circle r="85" fill="none" stroke="#000000" strokeWidth="6" />
         </g>
       );
 
-    // 5. ШИСУИ УЧИХА (Котоамацуками — 100% точная копия канонического эталона Кирилла)
+    // 5. SHISUI (Kotoamatsukami - 4-Blade Pinwheel)
     case MANGEKYO_PATTERNS.SHISUI:
       return (
         <g id="shisui_ms_canon">
-          {/* 1. Алая основа радужки */}
           <circle r="88" fill="url(#orbIrisBase)" />
-
-          {/* 2. 4-лопастной аэродинамический сюрикен Котоамацуками */}
           <g fill="#000000">
             {[0, 90, 180, 270].map((deg) => (
               <path
@@ -1021,25 +940,43 @@ export const OrbPatternRenderer = ({ pattern, family = 'Sharingan', stageId = nu
               />
             ))}
           </g>
-
-          {/* 3. Уникальная центральная оптическая мишень («Око внутри Ока») */}
-          {/* Алое промежуточное кольцо */}
           <circle r="22" fill="url(#orbIrisBase)" stroke="#000000" strokeWidth="1.8" />
-          {/* Центральный черный точечный зрачок */}
           <circle r="9.5" fill="#000000" />
-
-          {/* 4. Внешний тонкий черный лимбальный обод */}
           <circle r="85" fill="none" stroke="#000000" strokeWidth="3.5" />
         </g>
       );
 
     default:
-      return null;
+      // Fallback: 3 Tomoe masterwork or Sasuke EMS
+      return (
+        <g id="fallback_relic_pattern">
+          <circle r="52" fill="none" stroke="#09090b" strokeWidth="2.5" opacity="0.85" />
+          <circle r="52" fill="none" stroke="#fbbf24" strokeWidth="0.8" opacity="0.65" strokeDasharray="3 6" />
+          <circle r="14" fill="#050505" stroke="#7f1d1d" strokeWidth="1.5" />
+          <circle r="7" fill="#990000" />
+          <circle r="3.5" fill="#ffffff" filter="drop-shadow(0 0 4px #ff2a4b)" />
+          <GoldenProngs count={3} color="#fbbf24" radius={52} />
+          {[0, 120, 240].map((deg, i) => (
+            <g key={i} transform={`rotate(${deg})`}>
+              <g transform="translate(0, -52)">
+                <circle r="8.2" fill="#050505" stroke="#ef4444" strokeWidth="1" />
+                <path
+                  d="M -7.2 0 C -7.2 -10.5, 4.2 -14.5, 8.5 -22.5 C 6.2 -14.5, 2.2 -8.2, 0 -5.2 Z"
+                  fill="#050505"
+                  stroke="#ff2a4b"
+                  strokeWidth="0.8"
+                />
+                <circle r="2.6" fill="#ffffff" />
+              </g>
+            </g>
+          ))}
+        </g>
+      );
   }
 };
 
 /**
- * 3D Glass Marble Dōjutsu Orb Component
+ * 3D PHOTOREALISTIC GLASS ORB (DŌJUTSU RELIC) MAIN COMPONENT
  */
 export default function GlassSharinganOrb({
   pattern = MANGEKYO_PATTERNS.SASUKE_EMS,
@@ -1048,107 +985,52 @@ export default function GlassSharinganOrb({
   size = 280,
   rotation = 0,
   isSpinning = false,
-  className = ''
+  interactive = true,
+  className = '',
+  ...props
 }) {
-  const stage = String(stageId || '').toLowerCase();
-  const fam = String(family || '').toLowerCase();
-  const pat = String(pattern || '').toLowerCase();
+  // Resolve unified shader configuration
+  const config = useMemo(() => {
+    return getDojutsuShaderConfig(pattern, family, stageId);
+  }, [pattern, family, stageId]);
 
-  const isRinneSharingan = (fam.includes('rinne') || stage.includes('rinne') || pat === 'rinne_sharingan' || pat === 'kaguya')
-    && (pat === 'rinne_sharingan' || pat === 'kaguya' || stage === 'rinne_sharingan');
+  // Interactive 3D Parallax State (Z = -15px behind front dome)
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const orbRef = useRef(null);
 
-  const isSasukeMS = (fam.includes('sharingan') || !family || stage === 'mangekyo')
-    && stage !== 'sharingan_1' && stage !== 'sharingan_2' && stage !== 'sharingan_3'
-    && pat === MANGEKYO_PATTERNS.SASUKE_MS;
+  const handleMouseMove = useCallback((e) => {
+    if (!interactive || !orbRef.current) return;
+    const rect = orbRef.current.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    setTilt({
+      x: Math.max(-1, Math.min(1, nx)),
+      y: Math.max(-1, Math.min(1, ny))
+    });
+  }, [interactive]);
 
-  // Цветовая гамма стромы в зависимости от семейства
-  const isGold = fam.includes('kingan') || stage.includes('kingan');
-  const isByakugan = (fam.includes('byakugan') || stage.includes('byakugan')) && stage !== 'byakugan_awakened';
-  const isTenseigan = stage === 'byakugan_awakened';
-  const isRinnegan = (fam.includes('rinne') || stage.includes('rinne')) && !isRinneSharingan;
-  const isAoigan = fam.includes('aoigan') || stage.includes('aoigan');
-  const isIkadzutigan = fam.includes('ikadzutigan') || stage.includes('ikadzutigan');
+  const handleMouseLeave = useCallback(() => {
+    setTilt({ x: 0, y: 0 });
+  }, []);
 
-  const irisColorStops = isGold ? (
-    <>
-      <stop offset="0%" stopColor="#fffbeb" />
-      <stop offset="25%" stopColor="#fde047" />
-      <stop offset="55%" stopColor="#ca8a04" />
-      <stop offset="78%" stopColor="#854d0e" />
-      <stop offset="94%" stopColor="#451a03" />
-      <stop offset="100%" stopColor="#1c0a00" />
-    </>
-  ) : isTenseigan ? (
-    <>
-      <stop offset="0%" stopColor="#ffffff" />
-      <stop offset="20%" stopColor="#c8f9ff" />
-      <stop offset="50%" stopColor="#00d4ff" />
-      <stop offset="78%" stopColor="#0066cc" />
-      <stop offset="95%" stopColor="#002666" />
-      <stop offset="100%" stopColor="#000f2e" />
-    </>
-  ) : isByakugan ? (
-    <>
-      <stop offset="0%" stopColor="#ffffff" />
-      <stop offset="25%" stopColor="#f8faff" />
-      <stop offset="55%" stopColor="#dbeafe" />
-      <stop offset="80%" stopColor="#bfdbfe" />
-      <stop offset="95%" stopColor="#93c5fd" />
-      <stop offset="100%" stopColor="#3b82f6" />
-    </>
-  ) : isRinnegan ? (
-    <>
-      <stop offset="0%" stopColor="#faf5ff" />
-      <stop offset="25%" stopColor="#e9d5ff" />
-      <stop offset="55%" stopColor="#c084fc" />
-      <stop offset="78%" stopColor="#7e22ce" />
-      <stop offset="94%" stopColor="#3b0764" />
-      <stop offset="100%" stopColor="#140224" />
-    </>
-  ) : isAoigan ? (
-    <>
-      <stop offset="0%" stopColor="#ecfeff" />
-      <stop offset="25%" stopColor="#22d3ee" />
-      <stop offset="55%" stopColor="#0891b2" />
-      <stop offset="80%" stopColor="#0e7490" />
-      <stop offset="94%" stopColor="#155e75" />
-      <stop offset="100%" stopColor="#042f2e" />
-    </>
-  ) : isIkadzutigan ? (
-    <>
-      <stop offset="0%" stopColor="#e0f2fe" />
-      <stop offset="14%" stopColor="#38bdf8" />
-      <stop offset="36%" stopColor="#9333ea" />
-      <stop offset="68%" stopColor="#3b0764" />
-      <stop offset="88%" stopColor="#150228" />
-      <stop offset="100%" stopColor="#04000a" />
-    </>
-  ) : isSasukeMS ? (
-    // Инвертированная строма Саске: темный обсидиан
-    <>
-      <stop offset="0%" stopColor="#220005" />
-      <stop offset="35%" stopColor="#140003" />
-      <stop offset="70%" stopColor="#090002" />
-      <stop offset="95%" stopColor="#000000" />
-      <stop offset="100%" stopColor="#000000" />
-    </>
-  ) : (
-    // Рубиновый Шаринган и Алый Ринне-Шаринган (Кагуя/Мадара 9 томоэ)
-    <>
-      <stop offset="0%" stopColor="#ff2a38" />
-      <stop offset="30%" stopColor="#e10617" />
-      <stop offset="62%" stopColor="#9e000d" />
-      <stop offset="84%" stopColor="#4c0005" />
-      <stop offset="96%" stopColor="#180002" />
-      <stop offset="100%" stopColor="#080001" />
-    </>
-  );
+  // Parallax displacement for iris at Z = -15px
+  const irisTranslateX = tilt.x * 6.5;
+  const irisTranslateY = tilt.y * 6.5;
 
-  const fiberColor = isGold ? '#fef08a' : (isByakugan ? '#ffffff' : (isRinnegan ? '#e9d5ff' : (isAoigan ? '#67e8f9' : (isIkadzutigan ? '#00ffff' : (isSasukeMS ? '#ff2a38' : '#ff4d58')))));
-  const fresnelColor = isGold ? '#fef08a' : (isByakugan ? '#e0f2fe' : (isRinnegan ? '#d8b4fe' : (isAoigan ? '#a5f3fc' : (isIkadzutigan ? '#00ffff' : '#ff858e'))));
+  // Iris radial color stops
+  const irisColorStops = config.stromePalette.map((stop, idx) => (
+    <stop key={idx} offset={stop.offset} stopColor={stop.color} />
+  ));
 
   return (
-    <div className={`relative flex items-center justify-center ${className}`}>
+    <div
+      ref={orbRef}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+      className={`relative flex items-center justify-center select-none ${className}`}
+      style={{ width: size, height: size }}
+      {...props}
+    >
       <svg
         viewBox="0 0 200 200"
         width={size}
@@ -1173,73 +1055,30 @@ export default function GlassSharinganOrb({
             <feBlend mode="multiply" in="SourceGraphic" in2="monoNoise" result="blended" />
           </filter>
 
-          {/* 2. Мягкое размытие блика софтбокса */}
+          {/* 2. Softbox Specular Feather Blur */}
           <filter id="softGlossBlur" x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="2.4" />
           </filter>
 
-          {/* 3. Горячий фокус блика */}
+          {/* 3. 5500K Hotspot Bloom Filter */}
           <filter id="hotspotGlowFilter" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="1.4" result="blur" />
+            <feGaussianBlur stdDeviation="1.6" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
 
-          {/* 4. Радиальный градиент радужки (с оффсетом под угол освещения) */}
-          <radialGradient id="orbIrisBase" cx="38%" cy="32%" r="68%">
-            {irisColorStops}
-          </radialGradient>
-
-          {/* 5. 3D Convex Lens Shading (Сферическая выпуклая линза cx=35%, cy=30%) */}
-          <radialGradient id="sphereLensVolume" cx="35%" cy="30%" r="68%" fx="35%" fy="30%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity={isByakugan ? 0.35 : 0.4} />
-            <stop offset="30%" stopColor={isGold ? '#fef08a' : (isAoigan ? '#22d3ee' : (isIkadzutigan ? '#a855f7' : '#ff404a'))} stopOpacity="0.08" />
-            <stop offset="62%" stopColor={isGold ? '#713f12' : (isAoigan ? '#083344' : (isIkadzutigan ? '#3b0764' : '#450005'))} stopOpacity="0.28" />
-            <stop offset="82%" stopColor="#000000" stopOpacity="0.75" />
-            <stop offset="94%" stopColor="#000000" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="1" />
-          </radialGradient>
-
-          {/* 6. Rim Occlusion (Сферическая краевая виньетка) */}
-          <radialGradient id="rimOcclusion" cx="50%" cy="50%" r="50%">
-            <stop offset="70%" stopColor="#000000" stopOpacity="0" />
-            <stop offset="85%" stopColor="#000000" stopOpacity="0.6" />
-            <stop offset="96%" stopColor="#000000" stopOpacity="0.94" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="1" />
-          </radialGradient>
-
-          {/* 7. Fresnel Rim Bounce (Контурный рефлекс Френеля на 4-5 часов) */}
-          <linearGradient id="fresnelBounce" x1="100%" y1="100%" x2="55%" y2="55%">
-            <stop offset="0%" stopColor={fresnelColor} stopOpacity="0.65" />
-            <stop offset="16%" stopColor={fresnelColor} stopOpacity="0.35" />
-            <stop offset="38%" stopColor={fresnelColor} stopOpacity="0.0" />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0.0" />
-          </linearGradient>
-
-          {/* 8. Studio Glass Soft Reflection Arc (Изогнутый софтбокс-блик на 10-11 часов) */}
-          <linearGradient id="studioReflectGrad" x1="0%" y1="0%" x2="80%" y2="80%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.88" />
-            <stop offset="35%" stopColor="#ffffff" stopOpacity="0.45" />
-            <stop offset="70%" stopColor="#ffffff" stopOpacity="0.1" />
-            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
-          </linearGradient>
-
-          {/* 9. Specular Hotspot Radial Glow */}
-          <radialGradient id="hotspotGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-            <stop offset="40%" stopColor="#ffffff" stopOpacity="0.75" />
-            <stop offset="75%" stopColor="#ffffff" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-          </radialGradient>
-
-          {/* 10. Тень парения узоров над дном */}
-          <filter id="glassOrbBladeShadow" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx="0" dy="5" stdDeviation="4.5" floodColor="#000000" floodOpacity="0.92" />
+          {/* 4. Gold Glow for Sharingan Golden Prongs */}
+          <filter id="goldGlowFilter" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="1.2" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
           </filter>
 
-          {/* 11. Неоновое циановое свечение молнии (Икадзутиган) */}
+          {/* 5. Lightning Glow for Ikadzutigan */}
           <filter id="lightningGlowCyan" x="-40%" y="-40%" width="180%" height="180%">
             <feGaussianBlur stdDeviation="1.6" result="blur" />
             <feMerge>
@@ -1248,7 +1087,7 @@ export default function GlassSharinganOrb({
             </feMerge>
           </filter>
 
-          {/* 12. Фиолетовая плазменная аура Тесла */}
+          {/* 6. Plasma Glow for Tesla Discharge */}
           <filter id="plasmaVioletGlow" x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="2.4" result="glow" />
             <feMerge>
@@ -1257,7 +1096,75 @@ export default function GlassSharinganOrb({
             </feMerge>
           </filter>
 
-          {/* 13. Раскаленное ядро шаровой плазмы Райдзина */}
+          {/* 7. Drop Shadow for Iris Geometry (Z = -15px depth) */}
+          <filter id="glassOrbBladeShadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx={irisTranslateX * 0.4} dy={irisTranslateY * 0.4 + 4.8} stdDeviation="4.2" floodColor="#000000" floodOpacity="0.92" />
+          </filter>
+
+          {/* 8. Radial Gradient for Iris Base */}
+          <radialGradient id="orbIrisBase" cx="38%" cy="32%" r="68%">
+            {irisColorStops}
+          </radialGradient>
+
+          {/* 9. 3D Plano-Convex Lens Volume Shading */}
+          <radialGradient id="sphereLensVolume" cx="35%" cy="30%" r="68%" fx="35%" fy="30%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity={config.pearlGlass ? 0.35 : 0.40} />
+            <stop offset="30%" stopColor={config.dispersionColor || '#ff404a'} stopOpacity="0.08" />
+            <stop offset="62%" stopColor="#000000" stopOpacity="0.30" />
+            <stop offset="82%" stopColor="#000000" stopOpacity="0.75" />
+            <stop offset="94%" stopColor="#000000" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="1.0" />
+          </radialGradient>
+
+          {/* 10. Peripheral Limb Darkening (Ambient Occlusion Vignette) */}
+          <radialGradient id="rimOcclusion" cx="50%" cy="50%" r="50%">
+            <stop offset="68%" stopColor="#000000" stopOpacity="0" />
+            <stop offset="84%" stopColor="#000000" stopOpacity="0.55" />
+            <stop offset="95%" stopColor="#000000" stopOpacity="0.92" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="1.0" />
+          </radialGradient>
+
+          {/* 11. Fresnel Rim Bounce (Secondary Counter-Reflex at 135°) */}
+          <linearGradient id="fresnelBounce" x1="100%" y1="100%" x2="55%" y2="55%">
+            <stop offset="0%" stopColor={config.fresnelColor} stopOpacity="0.65" />
+            <stop offset="16%" stopColor={config.fresnelColor} stopOpacity="0.35" />
+            <stop offset="38%" stopColor={config.fresnelColor} stopOpacity="0.0" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.0" />
+          </linearGradient>
+
+          {/* 12. Internal Caustic Flare Gradient (Converging at Lower-Right) */}
+          <radialGradient id="causticFlareGrad" cx="72%" cy="72%" r="48%">
+            <stop offset="0%" stopColor={config.causticGlow} stopOpacity={config.causticIntensity} />
+            <stop offset="35%" stopColor={config.causticGlow} stopOpacity={config.causticIntensity * 0.55} />
+            <stop offset="70%" stopColor={config.causticGlow} stopOpacity="0.08" />
+            <stop offset="100%" stopColor="#000000" stopOpacity="0.0" />
+          </radialGradient>
+
+          {/* 13. Primary 5500K Studio Softbox Curved Specular Reflection */}
+          <linearGradient id="studioReflectGrad" x1="0%" y1="0%" x2="80%" y2="80%">
+            <stop offset="0%" stopColor={OPTICAL_CONSTANTS.KEYLIGHT_5500K} stopOpacity="0.90" />
+            <stop offset="35%" stopColor={OPTICAL_CONSTANTS.KEYLIGHT_5500K_HALO} stopOpacity="0.48" />
+            <stop offset="70%" stopColor="#ffffff" stopOpacity="0.12" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
+          </linearGradient>
+
+          {/* 14. 5500K Hotspot Core Radial Glow */}
+          <radialGradient id="hotspotGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="1.0" />
+            <stop offset="35%" stopColor={OPTICAL_CONSTANTS.KEYLIGHT_5500K} stopOpacity="0.85" />
+            <stop offset="75%" stopColor={OPTICAL_CONSTANTS.KEYLIGHT_5500K_HALO} stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.0" />
+          </radialGradient>
+
+          {/* 15. Single-turn Petal Gradient for Sasuke MS */}
+          <radialGradient id="sasukePetalGrad" cx="0" cy="0" r="83" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#7a0000" />
+            <stop offset="30%" stopColor="#8c0101" />
+            <stop offset="70%" stopColor="#b20404" />
+            <stop offset="100%" stopColor="#ba0505" />
+          </radialGradient>
+
+          {/* 16. Singularity Core for Ikadzutigan */}
           <radialGradient id="plasmaBallSingularity" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
             <stop offset="28%" stopColor="#00ffff" stopOpacity="0.95" />
@@ -1266,52 +1173,43 @@ export default function GlassSharinganOrb({
             <stop offset="100%" stopColor="#050014" stopOpacity="0" />
           </radialGradient>
 
-          {/* 14. Градиент лепестков Саске МШ: от глубокого карминового в центре к алому на кончиках */}
-          <radialGradient id="sasukePetalGrad" cx="0" cy="0" r="83" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#7a0000" />
-            <stop offset="30%" stopColor="#8c0101" />
-            <stop offset="70%" stopColor="#b20404" />
-            <stop offset="100%" stopColor="#ba0505" />
-          </radialGradient>
-
-          {/* Master Circular Sphere Clip (r=88) */}
+          {/* Master Meniscus Circular Clip (r=88) */}
           <clipPath id="sphereClip">
             <circle cx="100" cy="100" r="88" />
           </clipPath>
         </defs>
 
-        {/* ======================================================== */}
-        {/* КЛИПИРОВАННОЕ СОДЕРЖИМОЕ СФЕРЫ                           */}
-        {/* ======================================================== */}
+        {/* ========================================================================= */}
+        {/* CLIPPED INTERNAL ORB MASS                                                 */}
+        {/* ========================================================================= */}
         <g clipPath="url(#sphereClip)">
-          {/* Layer 1: Подложка радужки с дымчатой структурой */}
-          <circle cx="100" cy="100" r="88" fill="url(#orbIrisBase)" filter="url(#chakraTurbulence)" />
+          {/* Layer 1: Recessed Iris Stroma Plate (Z = -15px with parallax offset) */}
+          <g transform={`translate(${100 + irisTranslateX}, ${100 + irisTranslateY})`}>
+            {/* Iris Base Circle with procedural turbulence */}
+            <circle cx="0" cy="0" r="88" fill="url(#orbIrisBase)" filter="url(#chakraTurbulence)" />
 
-          {/* Layer 1b: Тонкие каноничные кольца разметки додзюцу и насечки шкалы фокуса (Anime Precision Rings) */}
-          <circle cx="100" cy="100" r="54" fill="none" stroke="#000000" strokeWidth="0.8" opacity="0.22" />
-          <circle cx="100" cy="100" r="76" fill="none" stroke="#000000" strokeWidth="0.8" opacity="0.18" />
-          <g transform="translate(100, 100)" opacity="0.25">
-            {Array.from({ length: 48 }).map((_, i) => (
-              <line
-                key={i}
-                x1="0"
-                y1="-85"
-                x2="0"
-                y2={i % 4 === 0 ? "-79" : "-82"}
-                stroke="#000000"
-                strokeWidth={i % 4 === 0 ? "1.2" : "0.7"}
-                transform={`rotate(${i * 7.5})`}
-              />
-            ))}
-          </g>
+            {/* Precision Anime Tachymeter Hash Rings */}
+            <circle cx="0" cy="0" r="54" fill="none" stroke="#000000" strokeWidth="0.8" opacity="0.24" />
+            <circle cx="0" cy="0" r="76" fill="none" stroke="#000000" strokeWidth="0.8" opacity="0.18" />
+            <g opacity="0.25">
+              {Array.from({ length: 48 }).map((_, i) => (
+                <line
+                  key={i}
+                  x1="0"
+                  y1="-85"
+                  x2="0"
+                  y2={i % 4 === 0 ? "-79" : "-82"}
+                  stroke="#000000"
+                  strokeWidth={i % 4 === 0 ? "1.2" : "0.7"}
+                  transform={`rotate(${i * 7.5})`}
+                />
+              ))}
+            </g>
 
-          {/* Layer 2: Радиальные волокна стромы чакры */}
-          <g transform="translate(100, 100)">
-            <ChakraFiberWisps color={fiberColor} />
-          </g>
+            {/* Radial Stromal Chakra Fibers */}
+            <ChakraFiberWisps color={config.fiberColor} />
 
-          {/* Layer 3: Геометрический узор (DOUBLE-G CONTAINER: СТРОГОЕ ВРАЩЕНИЕ В ЦЕНТРЕ БЕЗ СМЕЩЕНИЙ!) */}
-          <g transform="translate(100, 100)">
+            {/* Layer 2: Geometric Pattern with Z-depth drop shadow */}
             <g filter="url(#glassOrbBladeShadow)">
               {isSpinning && (
                 <animateTransform
@@ -1323,20 +1221,35 @@ export default function GlassSharinganOrb({
                   repeatCount="indefinite"
                 />
               )}
-              <OrbPatternRenderer pattern={pattern} family={family} stageId={stageId} />
+              {rotation !== 0 && !isSpinning && (
+                <g transform={`rotate(${rotation})`}>
+                  <OrbPatternRenderer pattern={pattern} family={family} stageId={stageId} />
+                </g>
+              )}
+              {(rotation === 0 || isSpinning) && (
+                <OrbPatternRenderer pattern={pattern} family={family} stageId={stageId} />
+              )}
             </g>
           </g>
 
-          {/* Layer 4: 3D Convex Lens Shading (Преломление выпуклой линзы) */}
+          {/* Layer 3: Internal Caustic Flare (Converged on lower-right rear bowl) */}
+          <circle cx="100" cy="100" r="88" fill="url(#causticFlareGrad)" style={{ mixBlendMode: 'screen' }} pointerEvents="none" />
+
+          {/* Layer 4: 3D Plano-Convex Lens Shading (Refraction & Volume) */}
           <circle cx="100" cy="100" r="88" fill="url(#sphereLensVolume)" pointerEvents="none" />
 
-          {/* Layer 5: Fresnel Edge Counter-Reflex (Контурный рефлекс на 4-5 часов) */}
+          {/* Layer 5: Fresnel Refraction Rim Ring (IOR 1.54) & Chromatic Dispersion */}
+          {/* Subtle Chromatic Dispersion: Violet outer fringe */}
+          <circle cx="100" cy="100" r="87" fill="none" stroke={OPTICAL_CONSTANTS.DISPERSION_COLORS.VIOLET} strokeWidth="1.6" opacity="0.45" pointerEvents="none" />
+          {/* Subtle Chromatic Dispersion: Cyan/Green mid fringe */}
+          <circle cx="100" cy="100" r="85.5" fill="none" stroke={OPTICAL_CONSTANTS.DISPERSION_COLORS.GREEN} strokeWidth="1.4" opacity="0.38" pointerEvents="none" />
+          {/* Fresnel Counter-Reflex Kicker (at 135°) */}
           <circle cx="100" cy="100" r="88" fill="url(#fresnelBounce)" pointerEvents="none" />
 
-          {/* Layer 6: Rim Occlusion Vignette (Глубокая краевая тень) */}
+          {/* Layer 6: Deep Peripheral Limb Darkening (Ambient Occlusion Socket) */}
           <circle cx="100" cy="100" r="88" fill="url(#rimOcclusion)" pointerEvents="none" />
 
-          {/* Layer 7: Studio Glass Soft Curved Reflection (Софтбокс на 10-11 часов) */}
+          {/* Layer 7: 5500K Primary Studio Softbox Curved Reflection (10:30 dome) */}
           <path
             d="M 44,58 C 48,38 72,28 98,26 C 88,34 74,44 62,68 C 52,66 46,62 44,58 Z"
             fill="url(#studioReflectGrad)"
@@ -1344,14 +1257,19 @@ export default function GlassSharinganOrb({
             pointerEvents="none"
           />
 
-          {/* Layer 8: Specular Hotspot (Ослепительный горячий фокус на ~10:30) */}
+          {/* Layer 8: 5500K Key Light Specular Hotspot (Hot core at ~10:30) */}
           <g transform="translate(74, 72)" filter="url(#hotspotGlowFilter)" pointerEvents="none">
             <circle cx="0" cy="0" r="14" fill="url(#hotspotGlow)" />
             <ellipse cx="0" cy="0" rx="4.8" ry="3.4" transform="rotate(-30)" fill="#ffffff" opacity="0.98" />
           </g>
+
+          {/* Layer 9: Secondary Ground Rim Reflex Kicker (135° lower right) */}
+          <g transform="translate(132, 134)" opacity="0.48" pointerEvents="none">
+            <ellipse cx="0" cy="0" rx="12" ry="6" transform="rotate(45)" fill="url(#hotspotGlow)" />
+          </g>
         </g>
 
-        {/* Тонкий внешний обод роговицы */}
+        {/* Master Razor-Sharp Corneal Lip Ring */}
         <circle cx="100" cy="100" r="88" fill="none" stroke="#050505" strokeWidth="2.5" opacity="0.95" />
       </svg>
     </div>

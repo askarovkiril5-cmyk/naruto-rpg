@@ -60,6 +60,28 @@ function createWindow() {
     mainWindow.show();
   });
 
+  // Нативная поддержка фонового скачивания обновлений игры в Electron
+  mainWindow.webContents.session.on('will-download', (event, item, webContents) => {
+    console.log('[Electron Download] Начат прием файла обновления:', item.getFilename(), `(${(item.getTotalBytes() / (1024 * 1024)).toFixed(1)} МБ)`);
+    item.on('updated', (event, state) => {
+      if (state === 'interrupted') {
+        console.log('[Electron Download] Загрузка приостановлена / прервана');
+      }
+    });
+    item.once('done', (event, state) => {
+      if (state === 'completed') {
+        console.log('[Electron Download] Обновление успешно загружено:', item.getSavePath());
+      } else {
+        console.warn(`[Electron Download] Завершение скачивания со статусом: ${state}`);
+      }
+    });
+  });
+
+  // Разрешаем открытие внешних ссылок и загрузок без создания белых окон
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    return { action: 'allow' };
+  });
+
   const serverUrl = process.env.SERVER_URL || 'http://localhost:4000';
   const isViteDev = process.env.VITE_DEV === 'true';
 

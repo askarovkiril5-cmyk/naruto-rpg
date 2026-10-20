@@ -22,6 +22,7 @@ const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const DIRECT_MESSAGES_FILE = path.join(DATA_DIR, 'direct_messages.json');
 const CLANS_FILE = path.join(DATA_DIR, 'clans.json');
 const ANNOUNCEMENTS_FILE = path.join(DATA_DIR, 'system_announcements.json');
+const RELEASES_FILE = path.join(DATA_DIR, 'releases.json');
 
 // Официальная почта Создателя игры (Кирилла)
 const DEVELOPER_EMAIL = 'askarovkiril5@gmail.com';
@@ -63,17 +64,89 @@ function readJsonFile(filePath, defaultValue = []) {
     }
   } catch (err) {
     console.error(`[StorageManager] Ошибка чтения ${filePath}:`, err.message);
+
+    // Автоматическое восстановление из резервной копии .bak при повреждении файла
+    const backupPath = `${filePath}.bak`;
+    if (fs.existsSync(backupPath)) {
+      try {
+        console.warn(`[StorageManager] Восстановление данных из резервной копии: ${backupPath}`);
+        const backupData = fs.readFileSync(backupPath, 'utf-8');
+        const parsed = JSON.parse(backupData);
+        try {
+          fs.copyFileSync(backupPath, filePath);
+        } catch (_) {}
+        return parsed;
+      } catch (bakErr) {
+        console.error(`[StorageManager] Резервная копия ${backupPath} также повреждена:`, bakErr.message);
+      }
+    }
   }
   return defaultValue;
 }
 
 function writeJsonFile(filePath, data) {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+    } catch (_) {}
+  }
+
+  const tempPath = `${filePath}.tmp`;
+  const backupPath = `${filePath}.bak`;
+
   try {
-    const tempPath = `${filePath}.tmp_${Date.now()}`;
-    fs.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf-8');
-    fs.renameSync(tempPath, filePath);
+    const serialized = JSON.stringify(data, null, 2);
+
+    // 1. Атомарная запись во временный файл .tmp со сбросом буфера на физический диск (fsync)
+    const fd = fs.openSync(tempPath, 'w');
+    try {
+      fs.writeSync(fd, serialized, 0, 'utf-8');
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+
+    // 2. Ротация резервной копии: сохраняем .bak копию перед перезаписью основного файла
+    if (fs.existsSync(filePath)) {
+      try {
+        fs.copyFileSync(filePath, backupPath);
+      } catch (bakErr) {
+        console.warn(`[StorageManager] Предупреждение при создании резервной копии ${backupPath}:`, bakErr.message);
+      }
+    }
+
+    // 3. Атомарное переименование .tmp в целевой файл
+    try {
+      fs.renameSync(tempPath, filePath);
+    } catch (renameErr) {
+      // Защита от кратковременных блокировок файлов в ОС Windows
+      if (process.platform === 'win32') {
+        let replaced = false;
+        for (let i = 0; i < 5; i++) {
+          try {
+            const start = Date.now();
+            while (Date.now() - start < 20) {}
+            fs.renameSync(tempPath, filePath);
+            replaced = true;
+            break;
+          } catch (_) {}
+        }
+        if (!replaced) {
+          fs.copyFileSync(tempPath, filePath);
+          try { fs.unlinkSync(tempPath); } catch (_) {}
+        }
+      } else {
+        throw renameErr;
+      }
+    }
+    return true;
   } catch (err) {
-    console.error(`[StorageManager] Ошибка записи ${filePath}:`, err.message);
+    console.error(`[StorageManager] Ошибка безопасной записи ${filePath}:`, err.message);
+    if (fs.existsSync(tempPath)) {
+      try { fs.unlinkSync(tempPath); } catch (_) {}
+    }
+    return false;
   }
 }
 
@@ -662,7 +735,7 @@ function saveThemeSettings({ email, sessionToken, themeSettings }) {
 /**
  * Системные оповещения Создателя игры (Кирилла)
  */
-function saveSystemAnnouncement({ title, category, content, senderName, senderEmail }) {
+function saveSystemAnnouncement({ title, category, content, senderName, senderEmail, hasUpdate, updateData }) {
   if (!isDeveloper(senderEmail)) {
     return { error: 'Доступ запрещён: только Создатель игры (Кирилл) имеет право отправлять системные оповещения!' };
   }
@@ -674,16 +747,32 @@ function saveSystemAnnouncement({ title, category, content, senderName, senderEm
   }
 
   const announcements = readJsonFile(ANNOUNCEMENTS_FILE, []);
+  const trimmedTitle = title.trim();
+  const trimmedContent = content.trim();
+
+  // Дедупликация повторных отправок (сокет + REST) в течение 5 секунд
+  const recentDuplicate = announcements.find(a => 
+    a && 
+    (a.title === `👑 Оповещение Создателя: ${trimmedTitle}` || a.title === trimmedTitle) && 
+    a.content === trimmedContent && 
+    (Date.now() - (a.timestamp || 0) < 5000)
+  );
+  if (recentDuplicate) {
+    return { success: true, announcement: recentDuplicate, deduplicated: true };
+  }
+
   const entry = {
     id: `notice_sys_${Date.now()}`,
     timestamp: Date.now(),
     date: 'Сегодня',
-    title: `👑 Оповещение Создателя: ${title.trim()}`,
-    category: category || 'village', // 'village' | 'hokage' | 'battle'
+    title: `👑 Оповещение Создателя: ${trimmedTitle}`,
+    category: category || (hasUpdate ? 'village' : 'system'), // 'village' | 'hokage' | 'battle'
     sender: senderName || '👑 Создатель игры (Кирилл)',
     senderEmail: DEVELOPER_EMAIL,
-    content: content.trim(),
+    content: trimmedContent,
     isCreatorAnnouncement: true,
+    hasUpdate: Boolean(hasUpdate || updateData),
+    updateData: updateData || null,
     read: false
   };
 
@@ -1415,8 +1504,213 @@ function getClanMessages(clanId) {
   return clan ? (clan.chat || []) : [];
 }
 
+// ==========================================
+// СИСТЕМА УПРАВЛЕНИЯ ВЕРСИЯМИ И КУМУЛЯТИВНЫМИ ОБНОВЛЕНИЯМИ (TASK 3)
+// ==========================================
+const DEFAULT_RELEASES = [
+  {
+    version: '1.0.0',
+    versionName: 'Путь Ниндзя (Релиз боевой арены и ИИ-Мастера)',
+    releaseDate: '01.10.2026',
+    archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
+    critical: false,
+    changelog: [
+      '🔥 Базовая боевая система шиноби: каноничные правила боевой арены v0.3.2',
+      '🤖 Интеграция ИИ-Ведущего (Gemini AI) с расчетом чакры и рангов техник',
+      '📜 Карточки шиноби, клановые техники и базовые стихийные взаимодействия',
+      '⚔️ Одиночные дуэли 1 на 1 и система рангов шиноби (Генин, Чунин, Джонин)'
+    ]
+  },
+  {
+    version: '1.1.0',
+    versionName: 'Воля Огня (Кинган, Аойган, 0.3.3 Тактика & 3D Рамки)',
+    releaseDate: '18.10.2026',
+    archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
+    critical: true,
+    changelog: [
+      '⚡ Строгое разделение правил: Базовые 0.3.2 (арена) и Тактические 0.3.3 (дистанции [К], [Б], [С], [Д], [О])',
+      '⚔️ Жесткие проверки блиц-скорости 7.2.а и 7.2.б (разница >= 2.0x блокирует уклонения и защиты)',
+      '👁️ 3D Око Кинган и Аойган: высокоточная геометрия, 24k electrum gold и абиссальные шейдеры',
+      '👁️ Мангёкё Шаринган Мадары: 100% каноничные тройные кольца с перемычками и 3D стеклом',
+      '⛩️ Новые 3D CGI-рамки шиноби и клановые гербы для всех уровней',
+      '📬 Мгновенная доставка обновлений с поддержкой докачки (HTTP Range 206) для друзей'
+    ]
+  },
+  {
+    version: '1.2.0',
+    versionName: 'Тайны Клана и Почта Шиноби',
+    releaseDate: '18.10.2026',
+    archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
+    critical: false,
+    changelog: [
+      '💌 Персональная почта шиноби (Личные сообщения и приглашения в дуэль)',
+      '👥 Создание и управление Кланами: гербы, казна, уровни верности и девизы клана',
+      '🏆 Зал Славы (Таблица лидеров) с раздельным PvP и PvE рейтингом',
+      '🛡️ Интерактивные профили бойцов с кастомизацией 3D рамок и титулов'
+    ]
+  },
+  {
+    version: '1.3.0',
+    versionName: 'Кумулятивный свиток обновления & Тактический Арсенал',
+    releaseDate: '19.10.2026',
+    archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
+    critical: true,
+    changelog: [
+      '📦 Кумулятивная система обновлений: объединение пропущенных версий в единый свиток изменений',
+      '⚡ Оптимизация сетевого протокола Socket.io и синхронизация версий в реальном времени',
+      '🎯 Расширенная валидация пререквизитов техник ранга S и тайных техник кланов',
+      '✨ Улучшенные визуальные шейдеры для Додзюцу и 3D стеклянных орбов'
+    ]
+  }
+];
+
+function normalizeVersion(ver) {
+  if (!ver || typeof ver !== 'string') return '0.0.0';
+  return ver.trim().replace(/^[vV]/, '');
+}
+
+function parseSemver(ver) {
+  const clean = normalizeVersion(ver);
+  const parts = clean.split('.').map(p => {
+    const num = parseInt(p, 10);
+    return isNaN(num) ? 0 : num;
+  });
+  while (parts.length < 3) parts.push(0);
+  return {
+    major: parts[0],
+    minor: parts[1],
+    patch: parts[2],
+    raw: clean
+  };
+}
+
+function compareVersions(v1, v2) {
+  const p1 = parseSemver(v1);
+  const p2 = parseSemver(v2);
+  if (p1.major !== p2.major) return p1.major - p2.major;
+  if (p1.minor !== p2.minor) return p1.minor - p2.minor;
+  return p1.patch - p2.patch;
+}
+
+function getAllReleases() {
+  let list = readJsonFile(RELEASES_FILE, null);
+  if (!Array.isArray(list) || list.length === 0) {
+    list = [...DEFAULT_RELEASES];
+    writeJsonFile(RELEASES_FILE, list);
+  } else {
+    let modified = false;
+    for (const defRel of DEFAULT_RELEASES) {
+      if (!list.some(r => compareVersions(r.version, defRel.version) === 0)) {
+        list.push(defRel);
+        modified = true;
+      }
+    }
+    if (modified) {
+      writeJsonFile(RELEASES_FILE, list);
+    }
+  }
+  return list.sort((a, b) => compareVersions(a.version, b.version));
+}
+
+function getLatestRelease() {
+  const releases = getAllReleases();
+  return releases[releases.length - 1] || DEFAULT_RELEASES[DEFAULT_RELEASES.length - 1];
+}
+
+function getReleaseByVersion(version) {
+  const releases = getAllReleases();
+  return releases.find(r => compareVersions(r.version, version) === 0) || null;
+}
+
+function saveRelease(release) {
+  if (!release || !release.version) return { error: 'Версия не указана' };
+  const releases = getAllReleases();
+  const normalizedVer = normalizeVersion(release.version);
+  const idx = releases.findIndex(r => compareVersions(r.version, normalizedVer) === 0);
+  const normalized = {
+    ...release,
+    version: normalizedVer,
+    updatedAt: new Date().toISOString()
+  };
+  if (idx >= 0) {
+    releases[idx] = normalized;
+  } else {
+    releases.push(normalized);
+  }
+  releases.sort((a, b) => compareVersions(a.version, b.version));
+  writeJsonFile(RELEASES_FILE, releases);
+  return { success: true, release: normalized };
+}
+
+function getCumulativeUpdates(fromVersion) {
+  const releases = getAllReleases();
+  const latestRelease = releases[releases.length - 1] || DEFAULT_RELEASES[DEFAULT_RELEASES.length - 1];
+
+  if (!fromVersion) {
+    return {
+      latestVersion: latestRelease.version,
+      fromVersion: null,
+      missedCount: 0,
+      missedVersions: [],
+      cumulativeChangelog: [...(latestRelease.changelog || [])],
+      cumulativeUpdates: [latestRelease],
+      latestRelease,
+      hasUpdate: true
+    };
+  }
+
+  const cleanFrom = normalizeVersion(fromVersion);
+
+  // Releases strictly newer than fromVersion, up to latestRelease
+  const missedReleases = releases.filter(r => 
+    compareVersions(r.version, cleanFrom) > 0 && 
+    compareVersions(r.version, latestRelease.version) <= 0
+  );
+
+  const missedCount = missedReleases.length;
+  const hasUpdate = missedCount > 0;
+
+  // Build cumulativeChangelog: combined list of all updates since fromVersion
+  // Order: newest first (e.g. 1.3.0, 1.2.0, 1.1.0)
+  const sortedNewestFirst = [...missedReleases].sort((a, b) => compareVersions(b.version, a.version));
+
+  const cumulativeChangelog = [];
+  sortedNewestFirst.forEach(rel => {
+    const lines = Array.isArray(rel.changelog) ? rel.changelog : [];
+    lines.forEach(line => {
+      cumulativeChangelog.push(`[v${rel.version}] ${line}`);
+    });
+  });
+
+  if (missedCount === 0) {
+    return {
+      latestVersion: latestRelease.version,
+      fromVersion: cleanFrom,
+      missedCount: 0,
+      missedVersions: [],
+      cumulativeChangelog: [],
+      cumulativeUpdates: [],
+      latestRelease,
+      hasUpdate: false
+    };
+  }
+
+  return {
+    latestVersion: latestRelease.version,
+    fromVersion: cleanFrom,
+    missedCount,
+    missedVersions: missedReleases.map(r => r.version),
+    cumulativeChangelog,
+    cumulativeUpdates: sortedNewestFirst,
+    latestRelease,
+    hasUpdate
+  };
+}
+
 module.exports = {
   DATA_DIR,
+  readJsonFile,
+  writeJsonFile,
   saveBattleRecord,
   getBattleRecords,
   getBattleById,
@@ -1458,6 +1752,16 @@ module.exports = {
   isDeveloper,
   saveSystemAnnouncement,
   getSystemAnnouncements,
-  DEVELOPER_EMAIL
+  DEVELOPER_EMAIL,
+  // Система Управления Версиями & Кумулятивные Обновления (Task 3)
+  DEFAULT_RELEASES,
+  normalizeVersion,
+  parseSemver,
+  compareVersions,
+  getAllReleases,
+  getLatestRelease,
+  getReleaseByVersion,
+  saveRelease,
+  getCumulativeUpdates
 };
 

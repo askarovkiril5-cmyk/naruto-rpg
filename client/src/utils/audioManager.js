@@ -958,9 +958,122 @@ class AudioManager {
         break;
       }
 
+      // Колокольчик Конохи / Мелодичный перезвон свитка
+      case 'bell': {
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc1.type = 'sine';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(1046.5, now); // C6
+        osc1.frequency.exponentialRampToValueAtTime(1318.5, now + 0.1); // E6
+        osc2.frequency.setValueAtTime(1567.98, now); // G6
+        osc2.frequency.exponentialRampToValueAtTime(2093.0, now + 0.18); // C7
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.sfxGain);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.9);
+        osc2.stop(now + 0.9);
+        break;
+      }
+
+      // 🔔 Священный храмовый колокол Бонсё и боевой гонг Конохи (Japanese Temple Bell & Gong Alert)
+      case 'temple_bell':
+      case 'notification':
+      case 'update_alert': {
+        const t = now;
+
+        // 1. Удар деревянной колотушки о бронзу (Strike transient / mallet impact)
+        const strikeOsc = ctx.createOscillator();
+        const strikeGain = ctx.createGain();
+        strikeOsc.type = 'triangle';
+        strikeOsc.frequency.setValueAtTime(587.33, t); // D5
+        strikeOsc.frequency.exponentialRampToValueAtTime(146.83, t + 0.08); // Падение в D3
+        strikeGain.gain.setValueAtTime(0.35, t);
+        strikeGain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        strikeOsc.connect(strikeGain);
+        strikeGain.connect(this.sfxGain);
+        strikeOsc.start(t);
+        strikeOsc.stop(t + 0.1);
+
+        // 2. Глубокий резонанс древнего храмового колокола Бонсё (Bonsho fundamental gong)
+        // Нота Ре (D) по японской гамме Инсэн: 146.83 Гц (D3)
+        const fundamentalOsc = ctx.createOscillator();
+        const fundGain = ctx.createGain();
+        fundamentalOsc.type = 'sine';
+        fundamentalOsc.frequency.setValueAtTime(146.83, t);
+        fundamentalOsc.frequency.exponentialRampToValueAtTime(144.2, t + 2.4);
+
+        // LFO для аутентичного японского акустического биения «Мура» (1.8 Гц)
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(1.8, t);
+        lfoGain.gain.setValueAtTime(0.07, t);
+        lfo.connect(fundGain.gain);
+        lfo.start(t);
+        lfo.stop(t + 2.6);
+
+        fundGain.gain.setValueAtTime(0.42, t);
+        fundGain.gain.exponentialRampToValueAtTime(0.0001, t + 2.7);
+        fundamentalOsc.connect(fundGain);
+        fundGain.connect(this.sfxGain);
+        fundamentalOsc.start(t);
+        fundamentalOsc.stop(t + 2.8);
+
+        // 3. Саб-басовый теплый гул бронзового гонга (D2 - 73.41 Гц)
+        const subOsc = ctx.createOscillator();
+        const subGain = ctx.createGain();
+        subOsc.type = 'sine';
+        subOsc.frequency.setValueAtTime(73.41, t);
+        subGain.gain.setValueAtTime(0.30, t);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, t + 2.3);
+        subOsc.connect(subGain);
+        subGain.connect(this.sfxGain);
+        subOsc.start(t);
+        subOsc.stop(t + 2.4);
+
+        // 4. Обертоны священного колокола синтоистского святилища (Insen Harmonics)
+        const harmonics = [
+          { freq: 440.0, vol: 0.22, decay: 1.8 },   // A4
+          { freq: 587.33, vol: 0.18, decay: 1.5 },  // D5
+          { freq: 880.0, vol: 0.14, decay: 1.2 },   // A5
+          { freq: 1760.0, vol: 0.08, decay: 0.85 }  // A6 (кристальный перезвон)
+        ];
+
+        harmonics.forEach(({ freq, vol, decay }) => {
+          const hOsc = ctx.createOscillator();
+          const hGain = ctx.createGain();
+          hOsc.type = 'sine';
+          hOsc.frequency.setValueAtTime(freq, t);
+          hGain.gain.setValueAtTime(vol, t);
+          hGain.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+          hOsc.connect(hGain);
+          hGain.connect(this.sfxGain);
+          hOsc.start(t);
+          hOsc.stop(t + decay + 0.1);
+        });
+
+        break;
+      }
+
       default:
         break;
     }
+  }
+
+  // Священный храмовый колокол Бонсё и церемониальный гонг шиноби Конохи
+  playTempleBell() {
+    this.playSfx('temple_bell');
+  }
+
+  // Метод быстрого вызова колокольчика обновления
+  playNotificationBell() {
+    this.playSfx('temple_bell');
   }
 
   // ==========================================

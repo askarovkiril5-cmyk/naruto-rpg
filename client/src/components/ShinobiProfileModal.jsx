@@ -197,10 +197,10 @@ export default function ShinobiProfileModal({
         });
         if (res && res.success) {
           setSyncStatus('success');
-          setStatusMessage('✅ Аккаунт успешно зарегистрирован с паролем!');
+          setStatusMessage(res.message || '✅ Аккаунт успешно зарегистрирован с паролем!');
           setInputPassword('');
           setInputConfirmPassword('');
-          setTimeout(() => setSyncStatus(null), 4000);
+          setTimeout(() => setSyncStatus(null), 5000);
         } else {
           setSyncStatus('error');
           setStatusMessage(res?.error || 'Ошибка при регистрации аккаунта.');
@@ -214,9 +214,9 @@ export default function ShinobiProfileModal({
         });
         if (res && res.success) {
           setSyncStatus('success');
-          setStatusMessage('✅ Успешный вход в защищённый аккаунт! Все данные загружены.');
+          setStatusMessage(res.message || '✅ Успешный вход в защищённый аккаунт! Все данные загружены.');
           setInputPassword('');
-          setTimeout(() => setSyncStatus(null), 4000);
+          setTimeout(() => setSyncStatus(null), 5000);
         } else {
           setSyncStatus('error');
           setStatusMessage(res?.error || 'Ошибка при входе в аккаунт.');
@@ -225,8 +225,11 @@ export default function ShinobiProfileModal({
       }
     } catch (err) {
       setSyncStatus('error');
-      setStatusMessage('Ошибка связи с сервером: ' + err.message);
-      setTimeout(() => setSyncStatus(null), 4000);
+      const isFetchErr = err?.message?.toLowerCase().includes('fetch');
+      setStatusMessage(isFetchErr 
+        ? 'Сервер хоста недоступен. Игра работает в офлайн-режиме на вашем ПК!'
+        : 'Ошибка связи с сервером: ' + (err.message || 'Сбой сети'));
+      setTimeout(() => setSyncStatus(null), 5000);
     }
   };
 

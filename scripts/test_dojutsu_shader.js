@@ -55,7 +55,15 @@ const requiredModels = [
   'ikadzutigan_1',
   'ikadzutigan_2',
   'ikadzutigan_3',
-  'ikadzutigan_awakened'
+  'ikadzutigan_awakened',
+  'aoigan_1',
+  'aoigan_2',
+  'aoigan_3',
+  'aoigan_awakened',
+  'kingan_1',
+  'kingan_2',
+  'kingan_3',
+  'kingan_awakened'
 ];
 
 let allValid = true;

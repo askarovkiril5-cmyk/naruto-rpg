@@ -5,7 +5,10 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "parse": "node parse.js"
+    "parse": "node parse.js",
+    "test:concurrency": "node test_concurrency_stress_audit.js",
+    "test:hardening": "node test_server_hardening.js",
+    "test:update": "node test_e2e_update_distribution.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

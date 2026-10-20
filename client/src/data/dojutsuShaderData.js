@@ -48,6 +48,73 @@ export function calculateSchlickFresnel(cosTheta, ior = OPTICAL_CONSTANTS.GLASS_
 }
 
 /**
+ * AOIGAN PHOTOREALISTIC OCEANIC PBR OPTICS SPECIFICATION
+ * Physical Oceanic Light Transport, Beer-Lambert Volume Absorption,
+ * Bioluminescent Luciferin Caustics & Hydro-Blade Bevels
+ */
+export const AOIGAN_PBR_OPTICS = {
+  WATER_IOR: 1.333,
+  GLASS_IOR: 1.54,
+  RELATIVE_IOR: 1.54 / 1.333, // ~1.155 (Glass immersed in aquatic medium)
+  BEER_LAMBERT_ABSORPTION: {
+    RED_ATTENUATION: 0.0035,   // Deep attenuation of warm red spectra
+    GREEN_ATTENUATION: 0.0008, // Moderate green transmission
+    BLUE_ATTENUATION: 0.0002   // Deepest penetration in hadal trench
+  },
+  STROMA_PALETTE_CANONICAL: [
+    { offset: '0%', color: '#ecfeff', name: 'Crystalline Cyan Surface' },
+    { offset: '12%', color: '#a5f3fc', name: 'Euphotic Cyan Translucency' },
+    { offset: '26%', color: '#22d3ee', name: 'Bioluminescent Cerulean' },
+    { offset: '45%', color: '#0891b2', name: 'Mesopelagic Turquoise Ridge' },
+    { offset: '65%', color: '#0284c7', name: 'Bathypelagic Azure Sapphire' },
+    { offset: '82%', color: '#1e3a8a', name: 'Abyssal Deep-Trench Indigo' },
+    { offset: '93%', color: '#08132b', name: 'Hadal Trench Twilight Mantle' },
+    { offset: '100%', color: '#020617', name: 'Abyssal Midnight Sapphire Void' }
+  ],
+  GRADIENTS: {
+    WATER_BLADE_BEVEL: {
+      id: 'aoiganWaterBladeBevel',
+      type: 'linear',
+      x1: '0%', y1: '0%', x2: '100%', y2: '100%',
+      stops: [
+        { offset: '0%', color: '#ecfeff', opacity: 0.98 },
+        { offset: '22%', color: '#67e8f9', opacity: 0.88 },
+        { offset: '48%', color: '#0891b2', opacity: 0.82 },
+        { offset: '76%', color: '#0369a1', opacity: 0.90 },
+        { offset: '92%', color: '#082f49', opacity: 0.96 },
+        { offset: '100%', color: '#020617', opacity: 1.0 }
+      ]
+    },
+    BIOLUM_CORE: {
+      id: 'aoiganBiolumCore',
+      type: 'radial',
+      cx: '50%', cy: '50%', r: '50%',
+      stops: [
+        { offset: '0%', color: '#ffffff', opacity: 1.0 },
+        { offset: '22%', color: '#ecfeff', opacity: 0.95 },
+        { offset: '42%', color: '#00f5ff', opacity: 0.85 },
+        { offset: '68%', color: '#0891b2', opacity: 0.45 },
+        { offset: '88%', color: '#0f2b5c', opacity: 0.15 },
+        { offset: '100%', color: '#020617', opacity: 0.0 }
+      ]
+    },
+    ABYSSAL_REFRACTION: {
+      id: 'aoiganAbyssalRefraction',
+      type: 'radial',
+      cx: '42%', cy: '38%', r: '65%',
+      stops: [
+        { offset: '0%', color: '#ecfeff', opacity: 0.42 },
+        { offset: '25%', color: '#22d3ee', opacity: 0.28 },
+        { offset: '52%', color: '#0891b2', opacity: 0.35 },
+        { offset: '74%', color: '#0369a1', opacity: 0.65 },
+        { offset: '90%', color: '#0f172a', opacity: 0.88 },
+        { offset: '100%', color: '#020617', opacity: 0.98 }
+      ]
+    }
+  }
+};
+
+/**
  * FULL CANONICAL DŌJUTSU RELIC REGISTRY (ALL CANONICAL MODELS)
  */
 export const DOJUTSU_REGISTRY = {
@@ -194,25 +261,26 @@ export const DOJUTSU_REGISTRY = {
     id: 'madara_ms',
     family: 'Mangekyo',
     pattern: 'madara_ms',
-    name: 'Мангёкё Мадары (Трилистник)',
+    name: 'Мангёкё Мадары (Канонический Трилистник)',
     nameEn: 'Madara Mangekyo Sharingan',
     kanji: '万華鏡写輪眼 斑',
     owner: 'Мадара Учиха',
     stromePalette: [
-      { offset: '0%', color: '#ff2032' },
-      { offset: '30%', color: '#c90012' },
-      { offset: '62%', color: '#82000a' },
-      { offset: '85%', color: '#380004' },
-      { offset: '96%', color: '#100001' },
+      { offset: '0%', color: '#ff1836' },
+      { offset: '18%', color: '#d80218' },
+      { offset: '42%', color: '#9e0010' },
+      { offset: '68%', color: '#5c0008' },
+      { offset: '85%', color: '#280003' },
+      { offset: '96%', color: '#0e0001' },
       { offset: '100%', color: '#020000' }
     ],
     fiberColor: '#ff4758',
-    fresnelColor: '#ff707c',
+    fresnelColor: '#ff6b7a',
     causticGlow: '#ff0f30',
-    causticIntensity: 0.95,
-    dispersionColor: '#ff1f54',
-    bgAura: 'rgba(225, 29, 72, 0.85)',
-    desc: 'Монолитный трилистник с 3 взаимосвязанными кольцевыми томоэ, алыми окнами-апертурами и изолированным зрачком. Абсолютное Сусаноо.'
+    causticIntensity: 0.96,
+    dispersionColor: '#ff2650',
+    bgAura: 'rgba(225, 29, 72, 0.88)',
+    desc: 'Канонический монолитный трилистник Учихи Мадары: 3 кольцевых томоэ на 120°, соединенные непрерывными дуговыми мостами, с 3 глубокими алыми окнами-апертурами и изолированным зрачком. Абсолютное Сусаноо.'
   },
   kamui: {
     id: 'kamui',
@@ -550,6 +618,7 @@ export const DOJUTSU_REGISTRY = {
 
   // =========================================================================
   // 7. AOIGAN (OCEANIC SHINKAI VORTEX & ABYSSAL ARMOR)
+  // Standard: AAA Mobile Photorealistic Oceanic PBR Optics
   // =========================================================================
   aoigan_1: {
     id: 'aoigan_1',
@@ -559,21 +628,25 @@ export const DOJUTSU_REGISTRY = {
     nameEn: 'Aoigan (1-Drop Hydro Accord)',
     kanji: '青眼 一滴',
     owner: 'Клан Синкай',
+    waterRefraction: true,
+    oceanicWaterBlade: true,
+    biolumCore: true,
     stromePalette: [
-      { offset: '0%', color: '#e0f7fa' },
-      { offset: '25%', color: '#22d3ee' },
-      { offset: '55%', color: '#0891b2' },
-      { offset: '80%', color: '#0e7490' },
-      { offset: '95%', color: '#083344' },
-      { offset: '100%', color: '#021820' }
+      { offset: '0%', color: '#ecfeff' },
+      { offset: '14%', color: '#bae6fd' },
+      { offset: '32%', color: '#38bdf8' },
+      { offset: '52%', color: '#0284c7' },
+      { offset: '72%', color: '#0369a1' },
+      { offset: '88%', color: '#082f49' },
+      { offset: '100%', color: '#020617' }
     ],
     fiberColor: '#67e8f9',
     fresnelColor: '#a5f3fc',
     causticGlow: '#06b6d4',
     causticIntensity: 0.94,
     dispersionColor: '#22d3ee',
-    bgAura: 'rgba(6, 182, 212, 0.85)',
-    desc: 'Лазурное око клана Синкай 1 ступени: гидродинамическое восприятие и разгон нервной проводимости.'
+    bgAura: 'rgba(6, 182, 212, 0.88)',
+    desc: 'Лазурное око клана Синкай 1 ступени: 1 гидро-капля на 0°, начальный разгон нервной проводимости и чтение водных потоков.'
   },
   aoigan_2: {
     id: 'aoigan_2',
@@ -583,21 +656,25 @@ export const DOJUTSU_REGISTRY = {
     nameEn: 'Aoigan (2-Drop Fluid Current)',
     kanji: '青眼 雙滴',
     owner: 'Клан Синкай',
+    waterRefraction: true,
+    oceanicWaterBlade: true,
+    biolumCore: true,
     stromePalette: [
-      { offset: '0%', color: '#e0f7fa' },
-      { offset: '24%', color: '#06b6d4' },
-      { offset: '55%', color: '#0284c7' },
-      { offset: '80%', color: '#0369a1' },
-      { offset: '95%', color: '#082f49' },
-      { offset: '100%', color: '#021820' }
+      { offset: '0%', color: '#ecfeff' },
+      { offset: '14%', color: '#7dd3fc' },
+      { offset: '30%', color: '#06b6d4' },
+      { offset: '50%', color: '#0284c7' },
+      { offset: '70%', color: '#0369a1' },
+      { offset: '86%', color: '#0a2540' },
+      { offset: '100%', color: '#020617' }
     ],
     fiberColor: '#38bdf8',
     fresnelColor: '#7dd3fc',
     causticGlow: '#0284c7',
     causticIntensity: 0.95,
     dispersionColor: '#38bdf8',
-    bgAura: 'rgba(2, 132, 199, 0.85)',
-    desc: '2 лазурные капли: ускорение синапсов и чтение встречных водных и физических ударов.'
+    bgAura: 'rgba(2, 132, 199, 0.90)',
+    desc: '2 лазурные капли под 180°: парный гидродинамический ток, ускорение синапсов и чтение встречных атак.'
   },
   aoigan_3: {
     id: 'aoigan_3',
@@ -607,21 +684,25 @@ export const DOJUTSU_REGISTRY = {
     nameEn: 'Aoigan (3-Drop Maelstrom)',
     kanji: '青眼 三滴',
     owner: 'Клан Синкай',
+    waterRefraction: true,
+    oceanicWaterBlade: true,
+    biolumCore: true,
     stromePalette: [
       { offset: '0%', color: '#ecfeff' },
-      { offset: '22%', color: '#06b6d4' },
-      { offset: '54%', color: '#0284c7' },
-      { offset: '80%', color: '#075985' },
-      { offset: '95%', color: '#0c4a6e' },
-      { offset: '100%', color: '#02141e' }
+      { offset: '12%', color: '#38bdf8' },
+      { offset: '28%', color: '#00e5ff' },
+      { offset: '48%', color: '#0284c7' },
+      { offset: '68%', color: '#1e40af' },
+      { offset: '85%', color: '#0c1e3d' },
+      { offset: '100%', color: '#020617' }
     ],
-    fiberColor: '#00e5ff',
+    fiberColor: '#00f5ff',
     fresnelColor: '#67e8f9',
     causticGlow: '#00d4ff',
     causticIntensity: 0.96,
     dispersionColor: '#00f5ff',
-    bgAura: 'rgba(6, 182, 212, 0.9)',
-    desc: '3 капли водоворота Синкай: максимальное гидроускорение.'
+    bgAura: 'rgba(6, 182, 212, 0.92)',
+    desc: '3 капли водоворота Синкай (0°, 120°, 240°): высокоскоростной гидро-вихрь и максимальное ускорение рефлексов.'
   },
   aoigan_awakened: {
     id: 'aoigan_awakened',
@@ -631,25 +712,30 @@ export const DOJUTSU_REGISTRY = {
     nameEn: 'Aoigan Awakened (Abyssal Sovereign)',
     kanji: '青眼 深淵 魚鱗鎧',
     owner: 'Клан Синкай (Пробужденный)',
+    waterRefraction: true,
+    oceanicWaterBlade: true,
+    biolumCore: true,
     stromePalette: [
-      { offset: '0%', color: '#ffffff' },
-      { offset: '20%', color: '#22d3ee' },
-      { offset: '50%', color: '#0284c7' },
-      { offset: '78%', color: '#1e3a8a' },
-      { offset: '94%', color: '#0f172a' },
+      { offset: '0%', color: '#ecfeff' },
+      { offset: '12%', color: '#a5f3fc' },
+      { offset: '26%', color: '#00f5ff' },
+      { offset: '45%', color: '#0891b2' },
+      { offset: '65%', color: '#0284c7' },
+      { offset: '82%', color: '#1e3a8a' },
+      { offset: '93%', color: '#08132b' },
       { offset: '100%', color: '#020617' }
     ],
     fiberColor: '#67e8f9',
     fresnelColor: '#38bdf8',
-    causticGlow: '#00e5ff',
+    causticGlow: '#00f5ff',
     causticIntensity: 0.98,
     dispersionColor: '#00f5ff',
-    bgAura: 'rgba(6, 182, 212, 0.95)',
-    desc: '6 чешуйчатых лепестков Бездны Гёрин но Ёрой, сапфировый вихрь и абсолютная сверхзвуковая реакция.'
+    bgAura: 'rgba(6, 182, 212, 0.98)',
+    desc: '6 чешуйчатых лепестков Бездны Гёрин но Ёрой, сапфировый вихрь, биолюминесцентное ядро и абсолютная сверхзвуковая реакция.'
   },
 
   // =========================================================================
-  // 8. KINGAN (GOLDEN CLEAVING PRISM)
+  // 8. KINGAN (GOLDEN CLEAVING PRISM — 24K ELECTRUM PBR OPTICAL SPECIFICATION)
   // =========================================================================
   kingan_1: {
     id: 'kingan_1',
@@ -658,22 +744,26 @@ export const DOJUTSU_REGISTRY = {
     name: 'Кинган (1 кольцо фокуса)',
     nameEn: 'Kingan (Golden Calibration 1)',
     kanji: '金眼 一輪',
-    owner: 'Золотой Клан',
+    owner: 'Золотой Клан (Калибровка)',
     stromePalette: [
-      { offset: '0%', color: '#fffbeb' },
-      { offset: '25%', color: '#fde047' },
-      { offset: '55%', color: '#ca8a04' },
+      { offset: '0%', color: '#fffff2' },
+      { offset: '15%', color: '#fef3c7' },
+      { offset: '35%', color: '#fde047' },
+      { offset: '58%', color: '#ca8a04' },
       { offset: '78%', color: '#854d0e' },
-      { offset: '94%', color: '#451a03' },
-      { offset: '100%', color: '#1c0a00' }
+      { offset: '92%', color: '#3a1803' },
+      { offset: '100%', color: '#0a0401' }
     ],
     fiberColor: '#fef08a',
-    fresnelColor: '#fef08a',
-    causticGlow: '#facc15',
-    causticIntensity: 0.94,
-    dispersionColor: '#f59e0b',
-    bgAura: 'rgba(250, 204, 21, 0.75)',
-    desc: 'Золотое рассекающее око 1 ступени: калибровка фокуса на узлах чакры.'
+    fresnelColor: '#fef3c7',
+    causticGlow: '#f59e0b',
+    causticIntensity: 0.96,
+    dispersionColor: '#fbbf24',
+    bgAura: 'rgba(245, 158, 11, 0.78)',
+    metalRoughness: 0.12,
+    metalMetallic: 1.0,
+    goldAlloy: '24K Electrum (Au 78%, Ag 22%)',
+    desc: 'Золотое рассекающее око 1 ступени: калибровка фокуса на узлах чакры. 24K электрумовая строма, инкандесцентное платиново-золотое ядро и обсидиановый лимб.'
   },
   kingan_2: {
     id: 'kingan_2',
@@ -682,22 +772,26 @@ export const DOJUTSU_REGISTRY = {
     name: 'Кинган (2 кольца анализа)',
     nameEn: 'Kingan (Golden Calibration 2)',
     kanji: '金眼 二輪',
-    owner: 'Золотой Клан',
+    owner: 'Золотой Клан (Анализ)',
     stromePalette: [
-      { offset: '0%', color: '#fffbeb' },
-      { offset: '24%', color: '#facc15' },
-      { offset: '54%', color: '#ca8a04' },
-      { offset: '78%', color: '#854d0e' },
-      { offset: '94%', color: '#451a03' },
-      { offset: '100%', color: '#1c0a00' }
+      { offset: '0%', color: '#ffffff' },
+      { offset: '14%', color: '#fef08a' },
+      { offset: '34%', color: '#facc15' },
+      { offset: '56%', color: '#d97706' },
+      { offset: '76%', color: '#92400e' },
+      { offset: '92%', color: '#331202' },
+      { offset: '100%', color: '#070200' }
     ],
     fiberColor: '#fef08a',
-    fresnelColor: '#fef08a',
-    causticGlow: '#facc15',
-    causticIntensity: 0.95,
+    fresnelColor: '#fef3c7',
+    causticGlow: '#f59e0b',
+    causticIntensity: 0.97,
     dispersionColor: '#f59e0b',
-    bgAura: 'rgba(250, 204, 21, 0.8)',
-    desc: '2 золотых кольца: анализ швов и узлов чакры.'
+    bgAura: 'rgba(245, 158, 11, 0.82)',
+    metalRoughness: 0.12,
+    metalMetallic: 1.0,
+    goldAlloy: '24K Electrum (Au 78%, Ag 22%)',
+    desc: '2 концентрических золотых кольца с фасками: анализ швов и узлов чакры, повышенный фотонный поток и янтарная глубина.'
   },
   kingan_3: {
     id: 'kingan_3',
@@ -706,22 +800,27 @@ export const DOJUTSU_REGISTRY = {
     name: 'Кинган (3 кольца рассечения)',
     nameEn: 'Kingan (Golden Calibration 3)',
     kanji: '金眼 三輪',
-    owner: 'Золотой Клан',
+    owner: 'Золотой Клан (Рассечение)',
     stromePalette: [
       { offset: '0%', color: '#ffffff' },
-      { offset: '22%', color: '#fde047' },
-      { offset: '52%', color: '#eab308' },
-      { offset: '76%', color: '#a16207' },
-      { offset: '94%', color: '#542a06' },
-      { offset: '100%', color: '#1e0c01' }
+      { offset: '12%', color: '#fef08a' },
+      { offset: '28%', color: '#facc15' },
+      { offset: '50%', color: '#eab308' },
+      { offset: '72%', color: '#b45309' },
+      { offset: '86%', color: '#662404' },
+      { offset: '95%', color: '#240b02' },
+      { offset: '100%', color: '#040100' }
     ],
     fiberColor: '#ffffff',
     fresnelColor: '#fef08a',
-    causticGlow: '#facc15',
-    causticIntensity: 0.96,
+    causticGlow: '#d97706',
+    causticIntensity: 0.98,
     dispersionColor: '#fbbf24',
-    bgAura: 'rgba(250, 204, 21, 0.85)',
-    desc: '3 золотых кольца с клинописными рунами печатей.'
+    bgAura: 'rgba(245, 158, 11, 0.88)',
+    metalRoughness: 0.10,
+    metalMetallic: 1.0,
+    goldAlloy: '24K Electrum (Au 78%, Ag 22%)',
+    desc: 'Ровно 3 золотых кольца с прецизионными клинописными рунами печатей. Резонанс рассечения, плазменное ядро и глубокий имперский янтарь.'
   },
   kingan_awakened: {
     id: 'kingan_awakened',
@@ -730,22 +829,28 @@ export const DOJUTSU_REGISTRY = {
     name: 'Кинган (Печать разрушения)',
     nameEn: 'Kingan (Golden Sovereign Sovereign)',
     kanji: '金眼 破滅印',
-    owner: 'Золотой Клан (Пробужденный)',
+    owner: 'Золотой Клан (Пробужденный Суверен)',
     stromePalette: [
       { offset: '0%', color: '#ffffff' },
+      { offset: '8%', color: '#fffbeb' },
       { offset: '22%', color: '#fef08a' },
-      { offset: '52%', color: '#eab308' },
-      { offset: '78%', color: '#a16207' },
-      { offset: '94%', color: '#542a06' },
-      { offset: '100%', color: '#1e0c01' }
+      { offset: '44%', color: '#facc15' },
+      { offset: '66%', color: '#d97706' },
+      { offset: '82%', color: '#78350f' },
+      { offset: '94%', color: '#2a0c02' },
+      { offset: '100%', color: '#020100' }
     ],
     fiberColor: '#ffffff',
-    fresnelColor: '#fef08a',
-    causticGlow: '#facc15',
-    causticIntensity: 0.98,
-    dispersionColor: '#fbbf24',
-    bgAura: 'rgba(250, 204, 21, 0.9)',
-    desc: 'Октагональная призма Золотого Суверена с 4 перекрестными лазерами разрушения техник.'
+    fresnelColor: '#fef9c3',
+    causticGlow: '#d97706',
+    causticIntensity: 0.99,
+    dispersionColor: '#f59e0b',
+    bgAura: 'rgba(245, 158, 11, 0.95)',
+    metalRoughness: 0.08,
+    metalMetallic: 1.0,
+    goldAlloy: '24K Electrum (Au 78%, Ag 22%)',
+    laserBloom: true,
+    desc: 'Пробуждённая октагональная призма Золотого Суверена с 4 перекрестными когерентными лазерами разрушения техник и солнечной короной.'
   }
 };
 
@@ -763,6 +868,20 @@ export function getDojutsuShaderConfig(pattern = '', family = '', stageId = '') 
   const p = String(pattern || '').toLowerCase();
   const f = String(family || '').toLowerCase();
   const s = String(stageId || '').toLowerCase();
+
+  // 1. Rinne-Sharingan (Кагуя / Мадара 9 томоэ) — STRICTLY CRIMSON RED, never purple!
+  if (
+    p === 'rinne_sharingan' || 
+    p === 'kaguya' || 
+    s === 'rinne_sharingan' || 
+    s === 'kaguya' || 
+    p.includes('rinne_sharingan') || 
+    s.includes('rinne_sharingan') || 
+    f.includes('rinne_sharingan') ||
+    (s === 'rinnegan_awakened' && (p === 'kaguya' || p === 'rinne_sharingan'))
+  ) {
+    return DOJUTSU_REGISTRY.rinne_sharingan;
+  }
 
   // Direct ID check
   if (DOJUTSU_REGISTRY[s]) return DOJUTSU_REGISTRY[s];

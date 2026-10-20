@@ -33,6 +33,7 @@ export default function TopMenu({
   currentAccount,
   activeTitle,
   unreadMailCount = 0,
+  hasUpdateBadge = false,
   activeModel,
   userProfile,
   hasProfile,
@@ -249,29 +250,50 @@ export default function TopMenu({
           </span>
         </button>
 
-        {/* 6.5. Свиток уведомлений (Почта Конохи с цыферкой) */}
+        {/* 6.5. Свиток уведомлений (Почта Конохи с цыферкой и пульсирующим бейджем обновления) */}
         <button
           type="button"
           onClick={onOpenMail}
-          title={unreadMailCount > 0 ? `Почтовая служба Конохи: ${unreadMailCount} новых свитков!` : "Почта Конохи (Приказы Хокаге, донесения и вести деревни)"}
+          title={hasUpdateBadge ? "🔥 Доступно обновление игры! Нажмите для открытия свитка обновления" : unreadMailCount > 0 ? `Почтовая служба Конохи: ${unreadMailCount} новых свитков!` : "Почта Конохи (Приказы Хокаге, донесения и вести деревни)"}
           className={`w-full flex items-center justify-between gap-1.5 px-2.5 py-2.5 rounded-xl transition cursor-pointer group ${
-            unreadMailCount > 0
+            hasUpdateBadge
+              ? 'bg-gradient-to-r from-rose-950/90 via-red-950/80 to-zinc-900 border-2 border-rose-500 shadow-[0_0_25px_rgba(244,63,94,0.6)] text-rose-200 animate-pulse'
+              : unreadMailCount > 0
               ? 'bg-gradient-to-r from-rose-950/70 to-zinc-900 border border-rose-500/50 shadow-md shadow-rose-950/40 text-rose-300'
               : 'hover:bg-white/10 text-zinc-300 hover:text-amber-400'
           }`}
         >
           <div className="flex items-center gap-2.5">
             <div className="relative">
-              <Scroll className="w-5 h-5 text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
-              {unreadMailCount > 0 && (
-                <span className="sm:hidden absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
+              <Scroll className={`w-5 h-5 ${hasUpdateBadge ? 'text-rose-400 animate-bounce' : 'text-amber-400'} shrink-0 group-hover:scale-110 transition-transform`} />
+              {hasUpdateBadge ? (
+                <span className="absolute -top-1.5 -right-1.5 flex h-3.5 w-3.5 pointer-events-none" data-testid="shinobi-mail-icon-badge">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-80" />
+                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-rose-600 border border-white/80 shadow-[0_0_8px_rgba(244,63,94,1)]" />
+                </span>
+              ) : unreadMailCount > 0 && (
+                <span className="sm:hidden absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600" />
+                </span>
               )}
             </div>
-            <span className="text-xs font-semibold hidden sm:inline text-zinc-200 group-hover:text-amber-300">
+            <span className={`text-xs font-semibold hidden sm:inline ${hasUpdateBadge ? 'text-rose-200 font-black' : 'text-zinc-200 group-hover:text-amber-300'}`}>
               Почта Конохи
             </span>
           </div>
-          {unreadMailCount > 0 && (
+
+          {hasUpdateBadge ? (
+            <span className="flex items-center gap-1.5" data-testid="shinobi-mail-pulsing-badge">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-90" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,1)]" />
+              </span>
+              <span className="text-[9px] font-mono font-black px-2 py-0.5 rounded-full bg-gradient-to-r from-rose-600 via-red-600 to-rose-700 text-white shadow-[0_0_15px_rgba(244,63,94,0.9)] animate-pulse border border-rose-400/80 tracking-wider">
+                {unreadMailCount > 1 ? `ПАТЧ (${unreadMailCount})` : 'ПАТЧ'}
+              </span>
+            </span>
+          ) : unreadMailCount > 0 && (
             <span className="text-[10px] font-mono font-black px-1.5 py-0.5 rounded-full bg-rose-600 text-white shadow-md shadow-rose-600/60 animate-bounce">
               {unreadMailCount}
             </span>
@@ -368,10 +390,22 @@ export default function TopMenu({
           <button
             type="button"
             onClick={onOpenDeveloperBroadcast}
-            title="📢 Центр Оповещений Создателя: отправка системного сообщения всем игрокам в Почту Конохи"
-            className="w-full flex items-center justify-center sm:justify-start gap-2.5 px-2.5 py-2 rounded-xl bg-gradient-to-r from-amber-500/25 via-rose-500/20 to-purple-600/25 border border-amber-400/60 hover:border-amber-300 text-amber-300 shadow-lg shadow-amber-500/20 transition cursor-pointer group animate-pulse"
+            title="📢 Центр Оповещений Создателя: отправка системного сообщения и пакета обновления всем игрокам"
+            className={`w-full flex items-center justify-center sm:justify-start gap-2.5 px-2.5 py-2 rounded-xl transition cursor-pointer group ${
+              hasUpdateBadge
+                ? 'bg-gradient-to-r from-amber-500/30 via-rose-600/30 to-purple-600/30 border-2 border-rose-400 text-amber-200 shadow-[0_0_20px_rgba(244,63,94,0.5)] animate-pulse'
+                : 'bg-gradient-to-r from-amber-500/25 via-rose-500/20 to-purple-600/25 border border-amber-400/60 hover:border-amber-300 text-amber-300 shadow-lg shadow-amber-500/20 animate-pulse'
+            }`}
           >
-            <Megaphone className="w-5 h-5 text-amber-300 shrink-0 group-hover:scale-125 transition-transform" />
+            <div className="relative">
+              <Megaphone className="w-5 h-5 text-amber-300 shrink-0 group-hover:scale-125 transition-transform" />
+              {hasUpdateBadge && (
+                <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-600" />
+                </span>
+              )}
+            </div>
             <span className="text-xs font-black hidden sm:inline text-amber-200 group-hover:text-amber-100 uppercase tracking-tight">
               👑 Оповещение
             </span>

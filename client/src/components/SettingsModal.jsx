@@ -3,10 +3,12 @@ import {
   X, Image, Sliders, Palette, RotateCcw, Maximize2, Minimize2, 
   Check, Trash2, Upload, Sparkles, Monitor, Sun, ExternalLink,
   Eye, CheckCircle2, AlertCircle, Volume2, VolumeX, Music, Play, Pause, Globe,
-  Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Mic, Radio
+  Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Mic, Radio, Download
 } from 'lucide-react';
 import { audioManager, AUDIO_TRACKS } from '../utils/audioManager';
 import { getVoiceForJutsu } from '../data/jutsuVoiceData';
+import { downloadGameArchive } from '../utils/notificationManager';
+import { OFFICIAL_ONLINE_SERVER, LOCAL_DEV_SERVER, getBackendUrl } from '../utils/config';
 
 export const DEFAULT_SETTINGS = {
   bgImage: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?q=80&w=1920&auto=format&fit=crop',
@@ -143,7 +145,7 @@ export function syncThemeToServer(theme) {
     if (sessionRaw) {
       const { email, sessionToken } = JSON.parse(sessionRaw);
       if (email && sessionToken) {
-        fetch('http://localhost:4000/api/user/theme-settings', {
+        fetch(`${getBackendUrl()}/api/user/theme-settings`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email, sessionToken, themeSettings: theme })
@@ -194,7 +196,7 @@ export function initTheme() {
   return DEFAULT_SETTINGS;
 }
 
-export default function SettingsModal({ isOpen, onClose }) {
+export default function SettingsModal({ isOpen, onClose, backendUrl }) {
   const [settings, setSettings] = useState(() => {
     try {
       const saved = localStorage.getItem('naruto_custom_theme');
@@ -318,6 +320,36 @@ function formatTime(sec) {
     setTimeout(() => {
       window.location.reload();
     }, 800);
+  };
+
+  const [isDownloadingArchive, setIsDownloadingArchive] = useState(false);
+  const [downloadArchiveSuccess, setDownloadArchiveSuccess] = useState(false);
+
+  const effectiveBackendUrl = (
+    backendUrl || 
+    serverUrlInput || 
+    (typeof window !== 'undefined' && window.location.protocol !== 'file:' && window.location.origin) || 
+    OFFICIAL_ONLINE_SERVER
+  ).replace(/\/+$/, '');
+
+  const handleDownloadArchive = async (e) => {
+    e?.preventDefault();
+    try {
+      setIsDownloadingArchive(true);
+      audioManager.playSfx('click');
+      await downloadGameArchive({
+        downloadUrl: '/api/updates/download',
+        archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
+        backendUrl: effectiveBackendUrl
+      });
+      audioManager.playSfx('notification');
+      setDownloadArchiveSuccess(true);
+      setTimeout(() => setDownloadArchiveSuccess(false), 4000);
+    } catch (err) {
+      console.error('[SettingsModal] Ошибка скачивания архива обновления:', err);
+    } finally {
+      setIsDownloadingArchive(false);
+    }
   };
 
   // Применяем CSS при любом изменении settings
@@ -510,24 +542,79 @@ function formatTime(sec) {
 
           {/* 1.5. СЕТЕВОЙ СЕРВЕР (ОНЛАЙН ДЛЯ ДРУЗЕЙ) */}
           <div className="rounded-2xl p-4 bg-gradient-to-r from-blue-950/30 via-zinc-900/60 to-zinc-900/40 border border-blue-500/30 shadow-inner space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
-                <Globe className="w-5 h-5" />
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
+                  <Globe className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-xs sm:text-sm font-bold text-blue-300 uppercase tracking-wide flex items-center gap-2">
+                    Сетевой сервер (Онлайн для друзей)
+                  </h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    Официальный облачный сервер Render работает 24/7. Играйте с друзьями по сети без установки сервера и без сторонних VPN!
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-bold text-blue-300 uppercase tracking-wide flex items-center gap-2">
-                  Сетевой сервер (Онлайн для друзей)
-                </h3>
-                <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Укажите публичный адрес сервера (например с Render, Railway или туннеля), чтобы играть с друзьями по сети без локального сервера.
-                </p>
+
+              {/* Бейдж текущего активного адреса */}
+              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-900/40 border border-blue-500/40 text-[11px] font-mono text-blue-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>{effectiveBackendUrl.replace(/^https?:\/\//, '')}</span>
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2">
+            {/* Быстрые пресеты серверов в 1 клик */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setServerUrlInput(OFFICIAL_ONLINE_SERVER);
+                  localStorage.setItem('naruto_server_ip', OFFICIAL_ONLINE_SERVER);
+                  setServerUrlSuccess(true);
+                  setTimeout(() => window.location.reload(), 600);
+                }}
+                className="px-3 py-2 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 border border-blue-400/40 hover:border-blue-400 text-left transition flex items-center justify-between cursor-pointer group"
+              >
+                <div>
+                  <div className="text-xs font-bold text-blue-200 flex items-center gap-1.5">
+                    <span>🌐 Онлайн-сервер (Render)</span>
+                    <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.2 rounded-full">Основной</span>
+                  </div>
+                  <div className="text-[10px] text-zinc-400 font-mono mt-0.5 truncate">
+                    naruto-rpg-zn0h.onrender.com
+                  </div>
+                </div>
+                <Check className="w-4 h-4 text-blue-300 opacity-60 group-hover:opacity-100 transition" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setServerUrlInput(LOCAL_DEV_SERVER);
+                  localStorage.setItem('naruto_server_ip', LOCAL_DEV_SERVER);
+                  setServerUrlSuccess(true);
+                  setTimeout(() => window.location.reload(), 600);
+                }}
+                className="px-3 py-2 rounded-xl bg-zinc-800/40 hover:bg-zinc-800/80 border border-white/10 hover:border-zinc-500 text-left transition flex items-center justify-between cursor-pointer group"
+              >
+                <div>
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <span>💻 Локальный сервер хоста</span>
+                  </div>
+                  <div className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                    http://localhost:4000
+                  </div>
+                </div>
+                <Check className="w-4 h-4 text-zinc-400 opacity-60 group-hover:opacity-100 transition" />
+              </button>
+            </div>
+
+            {/* Ручной ввод адреса */}
+            <div className="flex flex-col sm:flex-row gap-2 pt-1">
               <input
                 type="text"
-                placeholder="http://localhost:4000 или https://your-game.onrender.com"
+                placeholder="https://naruto-rpg-zn0h.onrender.com или адрес сервера"
                 value={serverUrlInput}
                 onChange={(e) => setServerUrlInput(e.target.value)}
                 className="flex-1 bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60 font-mono"
@@ -541,11 +628,30 @@ function formatTime(sec) {
                 <span>Применить адрес</span>
               </button>
             </div>
+
             {serverUrlSuccess && (
               <div className="text-[11px] text-emerald-400 flex items-center gap-1 font-mono">
                 <CheckCircle2 className="w-3.5 h-3.5" /> Адрес сервера сохранён! Перезагрузка страницы...
               </div>
             )}
+
+            {/* Быстрое скачивание актуальной версии игры с сервера */}
+            <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-zinc-300">
+                Актуальный пакет игры: <strong className="text-amber-300">v1.1.0 (201 МБ)</strong>
+              </span>
+              <a
+                href={`${effectiveBackendUrl}/api/updates/download`}
+                download="Naruto_RPG_Игра_для_Друзей.zip"
+                target="_blank"
+                rel="noreferrer"
+                onClick={handleDownloadArchive}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[11px] transition flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95 disabled:opacity-50"
+              >
+                <Download className={`w-3.5 h-3.5 ${isDownloadingArchive ? 'animate-bounce' : ''}`} />
+                <span>{downloadArchiveSuccess ? '✅ Скачивание начато!' : '📥 Скачать ZIP-архив игры с сервера'}</span>
+              </a>
+            </div>
           </div>
 
           {/* 2. ГОТОВЫЕ ФОНЫ В СТИЛЕ НАРУТО (ПРЕСЕТЫ В 1 КЛИК) */}

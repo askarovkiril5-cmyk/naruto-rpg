@@ -33,3 +33,5 @@ backup/
 *backup*
 *.zip
 scripts/*.exe
+scratch/
+server/test_sandbox_data/

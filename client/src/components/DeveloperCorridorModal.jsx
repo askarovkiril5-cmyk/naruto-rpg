@@ -1,3 +1,4 @@
+import { OFFICIAL_ONLINE_SERVER, getBackendUrl } from '../utils/config';
 import React, { useState } from 'react';
 import { 
   Crown, Zap, Shield, Sparkles, Check, Copy, Share2, 

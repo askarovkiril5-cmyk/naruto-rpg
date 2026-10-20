@@ -1,3 +1,4 @@
+import { getBackendUrl } from '../utils/config';
 import React, { useState, useEffect } from 'react';
 import { 
   Bot, Key, Sparkles, Check, AlertCircle, RefreshCw, 
@@ -49,7 +50,7 @@ export default function AiModelModal({
   onClose,
   activeModel,
   onSelectModel,
-  backendUrl = 'http://localhost:4000',
+  backendUrl = getBackendUrl(),
   currentAccount,
   onSelectAccount,
   onOpenAccountModal,

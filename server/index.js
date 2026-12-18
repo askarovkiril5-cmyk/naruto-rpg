@@ -2040,7 +2040,7 @@ io.on('connection', (socket) => {
     if (!participant(room)) return;
     room.generation = null;
     room.gmMemory = null;
-    if (room.isResolving) corridor.close(room);
+    if (room.isResolving) corridor.abort(room, 'Бой сброшен в лобби');
     if (room.bridge) room.bridge.read = null;
     io.to(roomId).emit('ai_thinking_stage',{isThinking:false});
     // 1. Очищаем все таймеры переподключения
@@ -2099,7 +2099,7 @@ io.on('connection', (socket) => {
     for (const [roomId, room] of rooms.entries()) {
       for (const [pId, player] of room.players.entries()) {
         if (player.socketId === socket.id) {
-          if (room.hostId === socket.id) corridor.close(room);
+          if (room.status === 'LOBBY' && room.hostId === socket.id) corridor.close(room);
           player.isConnected = false;
 
           if (room.status === 'LOBBY') {

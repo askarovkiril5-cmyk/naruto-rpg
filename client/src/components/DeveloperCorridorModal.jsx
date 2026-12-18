@@ -46,7 +46,7 @@ export default function DeveloperCorridorModal({isOpen, onClose, socket, roomId,
       <span className={'w-2 h-2 rounded-full '+(state === 'off' ? 'bg-zinc-500' : state === 'pairing' ? 'bg-amber-400' : 'bg-emerald-400')}/>
       {labels[state]} {host && <span className="ml-auto text-zinc-400 truncate">{host}</span>}
     </div>
-    <p className="text-sm leading-relaxed text-zinc-300">Мастер получит правила, карточки бойцов и ходы после того, как все подтвердят действия. Личные сообщения в чат не передаются. Держите чат мастера открытым. На ответ у него есть 5 минут. Если чат перестанет запрашивать задания на 90 секунд между ходами, подключите его заново.</p>
+    <p className="text-sm leading-relaxed text-zinc-300">Мастер получит правила, карточки бойцов и ходы после того, как все подтвердят действия. Личные сообщения в чат не передаются. Держите чат мастера открытым. На ответ у него есть 10 минут. Коридор остаётся включённым, пока вы не отключите его вручную.</p>
     {isHost ? <>
       <details className="my-4 text-sm text-zinc-300" open={state === 'off'}>
         <summary className="cursor-pointer text-amber-200">Как подключить открытый чат</summary>
@@ -55,7 +55,7 @@ export default function DeveloperCorridorModal({isOpen, onClose, socket, roomId,
         <p>Откройте проект в Antigravity и обновите список MCP. Включите коридор, вставьте приглашение в отдельный чат с инструментом arena_turn и дождитесь подключения.</p>
       </details>
       {state === 'pairing' && code && <div className="space-y-3">
-        <p className="text-xs text-zinc-400">Одноразовый код действует 3 минуты. Его нельзя отправлять другим игрокам.</p>
+        <p className="text-xs text-zinc-400">Одноразовый код действует до подключения чата. Его нельзя отправлять другим игрокам.</p>
         <textarea ref={text} readOnly value={instruction} aria-label="Приглашение для мастера" className="w-full bg-white/5 rounded-lg p-3 text-xs h-28" onFocus={e=>e.target.select()}/>
         <button className="w-full flex items-center justify-center gap-2 rounded-xl bg-amber-300 text-zinc-950 font-semibold p-3 text-sm" onClick={async()=>{
           try { await navigator.clipboard.writeText(instruction); setCopied(true); }

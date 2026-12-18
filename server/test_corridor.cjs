@@ -60,26 +60,32 @@ async function run(bot) {
   const chat = (await call({code})).match(/chat=([a-f0-9-]+)/)[1];
   assert.match(await call({code}),/Нет соединения/);
   const version = bot?'0.3.2':'0.3.3';
-  const scene = event(a,'gm_round_narrative',d=>d.isOpening);
+  const scene = bot ? null : event(a,'gm_round_narrative',d=>d.isOpening);
   const thinking = event(a,'ai_thinking_stage',d=>d.isThinking);
   a.emit(bot?'start_bot_battle':'start_battle',{roomId,playerName:'Первый',gameVersion:version,autoFillBots:false});
   await thinking;
   const start = await task(chat);
   const file = fs.readdirSync(path.resolve(cwd,'../rules')).find(f=>f.includes(version.replaceAll('.','_')) && f.endsWith('.md'));
   assert.ok(start.text.replaceAll('\r','').includes(fs.readFileSync(path.resolve(cwd,'../rules',file),'utf8').replaceAll('\r','').trim()));
-  await call({chat,id:start.id,answer:'Ветер на арене'});
-  assert.equal((await scene).narrative,'Ветер на арене');
-  for(const s of [a,b].filter(Boolean)) {
+  let hostSocket = a;
+  if (bot) {
+    a.disconnect();
+    hostSocket = await join(roomId,'Первый');
+  }
+  const reopenedScene = bot ? event(hostSocket,'gm_round_narrative',d=>d.isOpening) : scene;
+  assert.match(await call({chat,id:start.id,answer:'Ветер на арене'}),/доставлен/);
+  assert.equal((await reopenedScene).narrative,'Ветер на арене');
+  for(const s of [hostSocket,b].filter(Boolean)) {
     const checked=event(s,'arsenal_checked');
     s.emit('confirm_arsenal',{roomId,selectedJutsuIds:[],fill:true});
     const out = await checked;
     assert.equal(new Set(out.ids).size,30);
     assert.ok(out.valid);
   }
-  const revealed=event(a,'actions_revealed');
-  const busy = event(a,'ai_thinking_stage',d=>d.isThinking);
-  a.emit('submit_hidden_action',{roomId,playerId:'Второй',actionText:'Наблюдаю за склоном'});
-  a.emit('submit_hidden_action',{roomId,actionText:'Дубликат'});
+  const revealed=event(hostSocket,'actions_revealed');
+  const busy = event(hostSocket,'ai_thinking_stage',d=>d.isThinking);
+  hostSocket.emit('submit_hidden_action',{roomId,playerId:'Второй',actionText:'Наблюдаю за склоном'});
+  hostSocket.emit('submit_hidden_action',{roomId,actionText:'Дубликат'});
   if(b) b.emit('submit_hidden_action',{roomId,actionText:'Жду у дерева'});
   await busy;
   const job=await task(chat);
@@ -90,16 +96,16 @@ async function run(bot) {
   const verdict = {narrative:'Оба бойца ждут.',whySo:'Движения нет.',newDistance:20,p1ChakraChange:0,p2ChakraChange:0,p1Wounds:'нет',p2Wounds:'нет',isBattleOver:false,winner:null};
   assert.match(await call({chat,id:job.id,answer:JSON.stringify({...verdict,newDistance:-5})}),/тем же id/);
   assert.match(await call({chat,id:job.id,answer:JSON.stringify({...verdict,fighterStates:[{dead:true},{}]})}),/тем же id/);
-  const next = event(a,'next_round_ready');
+  const next = event(hostSocket,'next_round_ready');
   await call({chat,id:job.id,answer:JSON.stringify(verdict)});
   const actions = (await revealed).revealed;
   assert.equal(actions[0].authorName,'Первый');
   assert.equal(actions[0].text,'Наблюдаю за склоном');
   assert.equal((await next).roundNumber,2);
-  const reset = event(a,'lobby_reset_complete');
-  a.emit('reset_to_lobby',{roomId});
+  const reset = event(hostSocket,'lobby_reset_complete');
+  hostSocket.emit('reset_to_lobby',{roomId});
   await reset;
-  a.disconnect(); b?.disconnect();
+  hostSocket.disconnect(); b?.disconnect();
   console.log('PASS '+roomId+' '+version);
 }
 async function teamBattle() {

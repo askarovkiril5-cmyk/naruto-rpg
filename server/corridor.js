@@ -4,6 +4,7 @@ const { randomBytes, createHash } = require('node:crypto');
 const secret = () => randomBytes(24).toString('hex');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const WAIT = 20000;
+const ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
 const sessions = new Map();
 
 function status(room) {
@@ -18,13 +19,22 @@ function close(room, reason = 'Коридор отключён') {
   const b = room?.bridge;
   if (!b) return;
   sessions.delete(b.key);
-  clearTimeout(b.expiry);
   room.bridge = null;
   room.isCorridorActive = false;
   room.corridorHost = null;
   b.pending?.reject(new Error(reason));
   b.wake?.();
   b.notify();
+}
+
+function abort(room, reason = 'Запрос отменён') {
+  const b = room?.bridge;
+  if (!b) return;
+  b.pending?.reject(new Error(reason));
+  if (room.bridge === b && b.state === 'busy') {
+    b.state = 'online';
+    b.notify();
+  }
 }
 
 function register(socket, io, rooms) {
@@ -46,16 +56,14 @@ function register(socket, io, rooms) {
     };
     sessions.set(b.key, room);
     room.corridorHost = owner.name;
-    b.expiry = setTimeout(() => close(room), 180000);
     b.notify();
     reply({...status(room), code});
   });
 }
 
-function touch(room, state, ttl) {
+function touch(room, state) {
   const b = room.bridge;
-  clearTimeout(b.expiry);
-  b.expiry = setTimeout(() => close(room, 'Чат Antigravity перестал отвечать'), ttl);
+  if (!b) return;
   if (b.state !== state) {
     b.state = state;
     room.isCorridorActive = true;
@@ -78,7 +86,7 @@ function install(app) {
       sessions.delete(key);
       b.key = digest(token);
       sessions.set(b.key, room);
-      touch(room,'online',90000);
+      touch(room,'online');
       return res.json({token});
     }
     const job = b.pending;
@@ -97,12 +105,12 @@ function install(app) {
         catch (err) { return res.status(400).json({error:err.message+' Исправьте JSON и повторите ответ с тем же id.'}); }
       }
       job.resolve(answer.trim());
-      touch(room,'online',90000);
+      touch(room,'online');
       return res.json({accepted:true});
     }
     if (!job) {
       if (b.wake) return res.status(409).json({error:'В этом чате уже идёт ожидание.'});
-      touch(room,'online',90000);
+      touch(room,'online');
       await new Promise(resolve => {
         const timer = setTimeout(done, WAIT);
         function done() {
@@ -123,7 +131,8 @@ function install(app) {
       return res.status(409).json({error:'Прочитайте предыдущую часть запроса.'});
     next.cursor = Math.max(n+1, next.cursor);
     next.delivered = next.cursor === next.parts.length;
-    touch(room,'busy',300000);
+    next.arm?.();
+    touch(room,'busy');
     res.json({id:next.id, kind:next.kind, part:n, count:next.parts.length, text:next.parts[n]});
   });
 }
@@ -142,15 +151,20 @@ function ask(room, kind, rules, prompt, validate) {
     (kind === 'opening' ? 'Верни вводную сцену обычным текстом.' : 'Верни только JSON текущего раунда.') + '\n' + prompt;
   for (let i=0; i<task.length; i+=12000) parts.push(task.slice(i,i+12000));
   return new Promise((resolve,reject) => {
-    const timer = setTimeout(() => close(room,'Истекло время ответа Antigravity'),300000);
+    let timer;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => abort(room,'Истекло время ответа Antigravity (10 минут)'),ANSWER_TIMEOUT_MS);
+    };
     const finish = () => { clearTimeout(timer); b.pending = null; };
     b.pending = {
-      id:secret(), kind, validate, parts, cursor:0,
+      id:secret(), kind, validate, parts, cursor:0, arm,
       resolve(value) { b.read = hash; finish(); resolve(value); },
       reject(error) { finish(); reject(error); }
     };
+    arm();
     b.wake?.();
   });
 }
 
-module.exports = { register, install, close, ask, status };
+module.exports = { register, install, close, abort, ask, status };

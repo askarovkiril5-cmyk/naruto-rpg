@@ -5,18 +5,20 @@ services:
     plan: free
     region: frankfurt
     dockerfilePath: Dockerfile
+    healthCheckPath: /api/health
     envVars:
       - key: PORT
         value: 4000
       - key: NODE_ENV
         value: production
       - key: DATA_DIR
-        value: /var/data
+        value: /tmp/naruto-data
       - key: GEMINI_API_KEY
         sync: false
       - key: OPENAI_API_KEY
         sync: false
-    disk:
-      name: naruto-data
-      mountPath: /var/data
-      sizeGB: 1
+    # Примечание: для постоянного хранилища (disk) переключите plan на starter и раскомментируйте блок ниже:
+    # disk:
+    #   name: naruto-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

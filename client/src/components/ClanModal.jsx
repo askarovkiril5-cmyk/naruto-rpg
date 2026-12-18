@@ -1,3 +1,6 @@
+import {ClanGoals} from './Scoreboard';
+import {Board,RankGap,mergeMessages,keyOf} from './SocialBoard';
+import {SearchBox,clean,NoResults} from './ShinobiPanel';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Shield, Users, Trophy, MessageSquare, Plus, Send, 
@@ -41,41 +44,55 @@ export default function ClanModal({
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState('');
   const chatEndRef = useRef(null);
-
+  const [memberFilter,setMemberFilter]=useState('');
+  const [order,setOrder]=useState('default');
+  const [emblemQuery,setEmblemQuery]=useState('');
+  const [chatQuery,setChatQuery]=useState('');
+  const [loadError,setLoadError]=useState(false);
+  const [topError,setTopError]=useState(false);
+  const [chatError,setChatError]=useState('');
+  const [sending,setSending]=useState(false);
+  const [inviting,setInviting]=useState(false);
+  const topRequest=useRef(0);
+  const clanRequest=useRef(0);
+  const followChat=useRef(true);
   const myIdentifier = userProfile?.email || userProfile?.name || playerName || 'shinobi';
 
   // 1. Загрузка клана пользователя
   const fetchMyClan = async () => {
+    const token=++clanRequest.current;
+    setLoadError(false);
     try {
       setLoadingClan(true);
       const res = await fetch(`${backendUrl}/api/clans/my/${encodeURIComponent(myIdentifier)}`);
-      if (res.ok) {
-        const data = await res.json();
-        setMyClan(data.clan || null);
-        if (data.clan) {
-          setChatMessages(data.clan.chat || []);
-        }
-      }
-    } catch (e) {
-      console.warn('[ClanModal] Error fetching my clan:', e);
+      if(!res.ok) throw Error();
+      const {clan}=await res.json();
+      if(clanRequest.current!==token)return;
+      if(clan?.id!==myClan?.id){setChatInput('');setChatQuery('');setMemberFilter('');}
+      setMyClan(clan || null);
+      setChatMessages(clan?.chat || []);
+      setActiveTab(clan?'members':'top');
+    } catch {
+      if(token===clanRequest.current)setLoadError(true);
     } finally {
-      setLoadingClan(false);
+      if(token===clanRequest.current)setLoadingClan(false);
     }
   };
 
   // 2. Загрузка топа кланов
   const fetchClanLeaderboard = async () => {
+    const token=++topRequest.current;
+    setTopError(false);
     try {
       setLoadingTop(true);
       const res = await fetch(`${backendUrl}/api/clans/leaderboard`);
-      if (res.ok) {
-        const data = await res.json();
-        setClanLeaderboard(Array.isArray(data) ? data : []);
-      }
-    } catch (e) {
-      console.warn('[ClanModal] Error fetching leaderboard:', e);
+      if(!res.ok) throw Error();
+      const data=await res.json();
+      if(token===topRequest.current)setClanLeaderboard(data);
+    } catch {
+      if(token===topRequest.current)setTopError(true);
     } finally {
-      setLoadingTop(false);
+      if(token===topRequest.current)setLoadingTop(false);
     }
   };
 
@@ -84,6 +101,7 @@ export default function ClanModal({
     if (!isOpen) return;
     fetchMyClan();
     fetchClanLeaderboard();
+    return ()=>{clanRequest.current++;topRequest.current++;};
   }, [isOpen, myIdentifier]);
 
   // Socket слушатели для закрытого чата и обновления клана
@@ -91,14 +109,12 @@ export default function ClanModal({
     if (!socket || !myClan?.id) return;
 
     // Входим в сокет-комнату клана
-    socket.emit('join_clan_room', { clanId: myClan.id });
+    const join=()=>socket.emit('join_clan_room',{clanId:myClan.id});
+    join();
+    socket.on('connect',join);
 
     const handleNewMessage = (msg) => {
-      setChatMessages(prev => {
-        if (prev.some(m => m.id === msg.id)) return prev;
-        return [...prev, msg];
-      });
-      setTimeout(() => chatEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+      setChatMessages(prev=>mergeMessages(prev,[msg]));
     };
 
     const handleClanUpdated = (updatedClan) => {
@@ -117,6 +133,7 @@ export default function ClanModal({
     socket.on('clan_disbanded', handleClanDisbanded);
 
     return () => {
+      socket.off('connect',join);
       socket.emit('leave_clan_room', { clanId: myClan.id });
       socket.off('clan_message_received', handleNewMessage);
       socket.off('clan_updated', handleClanUpdated);
@@ -125,11 +142,17 @@ export default function ClanModal({
   }, [socket, myClan?.id]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatMessages, activeTab]);
+    if (isOpen && activeTab==='chat' && followChat.current) chatEndRef.current?.scrollIntoView({block:'nearest'});
+  }, [chatMessages, activeTab, chatQuery, isOpen]);
 
   if (!isOpen) return null;
-
+  const isMine=clan=>clan.id===myClan?.id;
+  const members=(myClan?.membersDetails || []).filter(m=>clean([m.name,m.rank?.title,m.activeTitle].join(' ')).includes(clean(memberFilter)));
+  if(order==='name')members.sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  if(order==='xp')members.sort((a,b)=>b.clanXp-a.clanXp);
+  if(order==='wins')members.sort((a,b)=>(b.pvpStats?.battlesWon||0)-(a.pvpStats?.battlesWon||0));
+  const crests=CLAN_EMBLEMS.filter(e=>clean([e.name,e.elementBadge,e.defaultMotto].join(' ')).includes(clean(emblemQuery)));
+  const messages=chatMessages.filter(m=>clean(m.fromName+' '+m.text).includes(clean(chatQuery)));
   const isLeader = myClan && String(myClan.leaderKey).toLowerCase() === String(myIdentifier).toLowerCase();
   const currentEmblem = getClanEmblemById(myClan ? myClan.emblemId : selectedEmblemId);
 
@@ -168,8 +191,9 @@ export default function ClanModal({
       }
 
       audioManager.playSfx('gong');
+      setChatInput('');setChatQuery('');setMemberFilter('');
       setMyClan(data.clan);
-      setActiveTab('members');
+      setChatMessages(data.clan?.chat||[]); setActiveTab('members');
       fetchClanLeaderboard();
     } catch (err) {
       setCreateError('Ошибка связи с сервером при создании клана.');
@@ -186,7 +210,7 @@ export default function ClanModal({
       setInviteError('Укажите имя или почту шиноби для приглашения!');
       return;
     }
-
+    if(inviting)return;setInviting(true);
     try {
       const res = await fetch(`${backendUrl}/api/clans/invite`, {
         method: 'POST',
@@ -208,39 +232,30 @@ export default function ClanModal({
       setTimeout(() => setInviteSuccess(''), 4000);
     } catch (err) {
       setInviteError('Ошибка при отправке свитка приглашения.');
-    }
+    } finally {setInviting(false);}
   };
 
   // 3. Отправка сообщения в чат клана
   const handleSendMessage = async (e) => {
     e?.preventDefault();
-    if (!chatInput.trim() || !myClan) return;
-
-    const text = chatInput.trim();
-    setChatInput('');
-
+    if (!chatInput.trim() || !myClan || sending) return;
+    const text=chatInput.trim();
+    setSending(true);
+    setChatError('');
     try {
-      if (socket) {
-        socket.emit('send_clan_message', {
-          clanId: myClan.id,
-          fromKey: myIdentifier,
-          fromName: userProfile?.name || playerName,
-          text
-        });
-      } else {
-        await fetch(`${backendUrl}/api/clans/${myClan.id}/messages`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fromKey: myIdentifier,
-            fromName: userProfile?.name || playerName,
-            text
-          })
-        });
-      }
-    } catch (err) {
-      console.warn('Clan message send error:', err);
-    }
+      const res=await fetch(backendUrl+'/api/clans/'+myClan.id+'/messages',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({fromKey:myIdentifier,fromName:userProfile?.name || playerName,text})
+      });
+      const data=await res.json();
+      if(!res.ok || !data.success || !data.message)throw Error();
+      followChat.current=true;
+      setChatQuery('');
+      setChatMessages(prev=>mergeMessages(prev,[data.message]));
+      setChatInput('');
+    } catch {
+      setChatError('Сообщение не отправлено. Попробуй ещё раз.');
+    } finally {setSending(false);}
   };
 
   // 4. Покинуть клан
@@ -285,7 +300,7 @@ export default function ClanModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fade-in select-none">
-      <div className="w-full max-w-4xl h-[90vh] rounded-3xl bg-zinc-950/98 border border-amber-500/30 shadow-2xl flex flex-col overflow-hidden text-zinc-100">
+      <div className="sn-sheet sc-clan w-full max-w-4xl h-[90vh] rounded-3xl bg-zinc-950/98 border border-amber-500/30 shadow-2xl flex flex-col overflow-hidden text-zinc-100">
         
         {/* ШАПКА КЛАНА */}
         <div className="p-4 sm:p-5 border-b border-white/10 bg-gradient-to-r from-zinc-950 via-zinc-900 to-zinc-950 flex items-center justify-between gap-3 shrink-0">
@@ -302,16 +317,16 @@ export default function ClanModal({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400">
-                  {myClan ? '🏯 Мой Клан Конохи' : '🏯 Клановая Система Конохи'}
+                  {myClan?'Мой клан':'Кланы'}
                 </span>
                 {myClan && (
                   <span className="text-[9px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                    {isLeader ? '👑 Вы Глава Клана' : '🛡️ Соклановец'}
+                    {isLeader?'Глава':'Участник'}
                   </span>
                 )}
               </div>
               <h2 className="text-lg sm:text-xl font-black text-white flex items-center gap-2">
-                <span>{myClan ? myClan.name : 'Великие Кланы Мира Шиноби'}</span>
+                  <span>{myClan?.name || 'Рейтинг и создание клана'}</span>
               </h2>
               {myClan?.motto && (
                 <p className="text-xs text-zinc-400 italic font-serif">
@@ -331,81 +346,19 @@ export default function ClanModal({
         </div>
 
         {/* НАВИГАЦИОННЫЕ ВКЛАДКИ */}
-        <div className="flex items-center gap-2 p-2.5 sm:px-5 border-b border-white/5 bg-zinc-950/80 overflow-x-auto scrollbar-none shrink-0">
-          {myClan ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('members')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'members'
-                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
-                    : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <Users className="w-4 h-4" />
-                <span>Соклановцы ({myClan.memberCount || 1})</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('chat')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'chat'
-                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
-                    : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>Чат Клана</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => { setActiveTab('top'); fetchClanLeaderboard(); }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'top'
-                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
-                    : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <Trophy className="w-4 h-4 text-amber-400" />
-                <span>Топ Кланов Конохи</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => setActiveTab('create')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'create'
-                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
-                    : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <Plus className="w-4 h-4" />
-                <span>Основать Клан</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => { setActiveTab('top'); fetchClanLeaderboard(); }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'top'
-                    ? 'bg-amber-600 text-white shadow-md shadow-amber-600/30'
-                    : 'bg-zinc-900 text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <Trophy className="w-4 h-4 text-amber-400" />
-                <span>Топ Кланов Конохи</span>
-              </button>
-            </>
-          )}
-        </div>
+        <nav className="sn-steps">
+          {(myClan?[['members','Состав · '+myClan.memberCount],['chat','Чат клана'],['top','Рейтинг']]:
+            [['top','Рейтинг'],['create','Основать клан']]).map(([id,label])=>
+            <button className="sn-btn" key={id} aria-pressed={activeTab===id} onClick={()=>{
+              setActiveTab(id);
+              if(id==='chat') followChat.current=true;
+              if(id==='top')fetchClanLeaderboard();
+            }}>{label}</button>)}
+        </nav>
 
         {/* ТЕЛО МОДАЛЬНОГО ОКНА */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 scrollbar-thin">
+        <div key={activeTab} className="flex-1 overflow-y-auto sc-content">
+          {loadingClan ? <p>Загружаем клан…</p> : loadError ? <button className="sn-btn" onClick={fetchMyClan}>Повторить загрузку клана</button> : <>
           
           {/* ВКЛАДКА 1: СПИСОК СОКЛАНОВЦЕВ (MEMBERS) */}
           {activeTab === 'members' && myClan && (
@@ -421,7 +374,7 @@ export default function ClanModal({
                 }}
               >
                 <div 
-                  className="shrink-0 flex items-center justify-center cursor-pointer group/zoom relative"
+                  data-radiant={myClan.level>=5} className="shrink-0 flex items-center justify-center cursor-pointer group/zoom relative"
                   onClick={() => {
                     audioManager?.playSfx?.('click');
                     setFullscreenEmblemId(currentEmblem.id);
@@ -511,13 +464,14 @@ export default function ClanModal({
                   </span>
                 </div>
               </div>
-
+              <ClanGoals clan={myClan}/>
+              <RankGap rows={clanLeaderboard} match={isMine} clans/>
               {/* Блок приглашения друзей в клан */}
               <div className="p-4 rounded-2xl bg-zinc-900/60 border border-amber-500/20 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold text-amber-300 flex items-center gap-2">
                     <UserPlus className="w-4 h-4 text-amber-400" />
-                    <span>Пригласить друга в Клан по почте</span>
+                    <span>Пригласить в клан</span>
                   </h4>
                   <span className="text-[10px] text-zinc-400">
                     Отправка официального свитка Конохи
@@ -534,7 +488,7 @@ export default function ClanModal({
                   />
                   <button
                     type="button"
-                    onClick={handleSendInvite}
+                  disabled={inviting || !inviteInput.trim()} onClick={handleSendInvite}
                     className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition shadow-md shadow-amber-600/30 cursor-pointer shrink-0"
                   >
                     Отправить свиток
@@ -559,20 +513,27 @@ export default function ClanModal({
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-1">
                   <span className="text-xs font-bold text-zinc-300 uppercase font-mono">
-                    Братья по оружию ({myClan.membersDetails?.length || 1})
+                    Участники · {members.length}
                   </span>
                   <span className="text-[10px] text-zinc-500 font-mono">
-                    Сумма XP соклановцев двигает клан в мировом топе
+                    Личный вклад без общих бонусов
                   </span>
                 </div>
-
+                <div className="sn-tools">
+                  <SearchBox label="Имя, ранг или титул" value={memberFilter} change={setMemberFilter}/>
+                  <select value={order} onChange={e=>setOrder(e.target.value)} aria-label="Сортировка участников">
+                    <option value="default">Глава первым</option><option value="xp">По вкладу</option><option value="wins">По победам</option><option value="name">По имени</option>
+                  </select>
+                </div>
+                {!members.length && <NoResults reset={()=>setMemberFilter('')}/>}
                 <div className="space-y-2">
-                  {(myClan.membersDetails || []).map((member, index) => {
-                    const isMemLeader = member.identifier === myClan.leaderKey;
+                  {members.map((member,index)=>{
+                    const isMemLeader=keyOf(member.identifier)===keyOf(myClan.leaderKey);
+                    const share=myClan.totalClanXp?100*(member.clanXp||0)/myClan.totalClanXp:0;
                     return (
                       <div
                         key={member.identifier}
-                        className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${
+                        className={`sc-member p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${
                           isMemLeader 
                             ? 'bg-amber-950/20 border-amber-500/40 shadow-sm' 
                             : 'bg-zinc-900/70 border-white/5 hover:border-white/15'
@@ -580,7 +541,7 @@ export default function ClanModal({
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <span className="w-7 h-7 rounded-xl bg-black/50 border border-white/10 flex items-center justify-center text-xs font-mono font-bold text-amber-400 shrink-0">
-                            #{index + 1}
+                        {keyOf(member.identifier)===keyOf(myIdentifier)?"Вы":index+1}
                           </span>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
@@ -609,7 +570,8 @@ export default function ClanModal({
 
                         <div className="text-right shrink-0">
                           <span className="text-xs font-mono font-black text-amber-400 block">
-                            {(member.totalXp || 0).toLocaleString()} XP
+                          {(member.clanXp||0).toLocaleString('ru')} XP · {share.toFixed(1)}%
+                          <progress value={share} max="100" aria-label="Доля опыта клана"/>
                           </span>
                           <span className="text-[10px] text-zinc-400 font-mono">
                             {member.pvpStats?.battlesWon || 0} побед ({member.pvpStats?.winrate || 0}%)
@@ -654,15 +616,16 @@ export default function ClanModal({
 
           {/* ВКЛАДКА 2: ЗАКРЫТЫЙ ЧАТ КЛАНА (CHAT) */}
           {activeTab === 'chat' && myClan && (
-            <div className="flex flex-col h-[65vh]">
-              <div className="flex-1 overflow-y-auto space-y-2.5 p-3 rounded-2xl bg-black/40 border border-white/10 scrollbar-thin">
-                {chatMessages.length === 0 ? (
+            <div className="flex flex-col h-full gap-2">
+              <SearchBox label="Найти сообщение или автора" value={chatQuery} change={setChatQuery}/>
+              <div className="sc-log" onScroll={e=>{const el=e.currentTarget;followChat.current=el.scrollHeight-el.scrollTop-el.clientHeight<65;}}>
+                {messages.length===0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center text-zinc-500 text-xs p-6">
                     <MessageSquare className="w-10 h-10 mb-2 opacity-30 text-amber-400" />
-                    <span>Закрытый чат клана пока пуст. Отправьте первое сообщение соклановцам!</span>
+                    <span>{chatQuery?'Нет совпадений':'Начни разговор с участниками клана.'}</span>
                   </div>
                 ) : (
-                  chatMessages.map((msg) => {
+                  messages.map(msg=>{
                     const isSystem = msg.fromKey === 'system';
                     const isMine = String(msg.fromKey).toLowerCase() === String(myIdentifier).toLowerCase();
 
@@ -699,18 +662,18 @@ export default function ClanModal({
                 )}
                 <div ref={chatEndRef} />
               </div>
-
+              {chatError && <p role="alert">{chatError}</p>}
               <form onSubmit={handleSendMessage} className="mt-3 flex gap-2">
                 <input
                   type="text"
-                  value={chatInput}
+                  disabled={sending} value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
                   placeholder="Написать соклановцам..."
                   className="flex-1 px-4 py-2.5 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400"
                 />
                 <button
                   type="submit"
-                  disabled={!chatInput.trim()}
+                  disabled={sending || !chatInput.trim()}
                   className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-bold text-xs transition shadow-md shadow-amber-600/30 cursor-pointer flex items-center gap-1.5"
                 >
                   <Send className="w-4 h-4" />
@@ -721,130 +684,21 @@ export default function ClanModal({
           )}
 
           {/* ВКЛАДКА 3: ТОП КЛАНОВ КОНОХИ (LEADERBOARD) */}
-          {activeTab === 'top' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-black text-white flex items-center gap-2">
-                    <Trophy className="w-4 h-4 text-amber-400" />
-                    <span>Зал Славы Кланов Деревни Скрытого Листа</span>
-                  </h3>
-                  <span className="text-[11px] text-zinc-400">
-                    Рейтинг определяется суммарным боевым опытом (PvP XP) всех участников клана
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={fetchClanLeaderboard}
-                  className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-300 text-xs font-mono transition cursor-pointer"
-                >
-                  Обновить ↻
-                </button>
-              </div>
-
-              {loadingTop ? (
-                <div className="p-12 text-center text-zinc-400 text-xs">
-                  Загрузка летописи кланов Конохи...
-                </div>
-              ) : clanLeaderboard.length === 0 ? (
-                <div className="p-12 text-center text-zinc-500 text-xs">
-                  В Конохе пока не зарегистрировано ни одного клана. Будьте первыми и заложите основу новой эпохи!
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {clanLeaderboard.map((clan, idx) => {
-                    const emblem = getClanEmblemById(clan.emblemId);
-                    const isMyClanInTop = myClan && myClan.id === clan.id;
-                    const isPodium = idx < 3;
-
-                    return (
-                      <div
-                        key={clan.id}
-                        className={`p-3.5 sm:p-4 rounded-2xl border transition flex items-center justify-between gap-3 ${
-                          isMyClanInTop
-                            ? 'bg-amber-950/30 border-amber-500 ring-1 ring-amber-500/50 shadow-lg shadow-amber-500/10'
-                            : isPodium
-                              ? 'bg-gradient-to-r from-zinc-900/90 to-zinc-950 border-amber-500/30'
-                              : 'bg-zinc-900/60 border-white/5 hover:border-white/15'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          {/* Медаль или номер */}
-                          <div className="w-8 h-8 rounded-xl flex items-center justify-center font-black font-mono shrink-0 text-sm">
-                            {idx === 0 && <span className="text-2xl" title="1 Место: Великий Клан">🥇</span>}
-                            {idx === 1 && <span className="text-2xl" title="2 Место">🥈</span>}
-                            {idx === 2 && <span className="text-2xl" title="3 Место">🥉</span>}
-                            {idx > 2 && <span className="text-zinc-400">#{clan.rankPosition}</span>}
-                          </div>
-
-                          {/* Герб */}
-                          <div 
-                            onClick={() => {
-                              audioManager?.playSfx?.('click');
-                              setFullscreenEmblemId(emblem.id);
-                            }}
-                            className="p-1 rounded-xl bg-black/80 border shrink-0 transition-transform hover:scale-110 shadow-md flex items-center justify-center cursor-pointer group/lb relative"
-                            style={{
-                              borderColor: `${emblem.themeColor}70`,
-                              boxShadow: `0 0 15px ${emblem.themeColor}30`
-                            }}
-                            title="Нажмите на картинку, чтобы рассмотреть герб на весь экран"
-                          >
-                            {emblem.renderSvg("w-9 h-9 sm:w-10 sm:h-10")}
-                            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-black/90 border border-white/20 text-[8px] flex items-center justify-center text-amber-300 shadow opacity-0 group-hover/lb:opacity-100 transition-opacity pointer-events-none">
-                              🔍
-                            </span>
-                          </div>
-
-                          {/* Данные клана */}
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h4 className="text-xs sm:text-sm font-black text-white truncate">
-                                {clan.name}
-                              </h4>
-                              {isMyClanInTop && (
-                                <span className="text-[9px] font-mono font-bold px-2 py-0.2 rounded-full bg-amber-500 text-black shrink-0">
-                                  Ваш Клан
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[11px] text-zinc-400 italic line-clamp-1 font-serif">
-                              «{clan.motto}»
-                            </p>
-                            <div className="text-[10px] text-zinc-500 font-mono flex items-center gap-2 mt-0.5">
-                              <span>Глава: <b className="text-zinc-300">{clan.leaderName}</b></span>
-                              <span>•</span>
-                              <span>Состав: {clan.memberCount} шиноби</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Опыт и победы */}
-                        <div className="text-right shrink-0">
-                          <span className="text-xs sm:text-sm font-black font-mono text-amber-400 block">
-                            {(clan.totalClanXp || 0).toLocaleString()} XP
-                          </span>
-                          <span className="text-[10px] text-zinc-400 font-mono">
-                            {clan.totalPvpWins || 0} побед
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
+          {activeTab==='top' && <div className="sc-top">
+            <p>Топ-50 по накопленному опыту клана. При равенстве XP выше клан с большим числом побед в PvP.</p>
+            {topError?<button className="sn-btn" onClick={fetchClanLeaderboard}>Повторить загрузку</button>:
+              <Board rows={clanLeaderboard} match={isMine} busy={loadingTop} refresh={fetchClanLeaderboard} clans inspect={setFullscreenEmblemId}/>}
+          </div>}
 
           {/* ВКЛАДКА 4: ОСНОВАТЬ СОБСТВЕННЫЙ КЛАН (CREATE) */}
           {activeTab === 'create' && !myClan && (
             <form onSubmit={handleCreateClan} className="max-w-2xl mx-auto space-y-5">
               <div className="text-center space-y-1">
                 <h3 className="text-base sm:text-lg font-black text-white">
-                  Основание Нового Клана Конохи
+                {newClanName.trim() || 'Новый клан'}
                 </h3>
                 <p className="text-xs text-zinc-400">
-                  Выберите герб, укажите девиз и соберите лучших шиноби под вашим знаменем!
+                {newClanMotto.trim() || 'Выбери герб и придумай девиз.'}
                 </p>
               </div>
 
@@ -879,8 +733,7 @@ export default function ClanModal({
               {/* Выбор герба из 18 императорских 3D медальонов */}
               <div className="space-y-3">
                 <label className="text-xs font-bold text-zinc-300 flex items-center justify-between">
-                  <span>Выбор священного герба клана (Камон 3D):</span>
-                  <span className="text-[10px] text-amber-400 font-mono font-bold">{CLAN_EMBLEMS.length} императорских медальонов</span>
+                <span>Герб клана</span><span>{crests.length} из {CLAN_EMBLEMS.length}</span>
                 </label>
 
                 {/* Императорский Пьедестал Выбранного Герба (Master Crest Showcase) */}
@@ -964,9 +817,10 @@ export default function ClanModal({
                     )}
                   </div>
                 </div>
-
+              <SearchBox label="Герб, стихия или девиз" value={emblemQuery} change={setEmblemQuery}/>
+              {!crests.length && <NoResults reset={()=>setEmblemQuery('')}/>}
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 max-h-[300px] overflow-y-auto pr-1 scrollbar-thin">
-                  {CLAN_EMBLEMS.map((emblem) => {
+                  {crests.map((emblem) => {
                     const isSelected = selectedEmblemId === emblem.id;
                     const isDev = isDeveloperAccount(myIdentifier || userProfile?.email);
                     const isCreatorOnly = Boolean(emblem.isCreatorExclusive);
@@ -1055,11 +909,11 @@ export default function ClanModal({
                 disabled={isSubmitting}
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-600 to-orange-500 hover:from-amber-500 hover:to-orange-400 text-white font-black text-xs transition shadow-lg shadow-amber-600/30 cursor-pointer active:scale-[0.99]"
               >
-                {isSubmitting ? 'Основание клана в Конохе...' : '🏯 Основать Клан и записать в Летопись'}
+                {isSubmitting?'Создаём…':'Основать клан'}
               </button>
             </form>
           )}
-
+          </>}
         </div>
 
         {/* Полноэкранный интерактивный музей-просмотрщик гербов кланов */}

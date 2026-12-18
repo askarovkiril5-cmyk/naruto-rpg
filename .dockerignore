@@ -1,0 +1,11 @@
+node_modules
+client/node_modules
+client/dist
+client/dist_electron
+server/node_modules
+server/data
+release
+*.zip
+*.log
+.git
+desktop.ini

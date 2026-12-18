@@ -8,13 +8,12 @@
  * - Смену модели на лету в процессе битвы
  */
 
-// Рейтинг мощности моделей для авто-выбора лучшей
+// Рейтинг мощности реальных моделей для авто-выбора лучшей
 const MODEL_PRIORITY_ORDER = [
-  'gemini-3.8-flash',
-  'gemini-3.0-flash',
+  'gemini-2.5-flash',
   'gemini-2.5-pro',
-  'gemini-2.0-flash-thinking-exp',
   'gemini-2.0-flash',
+  'gemini-2.0-flash-thinking-exp',
   'gemini-1.5-pro',
   'gemini-1.5-flash',
   'gemini-1.5-flash-8b',
@@ -23,17 +22,17 @@ const MODEL_PRIORITY_ORDER = [
 
 /**
  * Преобразует выбранный UI-пресет/псевдоним модели в реальный эндпоинт Google Gemini API.
- * Например, 'gemini-3.8-flash' транслируется в самый быстрый реальный продакшн-флагман 'gemini-2.0-flash'.
+ * Сохраняет обратную совместимость со старыми сохранёнными пресетами ('gemini-3.8-flash' -> 'gemini-2.5-flash').
  */
 function resolveActualGoogleModel(modelId) {
-  if (!modelId || typeof modelId !== 'string') return 'gemini-2.0-flash';
+  if (!modelId || typeof modelId !== 'string') return 'gemini-2.5-flash';
   const clean = modelId.toLowerCase().replace(/^models\//, '').trim();
 
   if (clean.includes('offline') || clean.includes('tactical') || clean.includes('local')) {
     return 'offline-tactical';
   }
-  if (clean.includes('3.8') || clean.includes('3.0')) {
-    return 'gemini-2.0-flash';
+  if (clean.includes('3.8') || clean.includes('3.0') || clean.includes('2.5-flash')) {
+    return 'gemini-2.5-flash';
   }
   if (clean.includes('2.5-pro')) {
     return 'gemini-2.5-pro';
@@ -73,7 +72,7 @@ async function fetchGeminiModels(customApiKey) {
 
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
 
     if (!response.ok) {
       const errText = await response.text();
@@ -150,41 +149,41 @@ async function fetchGeminiModels(customApiKey) {
 function getFallbackModels() {
   return [
     {
-      id: 'gemini-3.8-flash',
-      name: 'models/gemini-3.8-flash',
-      displayName: 'Gemini 3.8 Flash (Сверхскорость)',
-      description: 'Ультра-быстрая флагманская модель нового поколения. Мгновенная генерация кинематографичных раундов и точнейший учет всех 248 техник.',
-      badge: '⚡ VIP: Сверхскорость (Включено)',
-      tier: 'NEXT_GEN',
+      id: 'offline-tactical',
+      name: 'models/offline-tactical',
+      displayName: 'Автономный Движок 0.3.3 (Локальное ядро)',
+      description: 'Детерминированный физико-математический движок по канону правил 0.3.2 / 0.3.3. Работает 100% автономно без API-ключей и интернета.',
+      badge: '🛡️ Рекомендуется (Автономно)',
+      tier: 'LOCAL',
       requiresGoogle: false,
       isDefault: true
+    },
+    {
+      id: 'gemini-2.5-flash',
+      name: 'models/gemini-2.5-flash',
+      displayName: 'Gemini 2.5 Flash (Сверхскорость)',
+      description: 'Быстрая модель Google нового поколения для кинематографичных раундов и учёта всех техник.',
+      badge: '⚡ Быстрая модель (API)',
+      tier: 'NEXT_GEN',
+      requiresGoogle: true
     },
     {
       id: 'gemini-2.5-pro',
       name: 'models/gemini-2.5-pro',
       displayName: 'Gemini 2.5 Pro (Глубокий расчёт)',
       description: 'Глубокий тактический интеллект, точная физика дистанций 0.3.3 и детальный расчёт «⚖ Почему так».',
-      badge: '🧠 Флагман: Глубокий расчёт (Включено)',
+      badge: '🧠 Флагман (API)',
       tier: 'PRO',
-      requiresGoogle: false
+      requiresGoogle: true
     },
     {
       id: 'gemini-2.0-flash',
       name: 'models/gemini-2.0-flash',
       displayName: 'Gemini 2.0 Flash (Баланс)',
-      description: 'Новейшее поколение сверхбыстрых моделей Google, мгновенный расчёт раунда дуэли.',
-      badge: '⚡ Сверхскорость',
+      description: 'Надёжная быстрая модель Google для расчёта раунда дуэли.',
+      badge: '⚡ Баланс (API)',
       tier: 'FLASH_2',
-      requiresGoogle: false
-    },
-    {
-      id: 'offline-tactical',
-      name: 'models/offline-tactical',
-      displayName: 'Автономный Движок 0.3.3 (Офлайн)',
-      description: 'Локальный физико-математический тактический движок по канону правил 0.3.3. Работает 100% автономно без интернета.',
-      badge: '🛡️ Офлайн / Без интернета',
-      tier: 'LOCAL',
-      requiresGoogle: false
+      requiresGoogle: true
     }
   ];
 }

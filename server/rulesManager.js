@@ -57,7 +57,19 @@ function validateRuleFileContent(version, content, fileName = '') {
   if (!features.hasRule72a) errors.push(`[${version}] Отсутствует правило 7.2.а (Нервы / проверка реакции)`);
 
   features.hasRule72b = /7\.2\.б|Тело/i.test(content) || /больше\s*чем\s*в\s*2\s*раза/i.test(content);
-  if (!features.hasRule72b) errors.push(`[${version}] Отсутствует правило 7.2.б (Тело / запрет уклонения при >= 2.0x)`);
+  if (!features.hasRule72b) errors.push(`[${version}] Отсутствует правило 7.2.б (Тело / запрет уклонения при > 2.0x)`);
+
+  if (version === '0.3.2' || version === '0.3.3') {
+    // Номера 214–224 перечислены в разделе 4, остальные в разделе 6.
+    const modes = content.split(/^# 4\./m)[1]?.split(/^# 5\./m)[0] ?? '';
+    const catalogue = modes + '\n' + (content.split(/^# 6\./m)[1]?.split(/^# 7\./m)[0] ?? '');
+    const ids = [...catalogue.matchAll(/^(?:\*\*)?(\d{1,3})\.\s/gm)].map(m => Number(m[1])).sort((a, b) => a - b);
+    features.fullCatalogue = ids.length === 248 && ids.every((id, i) => id === i + 1);
+    if (!features.fullCatalogue) errors.push(`[${version}] Нарушена нумерация каталога техник 1–248`);
+    features.completeRound = ['# 2. ХОД ИГРЫ', 'РУКОПАШНЫЙ РАУНД:', 'СКРЫТАЯ ПОДГОТОВКА:', '# СТАРТ']
+      .every(marker => content.includes(marker));
+    if (!features.completeRound) errors.push(`[${version}] Отсутствуют обязательные разделы проведения боя`);
+  }
 
   if (version === '0.3.2') {
     // 0.3.2 Базовая арена:
@@ -128,6 +140,7 @@ function validateRuleFileContent(version, content, fileName = '') {
  * @returns {object} validationReport
  */
 function validateAndPreloadRules() {
+  rulesCache.clear();
   validationReport = {
     initializedAt: new Date().toISOString(),
     valid: true,
@@ -161,18 +174,24 @@ function validateAndPreloadRules() {
       const content = fs.readFileSync(fullPath, 'utf-8');
       const val = validateRuleFileContent(info.version, content, f);
 
-      // Сохраняем в кэш под нормализованной версией, под v-версией и под именем файла
-      rulesCache.set(info.version, content);
-      rulesCache.set(`v${info.version}`, content);
-      rulesCache.set(f, content);
-      rulesCache.set(f.toLowerCase(), content);
+      if (foundVersions.has(info.version)) {
+        validationReport.errors.push(`Версия ${info.version} уже загружена, файл ${f} пропущен`);
+        validationReport.valid = false;
+        continue;
+      }
+      if (val.valid) {
+        rulesCache.set(info.version, content);
+        rulesCache.set(`v${info.version}`, content);
+        rulesCache.set(f, content);
+        rulesCache.set(f.toLowerCase(), content);
+      }
 
       foundVersions.add(info.version);
 
       validationReport.versions[info.version] = {
         fileName: f,
         fullPath,
-        sizeBytes: content.length,
+        sizeBytes: Buffer.byteLength(content),
         linesCount: content.split('\n').length,
         valid: val.valid,
         errors: val.errors,
@@ -236,13 +255,11 @@ function parseRuleFileInfo(fileName) {
   const ext = path.extname(fileName);
   if (ext.toLowerCase() !== '.md') return null;
 
-  let version = '0.3.2';
   let title = fileName.replace(/\.md$/i, '');
 
   const vMatch = fileName.match(/v?(\d+)[_.](\d+)[_.](\d+)/i);
-  if (vMatch) {
-    version = `${vMatch[1]}.${vMatch[2]}.${vMatch[3]}`;
-  }
+  if (!vMatch) return null;
+  const version = `${vMatch[1]}.${vMatch[2]}.${vMatch[3]}`;
 
   if (version === '0.3.2') {
     title = '0.3.2 Базовая (Каноничный баланс)';
@@ -271,81 +288,28 @@ function parseRuleFileInfo(fileName) {
  * Получить список всех доступных версий правил
  */
 function getAvailableRuleVersions() {
-  if (!fs.existsSync(RULES_DIR)) {
-    fs.mkdirSync(RULES_DIR, { recursive: true });
-  }
-
-  const files = fs.readdirSync(RULES_DIR);
-  const versions = [];
-
-  for (const f of files) {
-    const info = parseRuleFileInfo(f);
-    if (info && fs.statSync(info.fullPath).isFile()) {
-      versions.push({
-        version: info.version,
-        title: info.title,
-        fileName: info.fileName
-      });
-    }
-  }
-
-  // Сортировка по номеру версии (новые выше)
-  versions.sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
-
-  // Если папка пуста (не должно быть), добавляем дефолтные версии
-  if (versions.length === 0) {
-    versions.push(
-      { version: '0.3.3', title: '0.3.3 Время и дальность', fileName: 'Naruto_GM_Prompt_v0_3_3_Tactical.md' },
-      { version: '0.3.2', title: '0.3.2 Базовая', fileName: 'Naruto_GM_Prompt_v0_3_2_Base.md' }
-    );
-  }
-
-  return versions;
+  return Object.values(validationReport.versions)
+    .filter(v => v.valid)
+    .map(({ fileName }) => {
+      const { version, title } = parseRuleFileInfo(fileName);
+      return { version, title, fileName };
+    })
+    .sort((a, b) => b.version.localeCompare(a.version, undefined, { numeric: true }));
 }
 
-/**
- * Нормализация строки версии (0.3.2 / 0.3.3)
- */
 function normalizeVersion(version) {
   const v = String(version || '0.3.3').trim().toLowerCase();
-  if (v.includes('0.3.2') || v.includes('base') || v.includes('базов')) return '0.3.2';
-  if (v.includes('0.3.3') || v.includes('tactical') || v.includes('такт')) return '0.3.3';
-  return version || '0.3.3';
+  if (v === 'base' || v.startsWith('базов')) return '0.3.2';
+  if (v === 'tactical' || v.startsWith('такт')) return '0.3.3';
+  const match = v.match(/^(?:naruto_gm_prompt_)?v?(\d+)[_.](\d+)[_.](\d+)(?:[ _-].*|\.md)?$/);
+  return match ? match.slice(1, 4).join('.') : v;
 }
 
-/**
- * Загрузить полный текст правил для указанной версии без изменений
- * @param {string} version 
- * @returns {string} Исходный текст правил из файла
- */
+// Запрещаем незаметную подмену одной версии другой или усечённой заглушкой.
 function getRulesContent(version) {
-  const normVersion = normalizeVersion(version);
-  if (rulesCache.has(normVersion)) {
-    return rulesCache.get(normVersion);
-  }
-
-  const all = getAvailableRuleVersions();
-  const match = all.find(r => r.version === normVersion || r.fileName.toLowerCase().includes(normVersion)) ||
-                all.find(r => r.version === '0.3.3') ||
-                all[0];
-
-  if (!match) {
-    return `Ты — Ведущий тактической текстовой PvP-RPG по Наруто. Действуй строго по регламенту версии ${normVersion}.`;
-  }
-
-  const fullPath = path.join(RULES_DIR, match.fileName);
-  try {
-    if (fs.existsSync(fullPath)) {
-      const content = fs.readFileSync(fullPath, 'utf-8');
-      rulesCache.set(normVersion, content);
-      rulesCache.set(match.fileName, content);
-      return content;
-    }
-  } catch (err) {
-    console.error(`[RulesManager] Ошибка чтения правил ${fullPath}:`, err.message);
-  }
-
-  return `Ты — Ведущий тактической текстовой PvP-RPG по Наруто. Действуй строго по регламенту версии ${normVersion}.`;
+  const key = normalizeVersion(version);
+  if (!rulesCache.has(key)) throw new Error('Неизвестная или повреждённая версия правил: ' + key);
+  return rulesCache.get(key);
 }
 
 /**
@@ -357,6 +321,12 @@ function saveNewRuleFile(fileName, content) {
   }
 
   const safeName = path.basename(fileName);
+  const candidate = parseRuleFileInfo(safeName);
+  if (!candidate || safeName !== fileName) throw new Error('Нужно имя Markdown-файла с версией.');
+  const existing = validationReport.versions[candidate.version];
+  if (existing && existing.fileName !== safeName) throw new Error('Этот номер версии уже занят.');
+  const validation = validateRuleFileContent(candidate.version, content, safeName);
+  if (!validation.valid) throw new Error(validation.errors.join(' '));
   const targetPath = path.join(RULES_DIR, safeName);
 
   fs.writeFileSync(targetPath, content, 'utf-8');

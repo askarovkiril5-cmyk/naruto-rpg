@@ -1,3 +1,4 @@
+const {markDead,fatalHit,scene,isArmLoss,locateWound}=require('./combatScene');
 /**
  * =======================================================================
  * 🥋 TACTICAL COMBAT ENGINE (NARUTO RPG v0.3.3 & v0.3.2)
@@ -29,7 +30,7 @@
  * =======================================================================
  */
 
-const fs = require('path');
+// Модуль работает напрямую с загруженным массивом техник jutsuData.json
 
 // Загрузка базы 251 техники
 let ALL_JUTSU = [];
@@ -71,7 +72,7 @@ const PROJECTILE_SPEEDS = {
 // [С] Medium (Средняя): <= 25м
 // [Д] Long (Дальняя): <= 40м
 // [О] Line of sight (В пределах видимости): <= 50м
-// [Я] Ultra-long (Сверхдальняя / зона): > 50м
+// [Я] Ultra-long (На себя / зона): > 50м
 const RANGE_LIMITS = {
   'К': 3,
   'Б': 10,
@@ -87,7 +88,7 @@ const RANGE_CLASSES = {
   'С': { tag: '[С]', name: 'Средняя', maxDistance: 25, maxDist: 25, desc: 'средняя до 25 м (<= 25м)', speed: 35 },
   'Д': { tag: '[Д]', name: 'Дальняя', maxDistance: 40, maxDist: 40, desc: 'дальняя до 40 м (<= 40м)', speed: 35 },
   'О': { tag: '[О]', name: 'В пределах видимости', maxDistance: 50, maxDist: 50, desc: 'в пределах видимости до 50 м (<= 50м)', speed: 35 },
-  'Я': { tag: '[Я]', name: 'Сверхдальняя / зона', minDistance: 50, maxDistance: Infinity, maxDist: Infinity, desc: 'сверхдальняя (> 50 м) или на себя / вокруг себя / на местности', speed: 0 }
+  'Я': { tag: '[Я]', name: 'На себя / зона', minDistance: 0, maxDistance: Infinity, maxDist: Infinity, desc: 'на себя / вокруг себя / на местности', speed: 0 }
 };
 RANGE_CLASSES['[К]'] = RANGE_CLASSES['К'];
 RANGE_CLASSES['[Б]'] = RANGE_CLASSES['Б'];
@@ -103,7 +104,7 @@ RANGE_CLASSES['[Я]'] = RANGE_CLASSES['Я'];
  * - <= 25м: [С] Средняя
  * - <= 40м: [Д] Дальняя
  * - <= 50м: [О] В пределах видимости
- * - > 50м: [Я] Сверхдальняя
+ * - > 50м: вне дальности
  */
 function getRangeClassByDistance(dist) {
   const d = Math.max(0, Number(dist) || 0);
@@ -112,7 +113,7 @@ function getRangeClassByDistance(dist) {
   if (d <= 25) return RANGE_CLASSES['С'];
   if (d <= 40) return RANGE_CLASSES['Д'];
   if (d <= 50) return RANGE_CLASSES['О'];
-  return RANGE_CLASSES['Я'];
+  return { tag: '', name: 'Вне дальности', minDistance: 50, maxDistance: Infinity };
 }
 
 /**
@@ -223,7 +224,7 @@ function getJutsuRangeInfo(jutsu, hasMist = false) {
     key: tag,
     maxDistance: maxDist,
     maxDist: maxDist,
-    label: `${base.name} (${maxDist === Infinity ? '> 50м / зона' : `до ${maxDist}м`})`
+    label: `${base.name} (${maxDist === Infinity ? 'радиус по описанию' : `до ${maxDist}м`})`
   };
 }
 
@@ -258,7 +259,7 @@ function calculateMovement(parsedAction, speed, currentDist) {
   const spd = Number(speed) || 24;
 
   if (parsedAction.isRetreat) {
-    const retreatDist = Math.max(6, Math.round(spd * 0.5));
+    const retreatDist = Math.max(6, spd * 0.5);
     return {
       moveDistance: -retreatDist,
       moveType: 'RETREAT',
@@ -285,8 +286,8 @@ function calculateMovement(parsedAction, speed, currentDist) {
 
   // Шаг + Удар (Step + Strike): перемещение = speed * 0.5
   // Если атакующий на 20м со скоростью 30м/с делает шаг+удар, макс. сближение 15м (дистанция 5м, всё ещё вне [К]!)
-  if (hasAttackOrJutsu) {
-    const stepDist = Math.round(spd * 0.5);
+  if (hasAttackOrJutsu && (parsedAction.primaryMelee || parsedAction.isSprint || !parsedAction.rawText || /сближ|впер[её]д|подхожу|шаг/i.test(parsedAction.rawText))) {
+    const stepDist = spd * 0.5;
     return {
       moveDistance: stepDist,
       moveType: 'STEP_STRIKE',
@@ -296,7 +297,7 @@ function calculateMovement(parsedAction, speed, currentDist) {
 
   const rawLower = (parsedAction.rawText || '').toLowerCase();
   if (rawLower.includes('сближ') || rawLower.includes('вперед') || rawLower.includes('подхожу') || rawLower.includes('шаг')) {
-    const stepDist = Math.round(spd * 0.5);
+    const stepDist = spd * 0.5;
     return {
       moveDistance: stepDist,
       moveType: 'STEP_APPROACH',
@@ -468,7 +469,7 @@ function calculateJutsuClashPower(jutsu, character, opponentElement, terrain) {
   const jutsuElement = jutsu.element || (jutsu.category && jutsu.category.replace(/ДЗЮЦУ|СТИХИЯ|ТЕХНИКИ/gi, '').trim()) || 'Чакра';
 
   // amp = eyes + modes
-  let amp = (character.eye?.techniqueAmp || 0) / 100;
+  let amp = character.isEyeActive === false ? 0 : (character.eye?.techniqueAmp || 0) / 100;
   if (character.activeModes) {
     const modesStr = character.activeModes.toLowerCase();
     if (modesStr.includes('покров чакры')) amp += 0.10;
@@ -492,6 +493,8 @@ function calculateJutsuClashPower(jutsu, character, opponentElement, terrain) {
       : (character.element ? [character.element] : []));
   if (elements.some(e => jutsuElement.toLowerCase().includes(e.toLowerCase()))) {
     predisposition = 0.25;
+  } else if (elements.length && Object.hasOwn(ELEMENT_ADVANTAGES, jutsuElement)) {
+    predisposition = -0.15;
   }
 
   let circleAdvantage = 0;
@@ -556,22 +559,22 @@ function resolveJutsuClash({ p1, j1, c1, p2, j2, c2, terrain, whySoDetails }) {
     if (diff > 0) {
       whySoDetails.push(`Формула Clash: Разница сил ≥ 1.0 (${absDiff.toFixed(2)} >= 1.0) — ПОЛНЫЙ ПРОБОЙ (Превосходство, Full Break)! Техника «${j1.name}» шиноби ${p1.name} полностью пробивает вражескую атаку и наносит остаточный сокрушительный урон; техника «${j2.name}» гасится без следа.`);
       p2Wound = `Тяжелый сокрушительный пробой от техники «${j1.name}» (ранг ${j1.rank})`;
-      narrative = `При лобовом столкновении техника «${j1.name}» (${p1.name}) с подавляющей силой ${clash1.power.toFixed(2)} против ${clash2.power.toFixed(2)} вдребезги разбивает «${j2.name}» (Превосходство / Full Break), и остаточный сокрушительный поток врезается в ${p2.name}!`;
+      narrative = `«${j1.name}» разрывает встречную технику «${j2.name}». За вспышкой уже не видно второй волны. ${p2.name} принимает её на себя.`;
     } else {
       whySoDetails.push(`Формула Clash: Разница сил ≥ 1.0 (${absDiff.toFixed(2)} >= 1.0) — ПОЛНЫЙ ПРОБОЙ (Превосходство, Full Break)! Техника «${j2.name}» шиноби ${p2.name} полностью пробивает вражескую атаку и наносит остаточный сокрушительный урон; техника «${j1.name}» гасится без следа.`);
       p1Wound = `Тяжелый сокрушительный пробой от техники «${j2.name}» (ранг ${j2.rank})`;
-      narrative = `При лобовом столкновении техника «${j2.name}» (${p2.name}) с подавляющей силой ${clash2.power.toFixed(2)} против ${clash1.power.toFixed(2)} вдребезги сметает вражеский выпад (Превосходство / Full Break), обрушивая остаточный сокрушительный урон на ${p1.name}!`;
+      narrative = `«${j2.name}» пробивает сердцевину техники «${j1.name}». Поток прорывается сквозь разрыв, и ${p1.name} попадает под удар.`;
     }
   } else if (absDiff >= 0.4) {
     outcome = 'PARTIAL_BREAK';
     if (diff > 0) {
       whySoDetails.push(`Формула Clash: Разница сил 0.4–1.0 (${absDiff.toFixed(2)}) — ЧАСТИЧНЫЙ ПРОБОЙ (Partial Break)! Техника «${j1.name}» шиноби ${p1.name} частично пробивает встречную атаку, нанося ослабленный урон (эффект на 1 ранг ниже); техника «${j2.name}» гасится.`);
       p2Wound = `Ощутимый секущий урон от частично прорвавшейся техники «${j1.name}» (частичный пробой, ослабленный прорыв)`;
-      narrative = `Столкновение техник завершается частичным пробоем (Partial Break): «${j1.name}» ${p1.name} сминает «${j2.name}», но теряет часть кинетики, нанося ${p2.name} ослабленный урон.`;
+      narrative = `«${j1.name}» теснит «${j2.name}». Сквозь встречный поток прорывается лишь тонкая кромка. ${p2.name} получает скользящее ранение.`;
     } else {
       whySoDetails.push(`Формула Clash: Разница сил 0.4–1.0 (${absDiff.toFixed(2)}) — ЧАСТИЧНЫЙ ПРОБОЙ (Partial Break)! Техника «${j2.name}» шиноби ${p2.name} частично пробивает встречную атаку, нанося ослабленный урон (эффект на 1 ранг ниже); техника «${j1.name}» гасится.`);
       p1Wound = `Ощутимый секущий урон от частично прорвавшейся техники «${j2.name}» (частичный пробой, ослабленный прорыв)`;
-      narrative = `Столкновение техник завершается частичным пробоем (Partial Break): «${j2.name}» ${p2.name} преодолевает встречную технику, нанося ${p1.name} секущий ослабленный урон.`;
+      narrative = `«${j2.name}» рассекает «${j1.name}», но большая часть силы уходит на прорыв. ${p1.name} получает скользящее ранение.`;
     }
   } else {
     outcome = 'MUTUAL_DISSIPATION';
@@ -579,7 +582,7 @@ function resolveJutsuClash({ p1, j1, c1, p2, j2, c2, terrain, whySoDetails }) {
     whySoDetails.push(`Формула Clash: Разница сил < 0.4 (${absDiff.toFixed(2)} < 0.4) — ВЗАИМНОЕ ГАШЕНИЕ (Mutual Dissipation) ${leaderText}! Обе техники аннигилируют при прямом контакте; прямого урона нет, детонация осыпает обоих бойцов каменной крошкой.`);
     p1Wound = 'Ссадины от встречной волны взаимного гашения техник';
     p2Wound = 'Ссадины от встречной волны взаимного гашения техник';
-    narrative = `Энергетические потенциалы атак почти равны (разница ${absDiff.toFixed(2)} < 0.4): встречные потоки стихий с оглушительным грохотом взрываются в воздухе, приводя к взаимному гашению (Mutual Dissipation) без прямого пробоя!`;
+    narrative = `Две техники на миг замирают в точке столкновения. Вспышка. Ударная волна бросает в лица бойцов каменную крошку. За ней уже ничего нет — обе атаки погасли.`;
   }
 
   return {
@@ -598,7 +601,7 @@ function resolveJutsuClash({ p1, j1, c1, p2, j2, c2, terrain, whySoDetails }) {
  * Обработка поддержки додзюцу и режимов в начале раунда
  */
 function processRoundStartUpkeep(player, character, parsedAction, whySoDetails) {
-  const initChakra = Number(character.chakra) || 100000;
+  const initChakra = Number(character.chakra ?? character.maxChakra ?? 100000);
   let totalUpkeep = 0;
   let eyeUpkeepPaid = 0;
   let modeUpkeepPaid = 0;
@@ -637,12 +640,13 @@ function processRoundStartUpkeep(player, character, parsedAction, whySoDetails) 
 
   const MODE_DEFS = [
     { name: 'Покров чакры', id: 214, upkeep: 8000, speedBonus: 20 },
-    { name: 'Райтон но Ёрой', id: 216, upkeep: 6000, speedBonus: 30 },
-    { name: 'Хатимон Тонко', id: 217, upkeep: 10000, speedBonus: 25 },
-    { name: 'Плащ', id: 223, upkeep: 4000, speedBonus: 25 },
+    { name: 'Режим мудреца', id: 215, upkeep: character.hasSenjutsu ? 10000 : 15000, speedBonus: 35 },
+    { name: 'Райтон но Ёрой', id: 216, upkeep: 6000, speedBonus: 40 },
+    { name: 'Хатимон Тонко', id: 217, upkeep: 10000, speedBonus: 40 },
+    { name: 'Стихийный плащ', id: 223, upkeep: 4000, speedBonus: 0 },
+    { name: 'Проклятая печать', id: 224, upkeep: 4000, speedBonus: 25 },
     { name: 'Сусаноо', id: 994, upkeep: 8000, speedBonus: 0 },
-    { name: 'Покров Биджу', id: 998, upkeep: 10000, speedBonus: 40 },
-    { name: 'Проклятая печать', id: 999, upkeep: 8000, speedBonus: 40 }
+    { name: 'Покров Биджу', id: 998, upkeep: 10000, speedBonus: character.tails <= 2 ? 20 : character.tails <= 4 ? 40 : character.tails <= 7 ? 65 : 90 }
   ];
 
   const retainedModes = [];
@@ -688,42 +692,44 @@ function classifyJutsu(jutsu) {
   const range = jutsu.range || '';
 
   // 1. Режимы и покровы ([Я], [Режим])
-  if (id === 214 || id === 216 || id === 217 || id === 223 || id === 215 || id === 74 || id === 994 ||
+  if ((id >= 214 && id <= 224) || id === 74 || id === 994 || id === 998 ||
       tags.includes('[режим]') || tags.includes('усиление тела') || cat.includes('режимы') || name.includes('покров')) {
     return 'MODE';
   }
   // 2. Реактивная мобильность ([М])
-  if (id === 1 || id === 7 || (id === 9 && !name.includes('бросок')) || id === 239 || id === 240 || id === 242 || id === 245 ||
-      tags.includes('[м]') || tags.includes('мобильность (уклонение)')) {
+  if (id === 1 || id === 7 || (id === 9 && !name.includes('бросок')) || (id >= 239 && id <= 245) ||
+      id === 911 || id === 912 || tags.includes('[м]') || tags.includes('мобильность (уклонение)')) {
     return 'REACTIVE_MOBILITY';
   }
   // 3. Реактивные контратаки ([Р])
-  if (id === 991 || id === 281 || id === 225 || id === 226 || id === 227 || id === 229 || id === 234 || id === 996 ||
+  if (id === 991 || id === 281 || (id >= 225 && id <= 238) || id === 251 || id === 996 || id === 997 ||
       tags.includes('[р]') || tags.includes('контратака') || name.includes('контрудар') || name.includes('редирект')) {
     return 'REACTIVE_COUNTER';
   }
   // 4. Защитные техники (стены, щиты, барьеры)
-  if (id === 69 || id === 84 || id === 90 || id === 53 || id === 114 || id === 206 || id === 210 ||
+  if (id === 69 || id === 84 || id === 90 || id === 53 || id === 114 || id === 213 || id === 906 || id === 907 ||
       name.includes('стена') || name.includes('щит') || name.includes('барьер') || name.includes('купол') || name.includes('кайтен')) {
     return 'DEFENSE';
   }
   // 5. Тактическая подготовка / метки / клоны / туман
-  if (id === 5 || id === 10 || id === 14 || id === 2 || id === 87 || id === 117 ||
+  if (id === 249 || id === 250 || id === 2 || id === 5 || id === 8 || id === 10 || id === 87 || id === 117 || id === 204 || id === 206 || id === 209 ||
       name.includes('клон') || name.includes('туман') || name.includes('печать') || name.includes('двойник')) {
     return 'SETUP';
   }
   // 6. Контактные удары ближнего боя ([К])
   if (id === 94 || id === 95 || id === 96 || id === 97 || id === 57 || id === 58 || id === 59 ||
-      id === 11 || id === 12 || id === 201 || id === 202 || id === 204 || id === 205 || id === 33 ||
+      id === 11 || id === 12 || id === 14 || id === 22 || id === 33 || id === 202 || id === 205 || id === 210 || id === 212 ||
+      id === 901 || id === 902 || id === 904 || id === 905 ||
       range.includes('[К]') || name.includes('расенган') || name.includes('чидори') || name.includes('райкири') || name.includes('кулак')) {
     return 'MELEE_ATTACK';
   }
   // 7. Глазные и пространственные абсолюты ([О])
-  if (id === 992 || id === 993 || id === 995 || id === 214 || id === 215) {
+  if (id === 992 || id === 993 || id === 995) {
     return 'SPECIAL_OCULAR';
   }
   // 8. Дальнобойные снаряды ([С], [Д], [О])
-  if (range.includes('[С]') || range.includes('[Д]') || range.includes('[О]') || id === 22 || id === 35 || id === 48 || id === 60 || id === 83) {
+  if (range.includes('[С]') || range.includes('[Д]') || range.includes('[О]') ||
+      id === 6 || id === 35 || id === 48 || id === 60 || id === 83 || id === 201 || id === 203 || id === 903 || id === 920) {
     return 'RANGED_ATTACK';
   }
 
@@ -744,8 +750,9 @@ const COMMON_ROOTS = [
   { roots: ['кирикакурэ', 'туман'], id: 10 },
   { roots: ['коноха.*сэмпу', 'вихр.*лист'], id: 11 },
   { roots: ['омотэ.*рэнгэ', 'первичн.*лотос', 'лотос'], id: 12 },
-  { roots: ['каге.*бунсин', 'теневое.*клонирован', 'теневы.*клон'], id: 14 },
-  { roots: ['сюрикен', 'кунай', 'сенбон'], id: 22 },
+  { roots: ['каге.*бунсин', 'теневое.*клонирован', 'теневы.*клон'], id: 8 },
+  { roots: ['сюрикен.*каг', 'тенев.*сюрикен'], id: 6 },
+  { roots: ['сюрикен', 'кунай', 'сенбон'], id: 920 },
 
   // Огонь
   { roots: ['гокакю', 'огненн.*шар', 'шар.*огн'], id: 35 },
@@ -809,14 +816,18 @@ const COMMON_ROOTS = [
   { roots: ['двойн.*расенган'], id: 96 },
   { roots: ['расенган.*таран'], id: 97 },
 
-  // Хьюга
-  { roots: ['дзюкэн', 'мягк.*кулак'], id: 201 },
-  { roots: ['дзюхо.*сосикен', 'львин.*кулак'], id: 202 },
-  { roots: ['хакке.*кусё', 'удар.*воздух'], id: 203 },
-  { roots: ['64.*ладон', 'рокудзюёнсё'], id: 204 },
-  { roots: ['128.*ладон', 'хякунидзюхатисё'], id: 205 },
-  { roots: ['кайтен', 'небесн.*вихр', 'вращающ.*купол'], id: 206 },
-  { roots: ['заттай.*хаккэ', 'абсолютн.*сфер'], id: 210 },
+  // Хьюга (используем непересекающиеся ID 901–907, чтобы не конфликтовать с Особыми атаками #201–#210)
+  { roots: ['дзюкэн', 'мягк.*кулак', 'мягк.*ладон'], id: 901 },
+  { roots: ['дзюхо.*сосикен', 'львин.*кулак'], id: 902 },
+  { roots: ['хакк?е.*кусё', 'воздушн.*ладон', 'удар.*воздух'], id: 903 },
+  { roots: ['64.*ладон', '64.*удар', 'рокудзюён'], id: 904 },
+  { roots: ['128.*ладон', '128.*удар', 'хякунидзюхати'], id: 905 },
+  { roots: ['кайтен', 'небесн.*вихр', 'вращающ.*купол'], id: 906 },
+  { roots: ['заттай.*хаккэ', 'абсолютн.*сфер'], id: 907 },
+
+  // Сюнрай (клановые техники с непересекающимися ID 911–912)
+  { roots: ['мгновенн.*шаг.*сюнрай'], id: 911 },
+  { roots: ['прорыв.*звуков.*барьер'], id: 912 },
 
   // Додзюцу
   { roots: ['камуи', 'kamui'], id: 991 },
@@ -826,6 +837,25 @@ const COMMON_ROOTS = [
   { roots: ['синра', 'шинра', 'shinra'], id: 995 },
   { roots: ['прета', 'поглощен.*чакр'], id: 996 }
 ];
+
+const SYNTHETIC_JUTSU_MAP = {
+  901: { id: 901, name: 'Дзюкен: Мягкая ладонь', rank: 'C', cost: 3000, category: 'ХЬЮГА', range: '[К] Контакт (до 3м)', element: 'Чакра' },
+  902: { id: 902, name: 'Дзюхо Сосикен (Кулаки львов)', rank: 'A', cost: 20000, category: 'ХЬЮГА', range: '[К] Контакт (до 3м)', element: 'Чакра' },
+  903: { id: 903, name: 'Хаккэ Кусё (Воздушная ладонь)', rank: 'B', cost: 9000, category: 'ХЬЮГА', range: '[С] Средняя (до 25м)', element: 'Ветер', projectileSpeed: 60 },
+  904: { id: 904, name: 'Хаккэ Рокудзюён Сё (64 удара небес)', rank: 'A', cost: 25000, category: 'ХЬЮГА', range: '[К] Контакт (до 3м)', element: 'Чакра' },
+  905: { id: 905, name: 'Хаккэ Хякунидзюхати Сё (128 ударов небес)', rank: 'S', cost: 40000, category: 'ХЬЮГА', range: '[К] Контакт (до 3м)', element: 'Чакра' },
+  906: { id: 906, name: 'Хаккэ Сё Кайтен (Небесный вихрь)', rank: 'B', cost: 12000, category: 'ХЬЮГА', range: '[Я] Вокруг себя', element: 'Чакра' },
+  907: { id: 907, name: 'Заттай Хаккэ (Абсолютная сфера)', rank: 'S', cost: 35000, category: 'ХЬЮГА', range: '[Я] Вокруг себя', element: 'Чакра' },
+  911: { id: 911, name: 'Мгновенный шаг (Сюнрай)', rank: 'C', cost: 3000, category: 'КЛАН', range: '[М] [Я]', element: 'Тело', isReactive: true, isMobility: true },
+  912: { id: 912, name: 'Прорыв звукового барьера', rank: 'A', cost: 18000, category: 'КЛАН', range: '[М] [Я]', element: 'Тело', isReactive: true, isMobility: true },
+  920: { id: 920, name: 'Бросок кунаев / сюрикенов', rank: 'D', cost: 1000, category: 'ОРУЖИЕ', range: '[С] Средняя (до 25м)', element: 'Оружие', projectileSpeed: 40 },
+  991: { id: 991, name: 'Камуи', rank: 'A', cost: 40000, category: 'ДОДЗЮЦУ', range: '[Я] [Р]', element: 'Пространство' },
+  992: { id: 992, name: 'Аматерасу', rank: 'S', cost: 60000, category: 'ДОДЗЮЦУ', range: '[О]', element: 'Огонь', projectileSpeed: 30 },
+  993: { id: 993, name: 'Цукуёми', rank: 'S', cost: 80000, category: 'ГЕНДЗЮЦУ', range: '[О]', element: 'Иллюзия' },
+  994: { id: 994, name: 'Сусаноо', rank: 'A', cost: 25000, category: 'ДОДЗЮЦУ', range: '[Я]', element: 'Чакра' },
+  995: { id: 995, name: 'Синра Тэнсэй', rank: 'S', cost: 60000, category: 'РИННЕГАН', range: '[Я]', element: 'Гравитация' },
+  996: { id: 996, name: 'Путь Преты', rank: 'A', cost: 15000, category: 'РИННЕГАН', range: '[Р]', element: 'Поглощение' }
+};
 
 /**
  * Полный многоуровневый парсер действий раунда
@@ -846,11 +876,16 @@ function parseFullAction(text, character = {}) {
   }
 
   // 2. Число в самом начале строки (напр. "94. Расенган")
-  const leadingMatch = clean.match(/^(\d{1,3})\b(?!\s*(?:м\b|метр|сек|мин|раунд|ход|хп|hp|ед|чакр|дм|см|км|%))/i);
+  const leadingMatch = !/^[1-3][.)]\s/.test(clean) && clean.match(/^(\d{1,3})\b(?!\s*(?:м\b|метр|сек|мин|раунд|ход|хп|hp|ед|чакр|дм|см|км|%))/i);
   if (leadingMatch) {
     const id = parseInt(leadingMatch[1], 10);
     const j = ALL_JUTSU.find(x => x.id === id);
     if (j && !foundJutsu.some(x => x.id === j.id)) foundJutsu.push(j);
+  }
+
+  for (const [pattern, id] of [[/х[её]роган|военн\S* пилюл/i, 249], [/бьякуго/i, 250]]) {
+    const item = ALL_JUTSU.find(j => j.id === id);
+    if (item && pattern.test(lower) && !foundJutsu.some(j => j.id === id)) foundJutsu.push(item);
   }
 
   // 3. Поиск по корням названий техник
@@ -858,29 +893,9 @@ function parseFullAction(text, character = {}) {
     for (const root of alias.roots) {
       const reg = new RegExp(root, 'i');
       if (reg.test(lower)) {
-        if (alias.id === 991) {
-          if (!foundJutsu.some(x => x.id === 991)) {
-            foundJutsu.push({ id: 991, name: 'Камуи', rank: 'A', cost: 40000, category: 'ДОДЗЮЦУ', range: '[Я] [Р]', element: 'Пространство' });
-          }
-        } else if (alias.id === 992) {
-          if (!foundJutsu.some(x => x.id === 992)) {
-            foundJutsu.push({ id: 992, name: 'Аматерасу', rank: 'S', cost: 60000, category: 'ДОДЗЮЦУ', range: '[О]', element: 'Огонь', projectileSpeed: 30 });
-          }
-        } else if (alias.id === 993) {
-          if (!foundJutsu.some(x => x.id === 993)) {
-            foundJutsu.push({ id: 993, name: 'Цукуёми', rank: 'S', cost: 80000, category: 'ГЕНДЗЮЦУ', range: '[О]', element: 'Иллюзия' });
-          }
-        } else if (alias.id === 994) {
-          if (!foundJutsu.some(x => x.id === 994)) {
-            foundJutsu.push({ id: 994, name: 'Сусаноо', rank: 'A', cost: 25000, category: 'ДОДЗЮЦУ', range: '[Я]', element: 'Чакра' });
-          }
-        } else if (alias.id === 995) {
-          if (!foundJutsu.some(x => x.id === 995)) {
-            foundJutsu.push({ id: 995, name: 'Синра Тэнсэй', rank: 'S', cost: 60000, category: 'РИННЕГАН', range: '[Я]', element: 'Гравитация' });
-          }
-        } else if (alias.id === 996) {
-          if (!foundJutsu.some(x => x.id === 996)) {
-            foundJutsu.push({ id: 996, name: 'Путь Преты', rank: 'A', cost: 15000, category: 'РИННЕГАН', range: '[Р]', element: 'Поглощение' });
+        if (SYNTHETIC_JUTSU_MAP[alias.id]) {
+          if (!foundJutsu.some(x => x.id === alias.id)) {
+            foundJutsu.push({ ...SYNTHETIC_JUTSU_MAP[alias.id] });
           }
         } else {
           const j = ALL_JUTSU.find(x => x.id === alias.id);
@@ -930,7 +945,10 @@ function parseFullAction(text, character = {}) {
   const hasHiraishinMark = lower.includes('под ноги') || lower.includes('метк') || lower.includes('кунай с формул') || lower.includes('разбрасыва') || lower.includes('трезуб');
   const hasWeapon = lower.includes('катан') || lower.includes('меч') || lower.includes('клинок') || lower.includes('оружие в рук') || lower.includes('достаю');
   const isSprint = lower.includes('бегу') || lower.includes('рывок') || lower.includes('спринт') || lower.includes('сокраща') || lower.includes('навстречу') || lower.includes('вперед');
-  const isRetreat = lower.includes('отскок') || lower.includes('отпрыг') || lower.includes('назад') || lower.includes('разрыв дистанц');
+  const movementText = lower.replace(
+    /(?<!\p{L})не\s+(?:отступаю|отхожу|отбегаю|отпрыгиваю|отпрыгну|отступить|отойти|делаю\s+отскок|(?:разрываю|увеличиваю)\s+дистанцию|иду\s+назад)(?!\p{L})(?:\s+назад)?/gu, ' '
+  );
+  const isRetreat = /(?<!\p{L})(?:отступаю|отхожу|отбегаю|отступить|отойти|назад)(?!\p{L})|(?:разрываю|увеличиваю|разрыв)\s+дистанц|отскок|отпрыг/u.test(movementText);
 
   // Если игрок явно написал об уклонении или подмене текстом
   if ((lower.includes('каварими') || lower.includes('подмена') || lower.includes('замена')) && !reactiveMobility.some(x => x.id === 1)) {
@@ -1047,6 +1065,7 @@ function getJutsuProjectileSpeed(jutsu, element) {
  */
 function calculateJutsuCost(jutsu, character = {}, terrain = null) {
   if (!jutsu) return 5000;
+  if ([249, 250, 999].includes(jutsu.id)) return 0; // восстановление, обычная рукопашная
   let rawCost = 5000;
   if (typeof jutsu.cost === 'number') {
     rawCost = jutsu.cost;
@@ -1064,10 +1083,14 @@ function calculateJutsuCost(jutsu, character = {}, terrain = null) {
   // 1. Стихийная предрасположенность (-20%)
   if (character.elements && character.elements.some(e => elem.includes(e.toLowerCase()) || jName.includes(e.toLowerCase()))) {
     multiplier -= 0.20;
+  } else if (['огонь', 'вода', 'молния', 'земля', 'ветер'].includes(elem)) {
+    multiplier += 0.25;
   }
 
-  // 2. Клан Узумаки (-30% на печати / фуиндзюцу)
-  if (character.clan && character.clan.includes('Узумаки') && (elem.includes('печат') || jName.includes('печат'))) {
+  // 2. Клан Удзумаки / Узумаки (-30% на печати / фуиндзюцу)
+  const clanLower = (character.clan || '').toLowerCase();
+  if ((clanLower.includes('узумаки') || clanLower.includes('удзумаки')) &&
+      (elem.includes('печат') || elem.includes('фуин') || jName.includes('печат') || jName.includes('фуин'))) {
     multiplier -= 0.30;
   }
 
@@ -1116,7 +1139,7 @@ function getFighterTacticalCapabilities(player, character, parsedAction) {
   }
 
   // 3. Глазные и клановые уникальные способности
-  const eye = c.eye || {};
+  const eye = c.isEyeActive === false ? {} : (c.eye || {});
   const eyeName = (eye.name || '').toLowerCase();
   const eyeId = (eye.id || '').toLowerCase();
   const clan = (c.clan || '').toLowerCase();
@@ -1141,15 +1164,15 @@ function getFighterTacticalCapabilities(player, character, parsedAction) {
     addJutsu({ id: 281, name: 'Обратный разряд (Гяку Дэнрю)', rank: 'A', cost: 25000, category: 'КЛАН', range: '[Р] [К]', element: 'Молния', isReactive: true, isCounter: true });
   }
 
-  // Сюнрай: Мгновенный шаг [М], Прорыв звукового барьера [М]
+  // Сюнрай: Мгновенный шаг [М], Прорыв звукового барьера [М] (используем непересекающиеся ID 911–912)
   if (clan.includes('сюнрай')) {
-    addJutsu({ id: 242, name: 'Мгновенный шаг (Сюнрай)', rank: 'C', cost: 3000, category: 'КЛАН', range: '[М] [Я]', element: 'Тело', isReactive: true, isMobility: true });
-    addJutsu({ id: 245, name: 'Прорыв звукового барьера', rank: 'A', cost: 18000, category: 'КЛАН', range: '[М] [Я]', element: 'Тело', isReactive: true, isMobility: true });
+    addJutsu({ id: 911, name: 'Мгновенный шаг (Сюнрай)', rank: 'C', cost: 3000, category: 'КЛАН', range: '[М] [Я]', element: 'Тело', isReactive: true, isMobility: true });
+    addJutsu({ id: 912, name: 'Прорыв звукового барьера', rank: 'A', cost: 18000, category: 'КЛАН', range: '[М] [Я]', element: 'Тело', isReactive: true, isMobility: true });
   }
 
-  // Хьюга / Бьякуган: Кайтен
+  // Хьюга / Бьякуган: Кайтен (ID 906, чтобы не конфликтовать с #206)
   if (eyeId.includes('byakugan') || eyeName.includes('бьякуган') || clan.includes('хьюга')) {
-    addJutsu({ id: 206, name: 'Кайтен', rank: 'A', cost: 12000, category: 'ХЬЮГА', range: '[Я]', element: 'Чакра' });
+    addJutsu({ id: 906, name: 'Хаккэ Сё Кайтен (Небесный вихрь)', rank: 'B', cost: 12000, category: 'ХЬЮГА', range: '[Я]', element: 'Чакра' });
   }
 
   // 4. Что введено в раунде
@@ -1169,7 +1192,7 @@ function getFighterTacticalCapabilities(player, character, parsedAction) {
     const allTags = (tags + ' ' + tags33).toUpperCase();
     const desc = ((j.desc || '') + ' ' + (j.desc_v033 || '')).toUpperCase();
 
-    const isMob = id === 1 || id === 7 || id === 9 || id === 997 || (id >= 239 && id <= 245) ||
+    const isMob = id === 1 || id === 7 || id === 9 || id === 997 || id === 911 || id === 912 || (id >= 239 && id <= 245) ||
       cat.includes('МОБИЛЬНОСТЬ') || allTags.includes('[М]') || desc.includes('[М]') || j.isMobility;
 
     const isCtr = id === 991 || id === 281 || id === 996 || id === 997 || id === 251 || (id >= 225 && id <= 238) ||
@@ -1182,11 +1205,13 @@ function getFighterTacticalCapabilities(player, character, parsedAction) {
     if (isGen) genjutsuCounter.push(j);
   });
 
+  const action = parsedAction?.rawText || '';
+  const save = /берегу чакру|экономлю чакру|без авто(?:реакций|матических реакций)/i.test(action);
   return {
     allAvailable,
-    reactiveMobility,
-    reactiveCounter,
-    genjutsuCounter
+    reactiveMobility: save || /не (?:хочу )?уклоня|без уклон/i.test(action) ? [] : reactiveMobility,
+    reactiveCounter: save || /не (?:хочу )?контратак|без контратак/i.test(action) ? [] : reactiveCounter,
+    genjutsuCounter: save ? [] : genjutsuCounter
   };
 }
 
@@ -1296,7 +1321,7 @@ function evaluateTacticalDefense({
       whySoDetails.push(`ЦУКУЁМИ (S-ранг, Раздел 7): Абсолютное оптическое гендзюцу. Никакой «Кай» (#4) и «Разрыв иллюзии» (#230) не способны рассеять технику за пикосекунду ментальной пытки! Полный коллапс сознания на 2 раунда.`);
       result.defended = false;
       result.defenderWound = 'Коллапс сознания и ментальный паралич от Цукуёми (выбывает на 2 раунда)';
-      result.narrativeNote = `Взгляд погружает ${defName} в багровый мир бесконечных пыток: за пикосекунду реального времени разум шиноби сокрушён, тело падает замертво в глубочайший шок!`;
+      result.narrativeNote = `Взгляд погружает ${defName} в багровый мир бесконечных пыток: за пикосекунду реального времени разум шиноби сокрушён, тело падает в глубочайший шок!`;
       return result;
     }
 
@@ -1353,7 +1378,7 @@ function evaluateTacticalDefense({
     let meleeTime;
     if (currentDist <= 3) {
       // Правило 7.2.а: В ближнем бою (до 3 м) время подлёта не считается: быстрее реагирует тот, у кого эффективная реакция меньше.
-      meleeTime = deliverySec || Math.max(0.035, effReactSecAtk);
+      meleeTime = effReactSecAtk;
       whySoDetails.push(`Ближний бой в упор (${currentDist}м): время удара определяется реакцией атакующего ${atkName} (~${(meleeTime * 1000).toFixed(0)}мс). Эффективная реакция ${defName}: ${(effReactSecDef * 1000).toFixed(0)}мс (Предвидение ${predDef}%).`);
     } else {
       // Сближение / рывок на дистанции: время рывка t = S / V
@@ -1368,6 +1393,7 @@ function evaluateTacticalDefense({
       whySoDetails.push(`🚨 ПРАВИЛО 7.2.а («НЕРВЫ»): Реакция ${defName} (${(effReactSecDef * 1000).toFixed(0)}мс) МЕДЛЕННЕЕ времени атаки (${(meleeTime * 1000).toFixed(0)}мс): нервный сигнал не успевает дойти до мышц — прямое попадание без шанса на уклонение!`);
       result.defended = false;
       result.defenderWound = `Тяжелое прямое попадание техники «${atkTechName}»`;
+      result.narrativeNote = `${defName} даже не успевает поднять руки. Удар в упор сбивает дыхание.`;
       return result;
     }
 
@@ -1428,11 +1454,11 @@ function evaluateTacticalDefense({
       return result;
     }
 
-    // 2) АКТИВНАЯ АБСОЛЮТНАЯ ЗАЩИТА (Сусаноо #995)
-    if (defenderChar.activeModes?.includes('Сусаноо') || defenderCap.allAvailable.some(j => j.id === 995)) {
+    // 2) АКТИВНАЯ АБСОЛЮТНАЯ ЗАЩИТА (Сусаноо #994)
+    if (defenderChar.activeModes?.includes('Сусаноо') || defenderCap.allAvailable.some(j => j.id === 994)) {
       result.defended = true;
       result.defenderWound = 'Удар отражен ребрами Сусаноо без вреда для тела';
-      whySoDetails.push(`АБСОЛЮТНАЯ ЗАЩИТА: Доспех Сусаноо (#995) принимает кинетический удар на спектральные ребра чакры.`);
+      whySoDetails.push(`АБСОЛЮТНАЯ ЗАЩИТА: Доспех Сусаноо (#994) принимает кинетический удар на спектральные ребра чакры.`);
       result.narrativeNote = `Призрачные ребра Сусаноо вспыхивают колоссальной плотностью чакры: выпад «${atkTechName}» с гулким скрежетом разбивается о нерушимую броню!`;
       return result;
     }
@@ -1442,11 +1468,11 @@ function evaluateTacticalDefense({
     const speedRatio = speedAtk / Math.max(1, speedDef);
     whySoDetails.push(`Проверка 7.2.б («Тело»): Скорость атакующего ${speedAtk} м/с vs Скорость защитника ${speedDef} м/с (превышение в ${speedRatio.toFixed(2)} раз).`);
 
-    if (speedRatio >= 2.0) {
-      whySoDetails.push(`🚨 ПРАВИЛО 7.2.б («ТЕЛО»): Атакующий быстрее более чем в 2 раза (${speedRatio.toFixed(2)}x >= 2.0x, ${speedAtk} м/с против ${speedDef} м/с)! Полное уклонение КАТЕГОРИЧЕСКИ НЕВОЗМОЖНО. Обычные физические подмены (#1 Каварими), отскоки (#7 Сюнсин) и блоки (#229) не успевают за блицем — ПРЯМОЙ СОКРУШИТЕЛЬНЫЙ ПРОБОЙ!`);
+    if (speedRatio > 2.0) {
+      whySoDetails.push(`🚨 ПРАВИЛО 7.2.б («ТЕЛО»): Атакующий быстрее более чем в 2 раза (${speedRatio.toFixed(2)}x > 2.0x, ${speedAtk} м/с против ${speedDef} м/с)! Полное уклонение КАТЕГОРИЧЕСКИ НЕВОЗМОЖНО. Обычные физические подмены (#1 Каварими), отскоки (#7 Сюнсин) и блоки (#229) не успевают за блицем — ПРЯМОЙ СОКРУШИТЕЛЬНЫЙ ПРОБОЙ!`);
       result.defended = false;
-      result.defenderWound = `Тяжелое пробитие техникой «${atkTechName}» (тело физически не успевает уйти или подмениться при разнице скоростей ${speedRatio.toFixed(2)}x >= 2.0x)`;
-      result.narrativeNote = `Несмотря на то, что чувства ${defName} фиксируют атаку, физическое тело безнадежно запаздывает: при подавляющей разнице в скорости (${speedAtk} м/с против ${speedDef} м/с, > 2.0x) ни подмена Каварими, ни отскок не успевают активироваться — сокрушительный удар «${atkTechName}» настигает цель в упор!`;
+      result.defenderWound = `Тяжелое пробитие техникой «${atkTechName}» (тело физически не успевает уйти или подмениться при разнице скоростей ${speedRatio.toFixed(2)}x > 2.0x)`;
+      result.narrativeNote = `${defName} замечает выпад и начинает разворот. Поздно. Ступня ещё не оторвалась от земли, а «${atkTechName}» уже бьёт в упор.`;
       return result;
     }
 
@@ -1454,7 +1480,7 @@ function evaluateTacticalDefense({
       whySoDetails.push(`⚠️ ПРАВИЛО 7.2.б («ТЕЛО»): Атакующий быстрее в 1.5–2 раза (${speedRatio.toFixed(2)}x): возможен лишь частичный уход с линии удара с получением скользящего среза.`);
       result.defended = false;
       result.defenderWound = `Ощутимый скользящий срез от техники «${atkTechName}» (неполное уклонение)`;
-      result.narrativeNote = `${defName} отчаянно уводит жизненно важные органы, но из-за полуторного превосходства ${atkName} в скорости (${speedRatio.toFixed(2)}x) техника «${atkTechName}» рассекает плоть по касательной!`;
+      result.narrativeNote = `${defName} успевает только повернуться боком. «${atkTechName}» задевает по касательной.`;
       return result;
     }
 
@@ -1540,8 +1566,8 @@ function evaluateTacticalDefense({
       return result;
     }
 
-    // 10) Мгновенный шаг / Прорыв звукового барьера (Сюнрай) [М] (#242, #245)
-    const shunraiStep = defenderCap.reactiveMobility.find(j => j.id === 242 || j.id === 245);
+    // 10) Мгновенный шаг / Прорыв звукового барьера (Сюнрай) [М] (#911, #912)
+    const shunraiStep = defenderCap.reactiveMobility.find(j => j.id === 911 || j.id === 912);
     if (shunraiStep) {
       const cost = calculateJutsuCost(shunraiStep, defenderChar);
       result.defended = true;
@@ -1579,7 +1605,7 @@ function evaluateTacticalDefense({
     // Соотношение скоростей < 1.5x — чистое уклонение возможно
     result.defended = true;
     whySoDetails.push(`Соотношение скоростей (${speedRatio.toFixed(2)}x < 1.5x) позволяет ${defName} чисто уйти с вектора атаки.`);
-    result.narrativeNote = `Рассчитав тайминг и обладая достаточной физической скоростью (${speedDef} м/с против ${speedAtk} м/с), ${defName} чисто уходит с вектора атаки «${atkTechName}».`;
+    result.narrativeNote = `${defName} убирает плечо с линии удара. «${atkTechName}» проходит мимо, едва коснувшись ткани.`;
     return result;
   }
 
@@ -1604,6 +1630,7 @@ function evaluateTacticalDefense({
       whySoDetails.push(`Время подлёта (${Math.round(tFlight * 1000)}мс) МЕНЬШЕ нервной реакции (${(effReactSecDef * 1000).toFixed(0)}мс) — ${defName} не успевает отреагировать: ПРИНУДИТЕЛЬНОЕ ПОПАДАНИЕ (FORCED HIT)!`);
       result.defended = false;
       result.defenderWound = `Прямое сокрушительное попадание техники «${atkTechName}»`;
+      result.narrativeNote = `${defName} видит лишь вспышку. Удар настигает раньше, чем тело успевает откликнуться.`;
       return result;
     }
 
@@ -1653,8 +1680,8 @@ function evaluateTacticalDefense({
         return result;
       }
 
-      // 0.4) Сусаноо (Доспех #995)
-      if (defenderChar.activeModes?.includes('Сусаноо') || defenderCap.allAvailable.some(j => j.id === 995)) {
+      // 0.4) Сусаноо (Доспех #994)
+      if (defenderChar.activeModes?.includes('Сусаноо') || defenderCap.allAvailable.some(j => j.id === 994)) {
         result.defended = true;
         result.defenderWound = 'Пламя Аматерасу осело на внешней броне Сусаноо (сброс горящей секции)';
         whySoDetails.push(`ПРАВИЛО АМАТЕРАСУ: Сусаноо ранга S принимает черное пламя на внешний каркас брони — ${defName} сбрасывает горящий чакровый щит без ожога тела.`);
@@ -1742,7 +1769,7 @@ function evaluateTacticalDefense({
 
     // 5) Отбитие оружия [Р] (#231)
     const deflectWp = defenderCap.reactiveCounter.find(j => j.id === 231);
-    if (deflectWp && (incomingAttack.category?.includes('ОРУЖ') || incomingAttack.id === 22)) {
+    if (deflectWp && (incomingAttack.category?.includes('ОРУЖ') || incomingAttack.id === 6 || incomingAttack.id === 920)) {
       result.defended = true;
       result.counterTriggered = deflectWp;
       result.chakraSpent = 2000;
@@ -1800,30 +1827,33 @@ function evaluateTacticalDefense({
     if (!evasionCheck.canEvade) {
       result.defended = false;
       result.defenderWound = `Прямое попадание техники «${atkTechName}» (не хватило времени уклонения телом: подлёт ${evasionCheck.flightTimeMs}мс <= реакция+уклонение ${evasionCheck.totalEvadeTimeMs}мс)`;
+      result.narrativeNote = `${defName} пытается уйти с линии атаки. До спасительного шага не хватает доли секунды — удар достигает цели.`;
       whySoDetails.push(
         `ПРИНУДИТЕЛЬНОЕ ПОПАДАНИЕ (FORCED HIT): Время подлёта (${evasionCheck.flightTimeMs}мс) <= Реакция + Время уклонения (${evasionCheck.totalEvadeTimeMs}мс). Тело ${defName} физически не успевает уйти с вектора атаки до попадания техники «${atkTechName}»!`
       );
       return result;
     }
 
-    const projRatio = projSpeed / Math.max(1, speedDef);
-    if (projRatio >= 3.0) {
+    const projRatio = speedAtk / Math.max(1, speedDef);
+    if (projRatio > 2.0) {
       result.defended = false;
-      result.defenderWound = `Прямое попадание техники «${atkTechName}» (снаряд летит втрое быстрее скорости бега цели)`;
-      whySoDetails.push(`Скорость снаряда (${projSpeed} м/с) превышает скорость цели (${speedDef} м/с) более чем в 3 раза: уйти бегом невозможно, прямое попадание!`);
+      result.defenderWound = `Прямое попадание техники «${atkTechName}» (атакующий быстрее более чем вдвое)`;
+      result.narrativeNote = `${defName} пытается уйти с линии атаки. До спасительного шага не хватает доли секунды — удар достигает цели.`;
+      whySoDetails.push(`Скорость атакующего (${speedAtk} м/с) превышает скорость цели (${speedDef} м/с) более чем в 2 раза: уйти бегом невозможно, прямое попадание!`);
       return result;
     }
 
-    if (projRatio >= 2.0) {
+    if (projRatio >= 1.5) {
       result.defended = false;
       result.defenderWound = `Ощутимый скользящий урон от снаряда «${atkTechName}»`;
-      whySoDetails.push(`Скорость снаряда (${projSpeed} м/с) превосходит скорость цели (${speedDef} м/с) более чем в 2 раза: возможно только частичное смещение.`);
+      result.narrativeNote = `${defName} отшатывается. Край снаряда всё же задевает цель.`;
+      whySoDetails.push(`Скорость атакующего (${speedAtk} м/с) превосходит скорость цели (${speedDef} м/с) в 1,5–2 раза: возможно только частичное смещение.`);
       return result;
     }
 
     result.defended = true;
     whySoDetails.push(`Время подлёта (${evasionCheck.flightTimeMs}мс) > Реакция + Уклонение (${evasionCheck.totalEvadeTimeMs}мс): ${defName} чисто смещается с траектории снаряда «${atkTechName}».`);
-    result.narrativeNote = `Заметив снаряд заблаговременно (${evasionCheck.flightTimeMs}мс в запасе), ${defName} чисто смещается в сторону, оставляя технику «${atkTechName}» врезаться в пустую породу.`;
+    result.narrativeNote = `${defName} уходит в сторону. «${atkTechName}» врезается в землю там, где мгновение назад стояла цель.`;
     return result;
   }
 
@@ -1831,10 +1861,204 @@ function evaluateTacticalDefense({
 }
 
 /**
+ * Единый расчет активных режимов и их каноничной прибавки к скорости (Раздел 4 правил)
+ */
+function computeFighterModeSpeedBuff(parsedAction, rawLower, retainedModes, character = {}) {
+  let bonusPercent = character.maxChakra > 0 && character.chakra <= character.maxChakra * 0.2 ? -15 : 0;
+  if (character.chakra === 0) bonusPercent = -60;
+  if (character.isEyeActive !== false) bonusPercent += Number(character.eye?.speedBonusPercent) || 0;
+  const modeNames = [];
+
+  (retainedModes || []).forEach(m => {
+    if (m.speedBonus) bonusPercent += m.speedBonus;
+    modeNames.push(m.speedBonus ? `${m.name} (+${m.speedBonus}% скор.)` : m.name);
+  });
+
+  if (parsedAction.modes.some(m => m.id === 216) || rawLower.includes('райтон но ёрой') || rawLower.includes('#216') || rawLower.includes('доспех молнии')) {
+    if (!modeNames.some(n => n.includes('Райтон'))) {
+      bonusPercent += 40;
+      modeNames.push('Райтон но Ёрой (+40% скор.)');
+    }
+  }
+  if (parsedAction.modes.some(m => m.id === 214) || rawLower.includes('покров чакры') || rawLower.includes('#214')) {
+    if (!modeNames.some(n => n.includes('Покров чакры'))) {
+      bonusPercent += 20;
+      modeNames.push('Покров чакры (+20% скор.)');
+    }
+  }
+  if (parsedAction.modes.some(m => m.id === 215) || rawLower.includes('режим мудреца') || rawLower.includes('#215') || rawLower.includes('сеннин')) {
+    if (!modeNames.some(n => n.includes('мудреца'))) {
+      bonusPercent += 35;
+      modeNames.push('Режим мудреца (+35% скор.)');
+    }
+  }
+  if (parsedAction.modes.some(m => m.id === 217) || rawLower.includes('врата') || rawLower.includes('#217') || rawLower.includes('хатимон')) {
+    if (!modeNames.some(n => n.includes('Хатимон'))) {
+      const gatesBonus = (rawLower.includes('6') || rawLower.includes('шест')) ? 140
+        : (rawLower.includes('4') || rawLower.includes('5') || rawLower.includes('чет') || rawLower.includes('пят')) ? 80 : 40;
+      bonusPercent += gatesBonus;
+      modeNames.push(`Хатимон Тонко (+${gatesBonus}% скор.)`);
+    }
+  }
+  if (parsedAction.modes.some(m => m.id === 223) || rawLower.includes('стихийный плащ') || rawLower.includes('#223')) {
+    if (!modeNames.some(n => n.includes('Стихийный плащ'))) {
+      modeNames.push('Стихийный плащ (+15% сила, −10% расход)');
+    }
+  }
+  if (parsedAction.modes.some(m => m.id === 994) || rawLower.includes('сусаноо')) {
+    if (!modeNames.some(n => n.includes('Сусаноо'))) {
+      modeNames.push('Сусаноо (Доспех)');
+    }
+  }
+  if (rawLower.includes('биджу') || rawLower.includes('джинчурики') || rawLower.includes('кьюби')) {
+    if (!modeNames.some(n => n.includes('Биджу'))) {
+      const tails = Number(character.tails) || 4;
+      const tailBonus = tails <= 2 ? 20 : tails <= 4 ? 40 : tails <= 7 ? 65 : 90;
+      bonusPercent += tailBonus;
+      modeNames.push(`Покров Биджу (+${tailBonus}% скор.)`);
+    }
+  }
+  if (parsedAction.modes.some(m => m.id === 224) || rawLower.includes('проклятая печать') || rawLower.includes('дзюин') || rawLower.includes('#224')) {
+    if (!modeNames.some(n => n.includes('Проклятая печать'))) {
+      const cmBonus = (rawLower.includes('уровень 2') || rawLower.includes('ур. 2') || rawLower.includes('ур.2') || rawLower.includes('2 ур')) ? 50 : 25;
+      bonusPercent += cmBonus;
+      modeNames.push(`Проклятая печать (+${cmBonus}% скор.)`);
+    }
+  }
+
+  return { bonusPercent, modeNames };
+}
+
+/**
+ * Единая защита от двойного применения синергетического штрафа x0.7 (Сюнрай/Тэнрай + Додзюцу)
+ */
+function resolveEffectivePredvidenie(character, isEyeDeactivated) {
+  if (character?.health?.damage?.leftEye===3 && character?.health?.damage?.rightEye===3)return 0;
+  if (isEyeDeactivated || character?.isEyeActive === false) return 0;
+  let pred = Math.min(90, Number(character?.predvidenie ?? character?.eye?.predvidenie) || 0);
+  const clan = character?.clan || '';
+  const hasSynergyCapClan = clan.includes('Сюнрай') || clan.includes('Тэнрай') || clan.includes('Тенрай');
+  // clanTemplates/dojutsuSystem уже хранят уменьшенное значение в predvidenie, а rawPredvidenie - исходное;
+  // применяем 0.7 только если rawPredvidenie явно не было снижено!
+  const rawPred = Number(character?.eye?.rawPredvidenie);
+  const alreadyCapped = rawPred > 0 && pred < rawPred;
+  if (hasSynergyCapClan && pred > 0 && !alreadyCapped && (!character?.eye?.rawPredvidenie || pred === rawPred)) {
+    // Only cap if raw/direct test object didn't pass through calculateEffectiveStats
+    if (character?.baseSpeed && !character?.clans) {
+      pred = Math.round(pred * 0.7);
+    }
+  }
+  return Math.min(90, pred);
+}
+
+/**
  * =========================================================================
  * ГЛАВНЫЙ МЕТОД: Разрешение тактического раунда 1v1
  * =========================================================================
  */
+function limitReactions(cap, remaining, character) {
+  const canPay = j => calculateJutsuCost(j, character) <= remaining;
+  for (const key of ['reactiveCounter', 'reactiveMobility', 'genjutsuCounter']) {
+    cap[key] = cap[key].filter(canPay);
+  }
+}
+
+// Профиль с подтверждённым арсеналом не получает чужие техники из текста заявки.
+function parseBattleAction(text, player, details) {
+  const c = player.character || {};
+  const parsed = parseFullAction(text, c);
+  if (/^(?:перевязка|накладываю повязку)[.!]?$/i.test(text.trim())) {
+    parsed.dressing=true;
+    details.push('Перевязка занимает ход и останавливает прежнее кровотечение.');
+    return parsed;
+  }
+  const damage=c.health?.damage||{};
+  if (damage.leftArm===3 && damage.rightArm===3 && /печат[ьи]/i.test(text)) {
+    details.push('Обе руки утрачены. Ручные печати недоступны.');
+    return parseFullAction('',c);
+  }
+  if(c.health?.shock && parsed.foundJutsu.length>2){
+    details.push('Болевой шок ограничивает концентрацию двумя техниками.');
+    return parseFullAction('',c);
+  }
+  const selected = player.selectedJutsuIds;
+  const allowed = new Set((selected || []).map(Number));
+  const innate = (c.autoJutsu || []).map(j => String(j.name || '').toLowerCase());
+  const invalid = parsed.foundJutsu.filter(j => j.id <= 251 && j.id !== 249 && Array.isArray(selected) &&
+    !allowed.has(j.id) && !innate.includes(j.name.toLowerCase()));
+  if (parsed.foundJutsu.some(j => j.id === 250) && c.chakra >= 130000) {
+    details.push(`${player.name}: Бьякуго доступна при запасе ниже 130 000.`);
+    return parseFullAction('', c);
+  }
+  if (invalid.length || parsed.foundJutsu.filter(j => j.id !== 250).length > 3) {
+    const reason = invalid.length ? 'в арсенале нет ' + invalid.map(j => j.name).join(', ') : 'более трёх техник за раунд';
+    details.push(`${player.name}: ${reason}. Заявка отклонена, чакра за неё не списана.`);
+    return parseFullAction('', c);
+  }
+  return parsed;
+}
+
+function prepareRoundAction(player, text, terrain, details) {
+  const c = player.character || {};
+  let parsed = parseBattleAction(text, player, details);
+  const upkeep = processRoundStartUpkeep(player, c, parsed, details);
+  const modes = new Set([...upkeep.retainedModes, ...parsed.modes]
+    .map(m => m.id).filter(id => id >= 214 && id <= 224));
+  const cost = parsed.foundJutsu.reduce((sum, j) => sum + calculateJutsuCost(j, c, terrain), 0);
+  const failed = cost > upkeep.reserveAfterUpkeep || modes.size > 3;
+  if (failed) {
+    details.push(modes.size > 3
+      ? `${player.name}: допускается максимум три одновременных режима.`
+      : `НЕДОСТАТОК ЧАКРЫ у ${player.name}: требуется ${cost}, доступно ${upkeep.reserveAfterUpkeep}.`);
+    parsed = parseFullAction('', c);
+  }
+  const spent = failed ? 0 : cost;
+  const cap = getFighterTacticalCapabilities(player, c, parsed);
+  limitReactions(cap, upkeep.reserveAfterUpkeep - spent, c);
+  c.played=parsed.foundJutsu.map(({id,name})=>({id,name}));
+  c.dressedThisRound=!!parsed.dressing;
+  c.restoredThisRound=parsed.foundJutsu.some(j=>[152,250].includes(j.id)) || c.healingRounds>0;
+  if(c.health?.delay || c.health?.slow)details.push(player.name+' • травмы замедляют движение на '+c.health.slow+'%, задержка реакции +'+c.health.delay+'%.');
+  return { parsed, cap, upkeep, spent, failed, cost };
+
+}
+
+function applyRecovery(character, parsed, reserve, details) {
+  let restored = 0;
+  if (parsed.foundJutsu.some(j => j.id === 249)) {
+    if (character.usedHyoro) {
+      character.incapacitated = true;
+      details.push('Повторный приём Хёрогана приводит к выбыванию.');
+      return 0;
+    }
+    character.usedHyoro = true;
+    restored += 30000;
+    details.push('Хёроган восстанавливает 30 000 чакры.');
+  }
+  if (parsed.foundJutsu.some(j => j.id === 250)) {
+    character.healingRounds = 3;
+    restored += 150000;
+    details.push('Бьякуго восстанавливает 150 000 чакры и запускает регенерацию на 3 раунда.');
+  }
+  return Math.min(character.maxChakra ?? Infinity, reserve + restored);
+}
+
+function applyHealing(character, wounds) {
+  if (character.incapacitated) return 'Смертельная перегрузка после повторного Хёрогана';
+  if (!(character.healingRounds > 0) && !character.restoredThisRound) return wounds;
+  character.healingRounds=Math.max(0,(character.healingRounds||0)-1);
+  return wounds.split(' • ').filter(isArmLoss).join(' • ') || 'Без повреждений';
+}
+
+function mergeWounds(history, wound) {
+  const clean = value => value && !/^(?:Без повреждений|В строю|В идеальной форме|Нет|Здоров)$/i.test(value);
+  return [history, wound].filter(clean).join(' • ') || 'Без повреждений';
+}
+
+function fatalWound(wounds) {
+  return String(wounds).split(' • ').some(w=>/^(?:смертельная перегрузка|смертельное ранение|смертельная травма|гибель)(?:[ .,]|$)/i.test(w.trim()));
+}
+
 function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   if (!p1 && room?.players) {
     const list = Array.from(room.players.values());
@@ -1844,149 +2068,37 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
     p2RawAction = p2RawAction || (room.pendingActions?.get(p2?.id) || room.pendingActions?.get(p2?.socketId)) || 'совершает тактический маневр';
   }
   const isTactical = !String(room?.gameVersion || '0.3.3').includes('0.3.2');
-  const currentDist = Number(room?.distance) || 35;
+  const currentDist = Number(room?.distance ?? 35);
   const terrain = room?.terrain || null;
   const c1 = p1?.character || {};
   const c2 = p2?.character || {};
 
-  const p1RawLower = (p1RawAction || '').toLowerCase();
-  const p2RawLower = (p2RawAction || '').toLowerCase();
-  const hasMist = (terrain?.id === 'rain' ||
-    (terrain?.name || '').toLowerCase().includes('дожд') ||
-    (terrain?.name || '').toLowerCase().includes('туман') ||
-    p1RawLower.includes('киригакурэ') || p2RawLower.includes('киригакурэ') ||
-    p1RawLower.includes('#13') || p2RawLower.includes('#13'));
-
-  const a1 = parseFullAction(p1RawAction, c1);
-  const a2 = parseFullAction(p2RawAction, c2);
-
-  // Сбор всех доступных реактивных техник из арсенала (30 слотов), профиля и действий
-  const cap1 = getFighterTacticalCapabilities(p1, c1, a1);
-  const cap2 = getFighterTacticalCapabilities(p2, c2, a2);
-
   const whySoDetails = [];
   const narrativeSnippets = [];
+  const { parsed: a1, cap: cap1, upkeep: p1Upkeep, spent: p1JutsuSpent, failed: p1JutsuFailed } =
+    prepareRoundAction(p1, p1RawAction, terrain, whySoDetails);
+  const { parsed: a2, cap: cap2, upkeep: p2Upkeep, spent: p2JutsuSpent, failed: p2JutsuFailed } =
+    prepareRoundAction(p2, p2RawAction, terrain, whySoDetails);
+  const initChakra1 = p1Upkeep.initChakra;
+  const initChakra2 = p2Upkeep.initChakra;
+  const hasMist = room.field?.some(e=>e.label==='Туман') || terrain?.id === 'rain' || /дожд|туман/i.test(terrain?.name ?? '') ||
+    [a1, a2].some(action => action.foundJutsu.some(j => j.id === 10));
 
-  // =========================================================================
-  // 1. ОПЛАТА ПОДДЕРЖКИ ДОДЗЮЦУ И РЕЖИМОВ В НАЧАЛЕ РАУНДА (Раздел 2 правил)
-  // =========================================================================
-  const initChakra1 = Number(c1.chakra) || 100000;
-  const initChakra2 = Number(c2.chakra) || 100000;
-
-  const p1Upkeep = processRoundStartUpkeep(p1, c1, a1, whySoDetails);
-  const p2Upkeep = processRoundStartUpkeep(p2, c2, a2, whySoDetails);
-
-  // =========================================================================
   // 2. БАЗОВЫЕ И РЕЖИМНЫЕ СКОРОСТИ
   // =========================================================================
   if (!c1.baseSpeed) c1.baseSpeed = Number(c1.speed) || 24;
   if (!c2.baseSpeed) c2.baseSpeed = Number(c2.speed) || 24;
-  let speed1 = Number(c1.baseSpeed);
-  let speed2 = Number(c2.baseSpeed);
+  let speed1 = injuredSpeed(c1);
+  let speed2 = injuredSpeed(c2);
 
-  let p1ModeSpeedBonus = 0;
-  let p1ModeNames = [];
-  p1Upkeep.retainedModes.forEach(m => {
-    if (m.speedBonus) p1ModeSpeedBonus += m.speedBonus;
-    p1ModeNames.push(`${m.name} (+${m.speedBonus || 0}% скор.)`);
-  });
-
-  if (a1.modes.some(m => m.id === 216) || p1RawLower.includes('райтон но ёрой') || p1RawLower.includes('#216') || p1RawLower.includes('доспех молнии')) {
-    if (!p1ModeNames.some(n => n.includes('Райтон'))) {
-      p1ModeSpeedBonus += 30;
-      p1ModeNames.push('Райтон но Ёрой (+30% скор.)');
-    }
-  }
-  if (a1.modes.some(m => m.id === 214) || p1RawLower.includes('покров чакры') || p1RawLower.includes('#214')) {
-    if (!p1ModeNames.some(n => n.includes('Покров чакры'))) {
-      p1ModeSpeedBonus += 20;
-      p1ModeNames.push('Покров чакры (+20% скор.)');
-    }
-  }
-  if (a1.modes.some(m => m.id === 217) || p1RawLower.includes('врата') || p1RawLower.includes('#217') || p1RawLower.includes('хатимон')) {
-    if (!p1ModeNames.some(n => n.includes('Хатимон'))) {
-      p1ModeSpeedBonus += 25;
-      p1ModeNames.push('Хатимон Тонко (+25% скор.)');
-    }
-  }
-  if (a1.modes.some(m => m.id === 223) || p1RawLower.includes('плащ') || p1RawLower.includes('#223')) {
-    if (!p1ModeNames.some(n => n.includes('Плащ ветра'))) {
-      p1ModeSpeedBonus += 25;
-      p1ModeNames.push('Плащ ветра (+25% скор.)');
-    }
-  }
-  if (a1.modes.some(m => m.id === 995) || p1RawLower.includes('сусаноо')) {
-    if (!p1ModeNames.some(n => n.includes('Сусаноо'))) {
-      p1ModeNames.push('Сусаноо (Доспех)');
-    }
-  }
-  if (p1RawLower.includes('биджу') || p1RawLower.includes('джинчурики')) {
-    if (!p1ModeNames.some(n => n.includes('Биджу'))) {
-      p1ModeSpeedBonus += 40;
-      p1ModeNames.push('Покров Биджу (+40% скор.)');
-    }
-  }
-  if (p1RawLower.includes('проклятая печать')) {
-    if (!p1ModeNames.some(n => n.includes('Проклятая печать'))) {
-      p1ModeSpeedBonus += 40;
-      p1ModeNames.push('Проклятая печать (+40% скор.)');
-    }
-  }
-
-  let p2ModeSpeedBonus = 0;
-  let p2ModeNames = [];
-  p2Upkeep.retainedModes.forEach(m => {
-    if (m.speedBonus) p2ModeSpeedBonus += m.speedBonus;
-    p2ModeNames.push(`${m.name} (+${m.speedBonus || 0}% скор.)`);
-  });
-
-  if (a2.modes.some(m => m.id === 216) || p2RawLower.includes('райтон но ёрой') || p2RawLower.includes('#216') || p2RawLower.includes('доспех молнии')) {
-    if (!p2ModeNames.some(n => n.includes('Райтон'))) {
-      p2ModeSpeedBonus += 30;
-      p2ModeNames.push('Райтон но Ёрой (+30% скор.)');
-    }
-  }
-  if (a2.modes.some(m => m.id === 214) || p2RawLower.includes('покров чакры') || p2RawLower.includes('#214')) {
-    if (!p2ModeNames.some(n => n.includes('Покров чакры'))) {
-      p2ModeSpeedBonus += 20;
-      p2ModeNames.push('Покров чакры (+20% скор.)');
-    }
-  }
-  if (a2.modes.some(m => m.id === 217) || p2RawLower.includes('врата') || p2RawLower.includes('#217') || p2RawLower.includes('хатимон')) {
-    if (!p2ModeNames.some(n => n.includes('Хатимон'))) {
-      p2ModeSpeedBonus += 25;
-      p2ModeNames.push('Хатимон Тонко (+25% скор.)');
-    }
-  }
-  if (a2.modes.some(m => m.id === 223) || p2RawLower.includes('плащ') || p2RawLower.includes('#223')) {
-    if (!p2ModeNames.some(n => n.includes('Плащ ветра'))) {
-      p2ModeSpeedBonus += 25;
-      p2ModeNames.push('Плащ ветра (+25% скор.)');
-    }
-  }
-  if (a2.modes.some(m => m.id === 995) || p2RawLower.includes('сусаноо')) {
-    if (!p2ModeNames.some(n => n.includes('Сусаноо'))) {
-      p2ModeNames.push('Сусаноо (Доспех)');
-    }
-  }
-  if (p2RawLower.includes('биджу') || p2RawLower.includes('джинчурики')) {
-    if (!p2ModeNames.some(n => n.includes('Биджу'))) {
-      p2ModeSpeedBonus += 40;
-      p2ModeNames.push('Покров Биджу (+40% скор.)');
-    }
-  }
-  if (p2RawLower.includes('проклятая печать')) {
-    if (!p2ModeNames.some(n => n.includes('Проклятая печать'))) {
-      p2ModeSpeedBonus += 40;
-      p2ModeNames.push('Проклятая печать (+40% скор.)');
-    }
-  }
+  const { bonusPercent: p1ModeSpeedBonus, modeNames: p1ModeNames } = computeFighterModeSpeedBuff(a1, a1.rawText.toLowerCase(), p1Upkeep.retainedModes, c1);
+  const { bonusPercent: p2ModeSpeedBonus, modeNames: p2ModeNames } = computeFighterModeSpeedBuff(a2, a2.rawText.toLowerCase(), p2Upkeep.retainedModes, c2);
 
   // Применяем прибавку скорости от покровов
-  if (p1ModeSpeedBonus > 0) {
+  if (p1ModeSpeedBonus !== 0) {
     speed1 = Math.round(speed1 * (1 + p1ModeSpeedBonus / 100));
   }
-  if (p2ModeSpeedBonus > 0) {
+  if (p2ModeSpeedBonus !== 0) {
     speed2 = Math.round(speed2 * (1 + p2ModeSpeedBonus / 100));
   }
 
@@ -1998,21 +2110,11 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   if (!c1.baseReaction) c1.baseReaction = react1;
   if (!c2.baseReaction) c2.baseReaction = react2;
 
-  let pred1 = p1Upkeep.eyeDeactivated ? 0 : (Number(c1.predvidenie) || 0);
-  let pred2 = p2Upkeep.eyeDeactivated ? 0 : (Number(c2.predvidenie) || 0);
+  const pred1 = resolveEffectivePredvidenie(c1, p1Upkeep.eyeDeactivated);
+  const pred2 = resolveEffectivePredvidenie(c2, p2Upkeep.eyeDeactivated);
 
-  // Абсолютный потолок предвидения для ВСЕХ шиноби — 90%
-  pred1 = Math.min(90, pred1);
-  pred2 = Math.min(90, pred2);
-
-  // Синергетический потолок: если Сюнрай/Тэнрай + Додзюцу -> Предвидение * 0.7
-  const isCapped1 = (c1.clan?.includes('Сюнрай') || c1.clan?.includes('Тэнрай')) && pred1 > 0;
-  const isCapped2 = (c2.clan?.includes('Сюнрай') || c2.clan?.includes('Тэнрай')) && pred2 > 0;
-  if (isCapped1) pred1 = Math.round(pred1 * 0.7);
-  if (isCapped2) pred2 = Math.round(pred2 * 0.7);
-
-  const effReactSec1 = (react1 * (1 - pred1 / 100)) / 1000;
-  const effReactSec2 = (react2 * (1 - pred2 / 100)) / 1000;
+  const effReactSec1 = (react1 * (1 - pred1 / 100)) / 1000 * delayFactor(c1);
+  const effReactSec2 = (react2 * (1 - pred2 / 100)) / 1000 * delayFactor(c2);
 
   // =========================================================================
   // 4. РАСЧЕТ ПЕРЕМЕЩЕНИЙ И ДИСТАНЦИЙ (Раздел 7 правил v0.3.3)
@@ -2021,42 +2123,7 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   const move2 = calculateMovement(a2, speed2, currentDist);
 
   // =========================================================================
-  // 5. РАСХОД ЧАКРЫ НА ЗАЯВЛЕННЫЕ ДЕЙСТВИЯ И ПРОВЕРКА РЕЗЕРВА
-  // =========================================================================
-  let p1JutsuSpent = 0;
-  let p2JutsuSpent = 0;
-  if (a1.foundJutsu.length > 0) {
-    a1.foundJutsu.forEach(j => { p1JutsuSpent += calculateJutsuCost(j, c1, terrain); });
-  } else if (a1.modes.length > 0) {
-    a1.modes.forEach(m => { p1JutsuSpent += calculateJutsuCost(m, c1, terrain); });
-  } else {
-    p1JutsuSpent = 4000;
-  }
-
-  if (a2.foundJutsu.length > 0) {
-    a2.foundJutsu.forEach(j => { p2JutsuSpent += calculateJutsuCost(j, c2, terrain); });
-  } else if (a2.modes.length > 0) {
-    a2.modes.forEach(m => { p2JutsuSpent += calculateJutsuCost(m, c2, terrain); });
-  } else {
-    p2JutsuSpent = 4000;
-  }
-
-  let p1JutsuFailed = false;
-  let p2JutsuFailed = false;
-  if (p1JutsuSpent > p1Upkeep.reserveAfterUpkeep) {
-    p1JutsuFailed = true;
-    whySoDetails.push(`НЕДОСТАТОК ЧАКРЫ: ${p1.name} пытается применить технику стоимостью ${p1JutsuSpent.toLocaleString('ru-RU')} при остатке резерва ${p1Upkeep.reserveAfterUpkeep.toLocaleString('ru-RU')} — искры чакры гаснут, тело предаёт шиноби!`);
-    p1JutsuSpent = 0;
-  }
-  if (p2JutsuSpent > p2Upkeep.reserveAfterUpkeep) {
-    p2JutsuFailed = true;
-    whySoDetails.push(`НЕДОСТАТОК ЧАКРЫ: ${p2.name} пытается применить технику стоимостью ${p2JutsuSpent.toLocaleString('ru-RU')} при остатке резерва ${p2Upkeep.reserveAfterUpkeep.toLocaleString('ru-RU')} — искры чакры гаснут, тело предаёт шиноби!`);
-    p2JutsuSpent = 0;
-  }
-
-  // =========================================================================
-  // 6. ПРОВЕРКА КЛАССОВ ДАЛЬНОСТИ ТЕХНИК [К], [Б], [С], [Д], [О] (Раздел 7 правил v0.3.3)
-  // =========================================================================
+  // Проверка досягаемости после движения обоих участников.
   let p1CanReach = true;
   let p2CanReach = true;
   const p1PrimaryAttack = a1.primaryMelee || a1.primaryRanged;
@@ -2103,7 +2170,7 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   const p1Genjutsu = a1.foundJutsu.find(j => (j.category || '').includes('ГЕНДЗЮЦУ') || (j.tags || []).includes('[Г]') || j.id === 993 || (j.id >= 105 && j.id <= 113));
   const p2Genjutsu = a2.foundJutsu.find(j => (j.category || '').includes('ГЕНДЗЮЦУ') || (j.tags || []).includes('[Г]') || j.id === 993 || (j.id >= 105 && j.id <= 113));
 
-  if (p1Genjutsu && !p1JutsuFailed) {
+  if (p1Genjutsu && p1CanReach && !p1JutsuFailed) {
     const genDef = evaluateTacticalDefense({
       defender: p2, defenderChar: c2, defenderCap: cap2, effReactSecDef: effReactSec2, predDef: pred2, speedDef: speed2,
       attacker: p1, attackerChar: c1, attackerCap: cap1, effReactSecAtk: effReactSec1, predAtk: pred1, speedAtk: speed1,
@@ -2115,7 +2182,7 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
     if (genDef.narrativeNote) narrativeSnippets.push(genDef.narrativeNote);
   }
 
-  if (p2Genjutsu && !p2JutsuFailed) {
+  if (p2Genjutsu && p2CanReach && !p2JutsuFailed) {
     const genDef = evaluateTacticalDefense({
       defender: p1, defenderChar: c1, defenderCap: cap1, effReactSecDef: effReactSec1, predDef: pred1, speedDef: speed1,
       attacker: p2, attackerChar: c2, attackerCap: cap2, effReactSecAtk: effReactSec2, predAtk: pred2, speedAtk: speed2,
@@ -2145,7 +2212,7 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
     if (clashRes.p1Wound) p1WoundDesc = clashRes.p1Wound;
     if (clashRes.p2Wound) p2WoundDesc = clashRes.p2Wound;
     if (clashRes.narrative) narrativeSnippets.push(clashRes.narrative);
-    newDistance = Math.max(10, currentDist - Math.max(5, Math.round(netClosing * 0.5)));
+    newDistance = Math.max(0, currentDist - netClosing);
   }
   // СЦЕНАРИЙ Б: ВСТРЕЧНЫЙ CLASH В БЛИЖНЕМ БОЮ (РАСЕНГАН VS ТИДОРИ И Т.Д.)
   else if (a1.primaryMelee && a2.primaryMelee && !p1JutsuFailed && !p2JutsuFailed && distAtContact <= 3) {
@@ -2253,10 +2320,8 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
     clashType = 'BALLISTIC_EVASION';
 
     // Атака P1
-    if (p1PrimaryAttack && !p1JutsuFailed) {
-      if (!p1CanReach) {
-        narrativeSnippets.push(`«${p1PrimaryAttack.name}» шиноби ${p1.name} не достает до цели: дистанция превышает радиус действия техники!`);
-      } else if (a1.primaryRanged) {
+    if (p1PrimaryAttack && !p1JutsuFailed && p1CanReach) {
+      if (a1.primaryRanged) {
         const defRes = evaluateTacticalDefense({
           defender: p2, defenderChar: c2, defenderCap: cap2, effReactSecDef: effReactSec2, predDef: pred2, speedDef: speed2,
           attacker: p1, attackerChar: c1, attackerCap: cap1, effReactSecAtk: effReactSec1, predAtk: pred1, speedAtk: speed1,
@@ -2281,10 +2346,8 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
     }
 
     // Атака P2
-    if (p2PrimaryAttack && !p2JutsuFailed) {
-      if (!p2CanReach) {
-        narrativeSnippets.push(`«${p2PrimaryAttack.name}» шиноби ${p2.name} не достает до цели: дистанция превышает радиус действия техники!`);
-      } else if (a2.primaryRanged) {
+    if (p2PrimaryAttack && !p2JutsuFailed && p2CanReach) {
+      if (a2.primaryRanged) {
         const defRes = evaluateTacticalDefense({
           defender: p1, defenderChar: c1, defenderCap: cap1, effReactSecDef: effReactSec1, predDef: pred1, speedDef: speed1,
           attacker: p2, attackerChar: c2, attackerCap: cap2, effReactSecAtk: effReactSec2, predAtk: pred2, speedAtk: speed2,
@@ -2308,11 +2371,7 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
       }
     }
 
-    if (a1.primaryMelee || a2.primaryMelee) {
-      newDistance = Math.max(2, Math.min(newDistance, Math.max(2, currentDist - netClosing)));
-    } else {
-      newDistance = Math.max(5, Math.min(50, currentDist - netClosing));
-    }
+    newDistance = Math.max(0, currentDist - netClosing);
   }
 
   // =========================================================================
@@ -2321,8 +2380,16 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   const p1TotalSpent = p1Upkeep.totalUpkeep + p1JutsuSpent + p1ReactiveSpent;
   const p2TotalSpent = p2Upkeep.totalUpkeep + p2JutsuSpent + p2ReactiveSpent;
 
-  const remainingChakra1 = Math.max(0, initChakra1 - p1TotalSpent);
-  const remainingChakra2 = Math.max(0, initChakra2 - p2TotalSpent);
+  let remainingChakra1 = applyRecovery(c1, a1, Math.max(0, initChakra1 - p1TotalSpent), whySoDetails);
+  let remainingChakra2 = applyRecovery(c2, a2, Math.max(0, initChakra2 - p2TotalSpent), whySoDetails);
+
+  // Восстановление обязательно и после рукопашного раунда с пустым резервом.
+  if (!c1.incapacitated && Number(c1.chakraRegen) > 0) {
+    remainingChakra1 = Math.min(c1.maxChakra || remainingChakra1 + Number(c1.chakraRegen), remainingChakra1 + Number(c1.chakraRegen));
+  }
+  if (!c2.incapacitated && Number(c2.chakraRegen) > 0) {
+    remainingChakra2 = Math.min(c2.maxChakra || remainingChakra2 + Number(c2.chakraRegen), remainingChakra2 + Number(c2.chakraRegen));
+  }
 
   const eye1Str = (c1.isEyeActive !== false && c1.eye && c1.eye.id !== 'none') ? `Глаза: ${c1.eye.name}` : null;
   const activeModes1Str = [eye1Str, ...p1ModeNames].filter(Boolean).join(' • ') || 'Базовое состояние';
@@ -2330,6 +2397,13 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   const eye2Str = (c2.isEyeActive !== false && c2.eye && c2.eye.id !== 'none') ? `Глаза: ${c2.eye.name}` : null;
   const activeModes2Str = [eye2Str, ...p2ModeNames].filter(Boolean).join(' • ') || 'Базовое состояние';
 
+  const prior1=c1.wounds,prior2=c2.wounds;
+  const hit1=locateWound(p1WoundDesc,p2PrimaryAttack,a2.rawText);
+  const hit2=locateWound(p2WoundDesc,p1PrimaryAttack,a1.rawText);
+  const lethal1 = !(c1.healingRounds>0) && fatalHit(hit1, p2PrimaryAttack);
+  const lethal2 = !(c2.healingRounds>0) && fatalHit(hit2, p1PrimaryAttack);
+  p1WoundDesc = applyHealing(c1, mergeWounds(c1.wounds, hit1));
+  p2WoundDesc = applyHealing(c2, mergeWounds(c2.wounds, hit2));
   c1.speed = speed1;
   c1.reaction = Math.round(effReactSec1 * 1000);
   c1.wounds = p1WoundDesc;
@@ -2344,8 +2418,8 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   c2.chakra = remainingChakra2;
   c2.totalChakraSpent = (c2.totalChakraSpent || 0) + p2TotalSpent;
 
-  const isP1Exhausted = remainingChakra1 <= 0;
-  const isP2Exhausted = remainingChakra2 <= 0;
+  const isP1Exhausted = fatalWound(p1WoundDesc) || (lethal1 && p1WoundDesc !== "Без повреждений");
+  const isP2Exhausted = fatalWound(p2WoundDesc) || (lethal2 && p2WoundDesc !== "Без повреждений");
   const isBattleOver = isP1Exhausted || isP2Exhausted;
   let winner = null;
   if (isBattleOver) {
@@ -2355,63 +2429,29 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
   // =========================================================================
   // 10. ГЕНЕРАЦИЯ КИНЕМАТОГРАФИЧНОГО ЛИТЕРАТУРНОГО СЮЖЕТА (1:1 ПО ЗОЛОТОМУ ЭТАЛОНУ)
   // =========================================================================
-  let p1JutsuText = a1.foundJutsu.map(j => `«${j.name} (${j.id})»`).join(', ');
-  if (!p1JutsuText && a1.modes.length > 0) p1JutsuText = a1.modes.map(m => `«${m.name} (${m.id})»`).join(', ');
-  if (!p1JutsuText) p1JutsuText = 'тактический маневр';
-
-  let narrativeP1 = `Старт раунда озаряется предельной концентрацией сил: из ${initChakra1.toLocaleString('ru-RU')} чакры на поддержку ${p1Upkeep.totalUpkeep > 0 ? `додзюцу и активных барьеров уходит ${p1Upkeep.totalUpkeep.toLocaleString('ru-RU')}. В резерве остаётся ${p1Upkeep.reserveAfterUpkeep.toLocaleString('ru-RU')}` : `режимов уходит 0. В резерве остаётся ${p1Upkeep.reserveAfterUpkeep.toLocaleString('ru-RU')}`}. Выжидая идеальный момент, ${p1.name} активирует ${p1JutsuText} за ${p1JutsuSpent.toLocaleString('ru-RU')} чакры. Остаток: ${remainingChakra1.toLocaleString('ru-RU')}.${a1.hasWeapon ? ` Пальцы уверенно сжимают рукоять клинка.` : ''}`;
-
-  if (p1JutsuFailed || isP1Exhausted) {
-    narrativeP1 += ` Но искры чакры лишь жалко вспыхивают и гаснут! Техника не может быть запущена при исчерпанном резерве. В тот самый миг, когда ${p1.name} должен был нанести удар, его тело предаёт его, оставляя стоять на месте.`;
-  } else if (a1.isSprint) {
-    narrativeP1 += ` Набрав предельную физическую скорость в ${speed1} м/с, он срывается в молниеносный спурт!`;
-  }
-
-  let p2JutsuText = a2.foundJutsu.map(j => `«${j.name} (${j.id})»`).join(', ');
-  if (!p2JutsuText && a2.modes.length > 0) p2JutsuText = a2.modes.map(m => `«${m.name} (${m.id})»`).join(', ');
-  if (!p2JutsuText) p2JutsuText = 'тактический выпад';
-
-  let narrativeP2 = `${p2.name} ни на долю секунды не уступает инициативу. Эффективная реакция ${p2.name} возвращается к невероятным ${Math.round(effReactSec2 * 1000)} мс. ${c2.eye && c2.isEyeActive !== false ? `Его ${c2.eye.name} безупречно считывает малейшие возмущения чакры и огибает неровности рельефа.` : `Он безупречно читает траекторию сближения.`} Вкладывая ${p2JutsuSpent.toLocaleString('ru-RU')} чакры, он высвобождает ${p2JutsuText}. Остаток чакры: ${remainingChakra2.toLocaleString('ru-RU')}.`;
-
-  if (p2JutsuFailed || isP2Exhausted) {
-    narrativeP2 += ` Однако истощённые каналы чакры не выдерживают перегрузки — вспышка гаснет, и тело предаёт ${p2.name} в самый критический момент размена!`;
-  }
-
-  const stepDist1 = Math.max(10, Math.round(currentDist * 0.6));
-  const stepDist2 = Math.max(5, Math.round(currentDist * 0.3));
-  let narrativeP3 = `${currentDist} метров. ${stepDist1} метров. ${stepDist2}. Пять метров. Идеальный момент настал.\n`;
-
-  if (narrativeSnippets.length > 0) {
-    narrativeP3 += narrativeSnippets.join('\n') + `\nОба воина разрывают контакт, стабилизируя дыхание на рубеже ${newDistance} метров в абсолютной боеготовности.`;
-  } else if (clashType === 'MELEE_ENGAGEMENT' || clashType === 'MELEE_CLASH') {
-    narrativeP3 += `На отметке встречи пространство взрывается от колоссального кинетического удара! Тяжёлый выпад сотрясает воздух, но выверенная реакция позволяет шиноби разминуться в воздухе без летального урона. Оба воина стабилизируют стойки на дистанции ${newDistance} метров.`;
-  } else if (clashType === 'RANGED_CLASH') {
-    narrativeP3 += `Два могущественных стихийных потока с грохотом врезаются друг в друга на перекрестном векторе! Энергетический купол детонации озаряет всю арену, вздымая волну каменных осколков. Бойцы отступают на рубеж ${newDistance} метров.`;
-  } else {
-    narrativeP3 += `Свист рассекаемого воздуха и взрывная вспышка оглашают полигон! Четкий расчет времени подлёта и скоростной манёвр позволяют уйти из-под летального вектора атак, сместившись на рубеж ${newDistance} метров.`;
-  }
-
-  if (isBattleOver) {
-    const killer = winner || p1.name;
-    const victim = winner === p1.name ? p2.name : p1.name;
-    narrativeP3 += `\n\n${killer} прекрасно знает, что перед ним не клон. И он завершает начатое. Взмах рукой — и сокрушительный контрудар в упор безжалостно сокрушает тело ${victim}. Обессиленный шиноби с глухим стуком падает на древний камень арены.\n\nБой окончен.`;
-  }
+  if (isP1Exhausted) markDead(c1);
+  if (isP2Exhausted) markDead(c2);
+  const story = scene(room, [
+    {player:p1,character:c1,priorWounds:prior1,newWound:hit1,parsed:a1,movement:move1,jutsuFailed:p1JutsuFailed,miss:!p1CanReach},
+    {player:p2,character:c2,priorWounds:prior2,newWound:hit2,parsed:a2,movement:move2,jutsuFailed:p2JutsuFailed,miss:!p2CanReach}
+  ], narrativeSnippets, newDistance, isBattleOver, winner);
 
   // КАНОНИЧНЫЙ СТАТУС-БЛОК ПО ОКОНЧАНИИ РАУНДА (Раздел 2 правил)
   const p1SpeedStatus = isTactical
-    ? `Скорость ${speed1} м/с (бег ${speed1} м / шаг+удар ${Math.round(speed1 / 2)} м)`
+    ? `Скорость ${speed1} м/с (бег ${speed1} м / шаг+удар ${speed1 / 2} м)`
     : `Скорость ${speed1} м/с`;
   const p2SpeedStatus = isTactical
-    ? `Скорость ${speed2} м/с (бег ${speed2} м / шаг+удар ${Math.round(speed2 / 2)} м)`
+    ? `Скорость ${speed2} м/с (бег ${speed2} м / шаг+удар ${speed2 / 2} м)`
     : `Скорость ${speed2} м/с`;
 
   const statusBlock = `════ ТЕКУЩИЙ СТАТУС БОЙЦОВ ПОСЛЕ РАУНДА ════
-🥋 ${p1.name}: Чакра ${remainingChakra1.toLocaleString('ru-RU')} (потрачено в раунде: ${p1TotalSpent.toLocaleString('ru-RU')}, за бой: ${c1.totalChakraSpent.toLocaleString('ru-RU')}) / ${p1SpeedStatus} / Реакция ${Math.round(effReactSec1 * 1000)} мс (Предвидение ${pred1}%) / Ранения: ${p1WoundDesc} / Активные режимы и глаза: ${activeModes1Str}
-🥋 ${p2.name}: Чакра ${remainingChakra2.toLocaleString('ru-RU')} (потрачено в раунде: ${p2TotalSpent.toLocaleString('ru-RU')}, за бой: ${c2.totalChakraSpent.toLocaleString('ru-RU')}) / ${p2SpeedStatus} / Реакция ${Math.round(effReactSec2 * 1000)} мс (Предвидение ${pred2}%) / Ранения: ${p2WoundDesc} / Активные режимы и глаза: ${activeModes2Str}
+🥋 ${p1.name}: Чакра ${remainingChakra1.toLocaleString('ru-RU')} (потрачено в раунде: ${p1TotalSpent.toLocaleString('ru-RU')}, за бой: ${c1.totalChakraSpent.toLocaleString('ru-RU')}) / ${p1SpeedStatus} / Реакция ${Math.round(effReactSec1 * 1000)} мс (Предвидение ${pred1}%) / Ранения: ${c1.wounds} / Активные режимы и глаза: ${c1.activeModes}
+🥋 ${p2.name}: Чакра ${remainingChakra2.toLocaleString('ru-RU')} (потрачено в раунде: ${p2TotalSpent.toLocaleString('ru-RU')}, за бой: ${c2.totalChakraSpent.toLocaleString('ru-RU')}) / ${p2SpeedStatus} / Реакция ${Math.round(effReactSec2 * 1000)} мс (Предвидение ${pred2}%) / Ранения: ${c2.wounds} / Активные режимы и глаза: ${c2.activeModes}
 📏 Дистанция между бойцами: ${newDistance} метров.`;
 
-  const fullNarrative = `${narrativeP1}\n\n${narrativeP2}\n\n${narrativeP3}\n\n${statusBlock}`;
+  const fullNarrative = `${story}\n\n${statusBlock}`;
   const versionPrefix = isTactical ? '⚖ Почему так (Регламент 0.3.3 Тактический):' : '⚖ Почему так (Регламент 0.3.2 Базовый):';
+  if (!whySoDetails.length) whySoDetails.push(`Манёвры и обычные действия. Дистанция ${currentDist} → ${newDistance} м.`);
   const whySoStr = `${versionPrefix} ${whySoDetails.join(' ')}`;
 
   return {
@@ -2421,11 +2461,12 @@ function resolve1v1TacticalBattle(room, p1, p2, p1RawAction, p2RawAction) {
     p2ChakraChange: -p2TotalSpent,
     remainingChakra1,
     remainingChakra2,
-    p1Wounds: p1WoundDesc,
-    p2Wounds: p2WoundDesc,
+    p1Wounds: c1.wounds,
+    p2Wounds: c2.wounds,
     newDistance,
     isBattleOver,
-    winner
+    winner,
+    engineApplied: true
   };
 }
 
@@ -2439,109 +2480,45 @@ function resolve2v2TacticalBattle(room) {
   const blueTeam = blue.length > 0 ? blue : players.slice(0, 2);
   const redTeam = red.length > 0 ? red : players.slice(2, 4);
 
-  const currentDist = Number(room.distance) || 35;
+  const currentDist = Number(room?.distance ?? 35);
   const terrain = room.terrain || null;
   const isTactical = !String(room?.gameVersion || '0.3.3').includes('0.3.2');
   const chakraChanges = {};
   const wounds = {};
   const whySoList = [];
+  const combatSnippets = [];
 
-  const blueNames = blueTeam.map(p => p.name).join(' и ');
-  const redNames = redTeam.map(p => p.name).join(' и ');
 
-  const parsedPlayers = players.map(p => {
+  const parsedPlayers = players.filter(p=>!p.character?.dead).map(p => {
     const act = room.pendingActions.get(p.id) || room.pendingActions.get(p.socketId) || 'маневрирует';
-    const parsed = parseFullAction(act, p.character);
-    const cap = getFighterTacticalCapabilities(p, p.character, parsed);
-    const initChakra = Number(p.character?.chakra) || 100000;
 
-    // 1. Поддержка додзюцу и режимов в начале раунда
-    const upkeepRes = processRoundStartUpkeep(p, p.character || {}, parsed, whySoList);
+    const c = p.character || {};
+    const { parsed, cap, upkeep: upkeepRes, spent: jutsuCost, failed: jutsuFailed } =
+      prepareRoundAction(p, act, terrain, whySoList);
+    const initChakra = upkeepRes.initChakra;
 
     if (p.character && !p.character.baseSpeed) p.character.baseSpeed = Number(p.character.speed) || 24;
     if (p.character && !p.character.baseReaction) p.character.baseReaction = Number(p.character.reaction) || 160;
-    let speed = Number(p.character?.baseSpeed) || 24;
-    const react = Number(p.character?.baseReaction) || 160;
-    let pred = upkeepRes.eyeDeactivated ? 0 : (Number(p.character?.predvidenie) || 0);
-    pred = Math.min(90, pred);
-    if ((p.character?.clan?.includes('Сюнрай') || p.character?.clan?.includes('Тэнрай')) && pred > 0) {
-      pred = Math.round(pred * 0.7);
-    }
-    const effReactSec = (react * (1 - pred / 100)) / 1000;
+    let speed = injuredSpeed(c);
+    const react = Number(c.baseReaction) || 160;
+    const pred = resolveEffectivePredvidenie(c, upkeepRes.eyeDeactivated);
+    const effReactSec = (react * (1 - pred / 100)) / 1000 * delayFactor(c);
 
-    // Учет покровов и режимов
-    let modeBonus = 0;
-    let modeNames = [];
-    upkeepRes.retainedModes.forEach(m => {
-      if (m.speedBonus) modeBonus += m.speedBonus;
-      modeNames.push(`${m.name} (+${m.speedBonus || 0}%)`);
-    });
-
-    const actLower = act.toLowerCase();
-    if (parsed.modes.some(m => m.id === 216) || actLower.includes('райтон но ёрой') || actLower.includes('#216')) {
-      if (!modeNames.some(n => n.includes('Райтон'))) {
-        modeBonus += 30;
-        modeNames.push('Райтон но Ёрой (+30%)');
-      }
-    }
-    if (parsed.modes.some(m => m.id === 214) || actLower.includes('покров чакры') || actLower.includes('#214')) {
-      if (!modeNames.some(n => n.includes('Покров чакры'))) {
-        modeBonus += 20;
-        modeNames.push('Покров чакры (+20%)');
-      }
-    }
-    if (parsed.modes.some(m => m.id === 217) || actLower.includes('врата') || actLower.includes('#217')) {
-      if (!modeNames.some(n => n.includes('Хатимон'))) {
-        modeBonus += 25;
-        modeNames.push('Хатимон Тонко (+25%)');
-      }
-    }
-    if (parsed.modes.some(m => m.id === 223) || actLower.includes('плащ') || actLower.includes('#223')) {
-      if (!modeNames.some(n => n.includes('Плащ ветра'))) {
-        modeBonus += 25;
-        modeNames.push('Плащ ветра (+25%)');
-      }
-    }
-    if (modeBonus > 0) {
+    // Учет покровов и режимов через единый хелпер
+    const { bonusPercent: modeBonus, modeNames } = computeFighterModeSpeedBuff(parsed, parsed.rawText.toLowerCase(), upkeepRes.retainedModes, c);
+    if (modeBonus !== 0) {
       speed = Math.round(speed * (1 + modeBonus / 100));
     }
 
     // Расчет перемещения
     const movement = calculateMovement(parsed, speed, currentDist);
 
-    // Расчет расхода чакры на техники с учетом ландшафта и клана
-    let jutsuCost = 0;
-    if (parsed.foundJutsu.length > 0) {
-      parsed.foundJutsu.forEach(j => { jutsuCost += calculateJutsuCost(j, p.character || {}, terrain); });
-    } else if (parsed.modes.length > 0) {
-      parsed.modes.forEach(m => { jutsuCost += calculateJutsuCost(m, p.character || {}, terrain); });
-    } else {
-      jutsuCost = 4000;
-    }
-
-    if (jutsuCost > upkeepRes.reserveAfterUpkeep) {
-      whySoList.push(`НЕДОСТАТОК ЧАКРЫ у ${p.name}: не хватает чакры на технику (${jutsuCost} > ${upkeepRes.reserveAfterUpkeep}), действие срывается!`);
-      jutsuCost = 0;
-    }
-
-    const totalRoundSpent = upkeepRes.totalUpkeep + jutsuCost;
-    const remainingChakra = Math.max(0, initChakra - totalRoundSpent);
-
-    // Обновляем статы в объекте character для «Мой профиль»
-    const eyeStr = (p.character?.isEyeActive !== false && p.character?.eye && p.character?.eye.id !== 'none') ? `Глаза: ${p.character.eye.name}` : null;
+    const eyeStr = (c.isEyeActive !== false && c.eye && c.eye.id !== 'none') ? `Глаза: ${c.eye.name}` : null;
     const activeModesStr = [eyeStr, ...modeNames].filter(Boolean).join(' • ') || 'Базовое состояние';
-
-    if (p.character) {
-      p.character.speed = speed;
-      p.character.reaction = Math.round(effReactSec * 1000);
-      p.character.activeModes = activeModesStr;
-      p.character.chakra = remainingChakra;
-      p.character.wounds = 'В строю (прикрытие напарника)';
-      p.character.totalChakraSpent = (p.character.totalChakraSpent || 0) + totalRoundSpent;
-    }
 
     return {
       player: p,
+      character: c,
       act,
       parsed,
       cap,
@@ -2550,59 +2527,141 @@ function resolve2v2TacticalBattle(room) {
       pred,
       effReactSec,
       movement,
-      spent: totalRoundSpent,
+      initChakra,
       upkeep: upkeepRes.totalUpkeep,
       jutsuCost,
-      remainingChakra,
+      reactiveSpent: 0,
+      jutsuFailed,
+      wound: 'В строю',
       activeModesStr
     };
   });
 
-  // Расчет взаимного прикрытия и реакций
+  // Реальное попарное разрешение столкновений команд (Синие vs Красные)
+  const blueEntries = parsedPlayers.filter(e => blueTeam.includes(e.player));
+  const redEntries = parsedPlayers.filter(e => redTeam.includes(e.player));
+  const pairCount = Math.max(blueEntries.length, redEntries.length);
+
+  for (let i = 0; i < pairCount; i++) {
+    const b = blueEntries[i % blueEntries.length];
+    const r = redEntries[i % redEntries.length];
+    if (!b || !r) continue;
+
+    const attack = (from, to) => {
+      const jutsu = from.parsed.primaryMelee || from.parsed.primaryRanged;
+      if (!jutsu || from.jutsuFailed || from.attacked) return null;
+      from.attacked = true;
+      if (isTactical && !validateTechniqueReach({
+        attackerName: from.player.name, defenderName: to.player.name, jutsu, currentDist,
+        attackerMove: from.movement, defenderMove: to.movement, hasMist: terrain?.id === 'rain' || room.field?.some(e=>e.label==='Туман'),
+        whySoDetails: whySoList
+      }).canReach) { from.miss = true; return null; }
+      return jutsu;
+    };
+    const bAtk = attack(b, r);
+    const rAtk = attack(r, b);
+
+    if (bAtk && rAtk) {
+      const clashRes = resolveJutsuClash({
+        p1: b.player, j1: bAtk, c1: b.character,
+        p2: r.player, j2: rAtk, c2: r.character,
+        terrain, whySoDetails: whySoList
+      });
+      if (clashRes.p1Wound) b.wound = clashRes.p1Wound;
+      if (clashRes.p2Wound) r.wound = clashRes.p2Wound;
+      if (clashRes.narrative) combatSnippets.push(clashRes.narrative);
+    } else if (bAtk) {
+      const atkType = b.parsed.primaryMelee ? 'MELEE' : 'RANGED';
+      const defRes = evaluateTacticalDefense({
+        defender: r.player, defenderChar: r.character, defenderCap: r.cap,
+        effReactSecDef: r.effReactSec, predDef: r.pred, speedDef: r.speed,
+        attacker: b.player, attackerChar: b.character, attackerCap: b.cap,
+        effReactSecAtk: b.effReactSec, predAtk: b.pred, speedAtk: b.speed,
+        incomingAttack: bAtk, attackType: atkType, currentDist, whySoDetails: whySoList
+      });
+      r.reactiveSpent += defRes.chakraSpent || 0;
+      defRes.defenderWound=locateWound(defRes.defenderWound,bAtk,b.act);
+      if (defRes.defenderWound) { r.wound = mergeWounds(r.wound,defRes.defenderWound); r.lethal ||= fatalHit(defRes.defenderWound,bAtk); }
+      if (defRes.attackerWound) b.wound = defRes.attackerWound;
+      if (defRes.narrativeNote) combatSnippets.push(defRes.narrativeNote);
+    } else if (rAtk) {
+      const atkType = r.parsed.primaryMelee ? 'MELEE' : 'RANGED';
+      const defRes = evaluateTacticalDefense({
+        defender: b.player, defenderChar: b.character, defenderCap: b.cap,
+        effReactSecDef: b.effReactSec, predDef: b.pred, speedDef: b.speed,
+        attacker: r.player, attackerChar: r.character, attackerCap: r.cap,
+        effReactSecAtk: r.effReactSec, predAtk: r.pred, speedAtk: r.speed,
+        incomingAttack: rAtk, attackType: atkType, currentDist, whySoDetails: whySoList
+      });
+      b.reactiveSpent += defRes.chakraSpent || 0;
+      defRes.defenderWound=locateWound(defRes.defenderWound,rAtk,r.act);
+      if (defRes.defenderWound) { b.wound = mergeWounds(b.wound,defRes.defenderWound); b.lethal ||= fatalHit(defRes.defenderWound,rAtk); }
+      if (defRes.attackerWound) r.wound = defRes.attackerWound;
+      if (defRes.narrativeNote) combatSnippets.push(defRes.narrativeNote);
+    }
+  }
+
+  // Финальный пересчёт чакры, регенерации и обновление статов в объектах character
   parsedPlayers.forEach(entry => {
     const p = entry.player;
-    if (entry.cap.reactiveMobility.length > 0) {
-      const mob = entry.cap.reactiveMobility[0];
-      whySoList.push(`${p.name} держит в готовности реактивную мобильность [М]: «${mob.name}».`);
-    }
-    if (entry.cap.reactiveCounter.length > 0) {
-      const ctr = entry.cap.reactiveCounter[0];
-      whySoList.push(`${p.name} прикрывает позицию реактивной контратакой [Р]: «${ctr.name}».`);
+    const totalRoundSpent = entry.upkeep + entry.jutsuCost + entry.reactiveSpent;
+    let remainingChakra = applyRecovery(entry.character, entry.parsed, Math.max(0, entry.initChakra - totalRoundSpent), whySoList);
+    if (!entry.character.incapacitated && Number(entry.character?.chakraRegen) > 0) {
+      remainingChakra = Math.min(entry.character.maxChakra || remainingChakra + Number(entry.character.chakraRegen), remainingChakra + Number(entry.character.chakraRegen));
     }
 
-    chakraChanges[p.name] = -entry.spent;
-    wounds[p.name] = 'В форме (прикрытие напарника)';
+    entry.priorWounds=entry.character.wounds;
+    entry.newWound=entry.wound;
+    if(entry.character.healingRounds>0) entry.lethal=false;
+    entry.wound = applyHealing(entry.character, mergeWounds(entry.character?.wounds, entry.wound));
+    entry.spent = totalRoundSpent;
+    entry.remainingChakra = remainingChakra;
+
+    if (p.character) {
+      p.character.speed = entry.speed;
+      p.character.reaction = Math.round(entry.effReactSec * 1000);
+      p.character.activeModes = entry.activeModesStr;
+      p.character.chakra = remainingChakra;
+      p.character.wounds = entry.wound;
+      p.character.totalChakraSpent = (p.character.totalChakraSpent || 0) + totalRoundSpent;
+    }
+
+    if (fatalWound(entry.wound) || (entry.lethal && entry.wound !== 'Без повреждений')) {
+      markDead(entry.character);
+      entry.wound = entry.character.wounds;
+      entry.activeModesStr = 'Нет';
+    }
+    chakraChanges[p.name] = -totalRoundSpent;
+    wounds[p.name] = entry.wound;
   });
 
-  const blueActions = blueTeam.map(p => {
-    const act = room.pendingActions.get(p.id) || room.pendingActions.get(p.socketId) || 'маневрирует';
-    return `${p.name}: «${act}»`;
-  }).join(' | ');
+  const blueAlive = parsedPlayers.filter(e => blueTeam.includes(e.player) && !e.character.dead);
+  const redAlive = parsedPlayers.filter(e => redTeam.includes(e.player) && !e.character.dead);
+  const isBattleOver = blueAlive.length === 0 || redAlive.length === 0;
+  let winner = null;
+  if (isBattleOver) {
+    if (blueAlive.length > 0 && redAlive.length === 0) winner = 'Команда Синих';
+    else if (redAlive.length > 0 && blueAlive.length === 0) winner = 'Команда Красных';
+  }
 
-  const redActions = redTeam.map(p => {
-    const act = room.pendingActions.get(p.id) || room.pendingActions.get(p.socketId) || 'маневрирует';
-    return `${p.name}: «${act}»`;
-  }).join(' | ');
+  const avgClose = Math.round(parsedPlayers.reduce((sum, e) => sum + (e.movement.moveDistance || 0), 0) / Math.max(1, parsedPlayers.length));
+  const newDistance = Math.max(0, currentDist - avgClose);
 
-  const narrativeP1 = `МАСШТАБНОЕ КОМАНДНОЕ СТОЛКНОВЕНИЕ 2v2 (Дистанция ${currentDist}м):\nКоманда Синих (${blueNames}) синхронно реализует скоординированный тактический план: ${blueActions}! Напарники выстраивают перекрестное прикрытие, комбинируя углы обзора и прикрывая слепые зоны друг друга.`;
-
-  const narrativeP2 = `Команда Красных (${redNames}) мгновенно реагирует на изменение позиций: ${redActions}! Бойцы подхватывают маневры союзников, встречая напор слаженными защитными барьерами и реактивными контр-действиями.`;
-
-  const narrativeP3 = `Громоподобные детонации сотрясают арену по широкому фронту! Взаимная поддержка союзников и своевременное срабатывание реактивных техник уклонения не позволяют нанести критический урон ни одному из участников. Поднятая каменная пыль заволакивает полигон, и обе пары бойцов разрывают контакт, перегруппировываясь на рубеже ${Math.max(10, currentDist - 8)} метров!`;
+  const story = scene(room,parsedPlayers,combatSnippets,newDistance,isBattleOver,winner);
 
   // Каноничный статус-блок 2v2
   const statusRows = parsedPlayers.map(e => {
     const speedStr = isTactical
-      ? `Скорость ${e.speed} м/с (бег ${e.speed} м / шаг+удар ${Math.round(e.speed / 2)} м)`
+      ? `Скорость ${e.speed} м/с (бег ${e.speed} м / шаг+удар ${e.speed / 2} м)`
       : `Скорость ${e.speed} м/с`;
-    return `🥋 ${e.player.name}: Чакра ${e.remainingChakra.toLocaleString('ru-RU')} (потрачено: ${e.spent.toLocaleString('ru-RU')}) / ${speedStr} / Реакция ${Math.round(e.effReactSec * 1000)} мс (Предвидение ${e.pred}%) / Ранения: В строю / Режимы: ${e.activeModesStr}`;
+    return `🥋 ${e.player.name}: Чакра ${e.remainingChakra.toLocaleString('ru-RU')} (потрачено: ${e.spent.toLocaleString('ru-RU')}) / ${speedStr} / Реакция ${Math.round(e.effReactSec * 1000)} мс (Предвидение ${e.pred}%) / Ранения: ${e.wound} / Режимы: ${e.activeModesStr}`;
   }).join('\n');
 
-  const statusBlock = `════ ТЕКУЩИЙ СТАТУС БОЙЦОВ ПОСЛЕ РАУНДА ════\n${statusRows}\n📏 Дистанция между командами: ${Math.max(10, currentDist - 8)} метров.`;
+  const statusBlock = `════ ТЕКУЩИЙ СТАТУС БОЙЦОВ ПОСЛЕ РАУНДА ════\n${statusRows}\n📏 Дистанция между командами: ${newDistance} метров.`;
 
-  const narrative = `${narrativeP1}\n\n${narrativeP2}\n\n${narrativeP3}\n\n${statusBlock}`;
+  const narrative = `${story}\n\n${statusBlock}`;
   const versionHeader = isTactical ? '⚖ Почему так (Регламент 0.3.3 Тактический):' : '⚖ Почему так (Регламент 0.3.2 Базовый):';
-  const whySo = `${versionHeader} Командный расчет (2v2). ${whySoList.join(' ')} Парная координация позволила нейтрализовать концентрированные выпады через своевременное прикрытие напарников. Расход чакры строго рассчитан по примененным техникам каждого бойца.${isTactical ? ' Дистанция сокращена на 8м.' : ''}`;
+  const whySo = `${versionHeader} Командный расчет (2v2). ${whySoList.join(' ')}`;
 
   const remainingChakraMap = {};
   parsedPlayers.forEach(e => {
@@ -2617,9 +2676,10 @@ function resolve2v2TacticalBattle(room) {
     wounds,
     p1ChakraChange: chakraChanges[players[0]?.name] || -20000,
     p2ChakraChange: chakraChanges[players[1]?.name] || -20000,
-    newDistance: Math.max(10, currentDist - 8),
-    isBattleOver: false,
-    winner: null
+    newDistance,
+    isBattleOver,
+    winner,
+    engineApplied: true
   };
 }
 
@@ -2632,7 +2692,7 @@ function precalculateTacticalPhysics({ room, p1, p2, p1Action, p2Action, gameVer
   const v = String(gameVersion || room?.gameVersion || '0.3.3').trim().toLowerCase();
   const effectiveVersion = (v.includes('0.3.2') || v.includes('base') || v.includes('базов')) ? '0.3.2' : '0.3.3';
   const isTactical = effectiveVersion === '0.3.3';
-  const currentDist = Number(room?.distance) || 30;
+  const currentDist = Number(room?.distance ?? 30);
 
   const c1 = p1?.character || {};
   const c2 = p2?.character || {};
@@ -2647,8 +2707,8 @@ function precalculateTacticalPhysics({ room, p1, p2, p1Action, p2Action, gameVer
   let speed1 = Number(c1.speed) || Number(c1.baseSpeed) || 24;
   let speed2 = Number(c2.speed) || Number(c2.baseSpeed) || 24;
 
-  const pred1 = Math.min(90, Number(c1.predvidenie || c1.eye?.predvidenie || 0));
-  const pred2 = Math.min(90, Number(c2.predvidenie || c2.eye?.predvidenie || 0));
+  const pred1 = resolveEffectivePredvidenie(c1, false);
+  const pred2 = resolveEffectivePredvidenie(c2, false);
   const baseReact1 = Number(c1.baseReaction || c1.reaction || 150);
   const baseReact2 = Number(c2.baseReaction || c2.reaction || 150);
   const effReact1Ms = Math.round(baseReact1 * (1 - pred1 / 100));
@@ -2661,21 +2721,21 @@ function precalculateTacticalPhysics({ room, p1, p2, p1Action, p2Action, gameVer
 
   const sprintDist1 = speed1;
   const sprintDist2 = speed2;
-  const stepReach1 = Math.round(speed1 / 2);
-  const stepReach2 = Math.round(speed2 / 2);
+  const stepReach1 = speed1 / 2;
+  const stepReach2 = speed2 / 2;
 
   // Правило 7.2.б (Тело)
   let rule72b = '';
   let canDodgeP1 = true;
   let canDodgeP2 = true;
-  if (ratio1to2 >= 2.0) {
+  if (ratio1to2 > 2.0) {
     canDodgeP2 = false;
-    rule72b = `🚨 ПРАВИЛО 7.2.б («ТЕЛО»): ${p1.name} быстрее ${p2.name} в ${ratio1to2.toFixed(2)} раз (>= 2.0x, ${speed1} м/с против ${speed2} м/с)!
-   ПОЛНОЕ УКЛОНЕНИЕ ДЛЯ ${p2.name} КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО! Запрещено писать, что ${p2.name} «увернулся», «успел сместиться», «отпрыгнул», «использовал Каварими (#1)» или «сделал Сюнсин (#7)». Физическое тело не успевает за блицем! Единственное спасение — пространственные техники (Камуи, Аменотедзикара, Хирайсин, Идзанаги) или активный доспех Сусаноо (#995). В противном случае — ПРЯМОЕ СОКРУШИТЕЛЬНОЕ ПОПАДАНИЕ!`;
-  } else if (ratio2to1 >= 2.0) {
+    rule72b = `🚨 ПРАВИЛО 7.2.б («ТЕЛО»): ${p1.name} быстрее ${p2.name} в ${ratio1to2.toFixed(2)} раз (> 2.0x, ${speed1} м/с против ${speed2} м/с)!
+   Возможен блок или смягчение удара на ступень. Проверь условия специальных реакций.`;
+  } else if (ratio2to1 > 2.0) {
     canDodgeP1 = false;
-    rule72b = `🚨 ПРАВИЛО 7.2.б («ТЕЛО»): ${p2.name} быстрее ${p1.name} в ${ratio2to1.toFixed(2)} раз (>= 2.0x, ${speed2} м/с против ${speed1} м/с)!
-   ПОЛНОЕ УКЛОНЕНИЕ ДЛЯ ${p1.name} КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО! Запрещено писать, что ${p1.name} «увернулся», «успел сместиться», «отпрыгнул», «использовал Каварими (#1)» или «сделал Сюнсин (#7)». Физическое тело не успевает за блицем! Единственное спасение — пространственные техники (Камуи, Аменотедзикара, Хирайсин, Идзанаги) или активный доспех Сусаноо (#995). В противном случае — ПРЯМОЕ СОКРУШИТЕЛЬНОЕ ПОПАДАНИЕ!`;
+    rule72b = `🚨 ПРАВИЛО 7.2.б («ТЕЛО»): ${p2.name} быстрее ${p1.name} в ${ratio2to1.toFixed(2)} раз (> 2.0x, ${speed2} м/с против ${speed1} м/с)!
+   Возможен блок или смягчение удара на ступень. Проверь условия специальных реакций.`;
   } else if (ratio1to2 >= 1.5) {
     rule72b = `⚠️ ПРАВИЛО 7.2.б («ТЕЛО»): ${p1.name} быстрее в ${ratio1to2.toFixed(2)} раз (1.5x–2.0x). Для ${p2.name} возможен ТОЛЬКО частичный уход с линии атаки с получением секущего скользящего урона!`;
   } else if (ratio2to1 >= 1.5) {
@@ -2755,7 +2815,7 @@ function precalculateTacticalPhysics({ room, p1, p2, p1Action, p2Action, gameVer
           jutsuDetails.push(`• ${fighterName} применяет «${j.name}» (Класс [К], контакт <= ${rangeInfo.maxDistance}м): цель в зоне прямого контакта (${currentDist}м <= 3м). Удар мгновенный.`);
         }
       } else if (rangeInfo.tag === '[Я]') {
-        jutsuDetails.push(`• ${fighterName} активирует «${j.name}» (Класс [Я], сверхдальняя > 50м или на себя / зона / поле боя).`);
+        jutsuDetails.push(`• ${fighterName} активирует «${j.name}» (Класс [Я], на себя / зона / поле боя).`);
       } else {
         if (isOutOfRange) {
           jutsuDetails.push(`• ${fighterName} применяет «${j.name}» (Класс ${rangeInfo.tag}, дальность <= ${rangeInfo.maxDistance}м):
@@ -2774,8 +2834,8 @@ function precalculateTacticalPhysics({ room, p1, p2, p1Action, p2Action, gameVer
   🎯 БАЛЛИСТИКА: Время подлёта = ${currentDist}м / ${projSpeed} м/с = ${evasionCheck.flightTime.toFixed(3)}с (${evasionCheck.flightTimeMs}мс).
   Реакция цели ${targetName} = ${evasionCheck.reactionMs}мс + Время уклонения телом (${speedTarget} м/с) = ${evasionCheck.dodgeTimeMs}мс (Всего: ${evasionCheck.totalEvadeTimeMs}мс).
   ВЕРДИКТ: ${evasionCheck.canEvade 
-    ? `Время подлёта (${evasionCheck.flightTimeMs}мс) > (Реакция + Уклонение, ${evasionCheck.totalEvadeTimeMs}мс) — ${targetName} УСПЕВАЕТ среагировать и уклониться!` 
-    : `Время подлёта (${evasionCheck.flightTimeMs}мс) <= (Реакция + Уклонение, ${evasionCheck.totalEvadeTimeMs}мс) — ${targetName} НЕ УСПЕВАЕТ уклониться: ПРИНУДИТЕЛЬНОЕ ПОПАДАНИЕ (FORCED HIT)!`}`);
+    ? `Время подлёта (${evasionCheck.flightTimeMs}мс) > (Реакция + Уклонение, ${evasionCheck.totalEvadeTimeMs}мс) — ${targetName} успевает среагировать. Проверь соотношение скоростей.`
+    : `Уход на 1 м под вопросом. Проверь реакцию, блок и доступные специальные техники.`}`);
         }
       }
     });
@@ -2807,7 +2867,7 @@ ${jutsuDetails.length > 0 ? jutsuDetails.join('\n') : '• Бойцы заяви
    - [С] Средняя: <= 25м
    - [Д] Дальняя: <= 40м
    - [О] В пределах видимости: <= 50м
-   - [Я] Сверхдальняя: > 50м (а также техники на себя / вокруг себя / на местности)
+   - [Я] На себя / вокруг себя / на местности. Радиус определяется описанием техники.
 5. ПЕРЕМЕЩЕНИЕ И ДОСЯГАЕМОСТЬ:
    - Спринт: перемещение = Скорость * 1.0 (расходует 1 действие, каст дзюцу невозможен, если не указано иное).
    - Шаг + Удар: перемещение = Скорость * 0.5. Если атакующий на 20м со скоростью 30 м/с делает шаг+удар, макс. сближение 15м (дистанция становится 5м, всё ещё вне [К]!).
@@ -2823,7 +2883,7 @@ ${jutsuDetails.length > 0 ? jutsuDetails.join('\n') : '• Бойцы заяви
    - Контактный бой [К]: мгновенно
 7. БАЛЛИСТИКА И ПРАВИЛО УКЛОНЕНИЯ:
    - Время подлёта = Дистанция / Скорость снаряда.
-   - Если Время подлёта > (Реакция цели + Время уклонения телом), цель успевает уклониться; ИНАЧЕ — ПРИНУДИТЕЛЬНОЕ ПОПАДАНИЕ (FORCED HIT)!`;
+   - Сначала сравни время подлёта с эффективной реакцией. Затем сравни скорости бойцов. Учитывай возможность блока, площадь действия и специальные реакции.`;
   } else {
     promptBlock = `=== ⚡ СТРОГИЙ СУДЕЙСКИЙ ВЕРДИКТ РАЗДЕЛА 7 (РЕГЛАМЕНТ 0.3.2 БАЗОВЫЙ) ===
 - Физическая Скорость бойцов: ${p1.name} = ${speed1} м/с | ${p2.name} = ${speed2} м/с.
@@ -2871,8 +2931,13 @@ ${jutsuDetails.length > 0 ? jutsuDetails.join('\n') : '• Бойцы заяви
   };
 }
 
+const isUzumakiClan = (c) => {
+  const clanStr = String(c?.clan || '').toLowerCase();
+  return clanStr.includes('удзумаки') || clanStr.includes('узумаки');
+};
+
 const JUTSU_REQUIREMENTS = {
-  12: { text: 'Требует в сборке №217 (Открытие Врат)', check: (c, ids) => ids.includes(217) },
+  12: { text: 'Требует в сборке №217 (Открытие Врат)', check: (c, ids) => ids.includes(217), intraArsenal: true },
   98: { text: 'Требует предрасположенность к Огню И Ветру', check: (c) => (c?.elements || []).includes('Огонь') && (c?.elements || []).includes('Ветер') },
   99: { text: 'Требует предрасположенность к Воде И Молнии', check: (c) => (c?.elements || []).includes('Вода') && (c?.elements || []).includes('Молния') },
   100: { text: 'Требует предрасположенность к Земле И Огню', check: (c) => (c?.elements || []).includes('Земля') && (c?.elements || []).includes('Огонь') },
@@ -2880,28 +2945,40 @@ const JUTSU_REQUIREMENTS = {
   102: { text: 'Требует предрасположенность к Ветру И Молнии', check: (c) => (c?.elements || []).includes('Ветер') && (c?.elements || []).includes('Молния') },
   103: { text: 'Требует предрасположенность к Воде И Земле', check: (c) => (c?.elements || []).includes('Вода') && (c?.elements || []).includes('Земля') },
   104: { text: 'Требует предрасположенность минимум к 2 стихиям', check: (c) => (c?.elements || []).length >= 2 },
-  144: { text: 'Требует клан Удзумаки в родословной', check: (c) => (c?.clan || '').includes('Удзумаки') },
-  167: { text: 'Требует клан Хьюга в родословной', check: (c) => (c?.clan || '').includes('Хьюга') },
-  168: { text: 'Требует клан Учиха в родословной', check: (c) => (c?.clan || '').includes('Учиха') },
-  169: { text: 'Требует клан Удзумаки в родословной', check: (c) => (c?.clan || '').includes('Удзумаки') },
-  172: { text: 'Требует клан Хьюга в родословной', check: (c) => (c?.clan || '').includes('Хьюга') },
-  173: { text: 'Требует клан Учиха в родословной', check: (c) => (c?.clan || '').includes('Учиха') },
-  174: { text: 'Требует клан Удзумаки в родословной', check: (c) => (c?.clan || '').includes('Удзумаки') },
+  144: { text: 'Требует клан Удзумаки в родословной', check: (c) => isUzumakiClan(c) },
+  167: { text: 'Требует клан Хьюга в родословной', check: (c) => (c?.clan || '').toLowerCase().includes('хьюга') },
+  168: { text: 'Требует клан Учиха в родословной', check: (c) => (c?.clan || '').toLowerCase().includes('учиха') },
+  169: { text: 'Требует клан Удзумаки в родословной', check: (c) => isUzumakiClan(c) },
+  172: { text: 'Требует клан Хьюга в родословной', check: (c) => (c?.clan || '').toLowerCase().includes('хьюга') },
+  173: { text: 'Требует клан Учиха в родословной', check: (c) => (c?.clan || '').toLowerCase().includes('учиха') },
+  174: { text: 'Требует клан Удзумаки в родословной', check: (c) => isUzumakiClan(c) },
   216: { text: 'Требует предрасположенность к Молнии', check: (c) => (c?.elements || []).includes('Молния') },
-  221: { text: 'Требует в сборке №138 (Марионеточный призыв)', check: (c, ids) => ids.includes(138) },
-  222: { text: 'Требует в сборке №10 (Скрывающий туман)', check: (c, ids) => ids.includes(10) },
+  221: { text: 'Требует в сборке №138 (Марионеточный призыв)', check: (c, ids) => ids.includes(138), intraArsenal: true },
+  222: { text: 'Требует в сборке №10 (Скрывающий туман)', check: (c, ids) => ids.includes(10), intraArsenal: true },
   223: { text: 'Требует предрасположенность хотя бы к 1 стихии', check: (c) => (c?.elements || []).length >= 1 },
-  238: { text: 'Требует минимум 2 додзюцу одновременно', check: (c) => c?.eye && c.eye.id !== 'none' }
+  232: { text: 'Требует предрасположенность хотя бы к 1 стихии', check: (c) => (c?.elements || []).length >= 1 },
+  238: { text: 'Требует минимум 2 додзюцу одновременно', check: (c) => Boolean(c?.eye?.isMultiEye || (Array.isArray(c?.eye?.activeEyes) && c.eye.activeEyes.length >= 2)) }
 };
 
 function validateArsenalPrerequisites(character, selectedJutsuIds) {
-  const ids = (selectedJutsuIds || []).map(Number);
   const validIds = [];
   const rejected = [];
+  const uniqueIds = [];
+  // 250 и 251 — внутренние номера двух ненумерованных техник из раздела 6.
+  for (const id of new Set((Array.isArray(selectedJutsuIds) ? selectedJutsuIds : []).map(Number))) {
+    let reason;
+    if (!Number.isInteger(id) || id < 1 || id > 251) reason = 'Неизвестный номер техники';
+    else if (id >= 177 && id <= 182) reason = 'Кеккей Генкай выдаётся автоматически, не занимает слот';
+    else if (id === 249) reason = 'Хёроган выдан всем и не занимает слот';
+    else if (uniqueIds.length >= 30) reason = 'Не более 30 техник';
+    if (reason) rejected.push({ id, reason });
+    else uniqueIds.push(id);
+  }
 
-  for (const id of ids) {
+  for (const id of uniqueIds) {
     const req = JUTSU_REQUIREMENTS[id];
-    if (req && !req.check(character, ids)) {
+    // Если character еще не сгенерирован (подтверждение в лобби), проверяем только внутриарсенальные зависимости
+    if (req && (character || req.intraArsenal) && !req.check(character, uniqueIds)) {
       rejected.push({ id, reason: req.text });
     } else {
       validIds.push(id);
@@ -2911,7 +2988,17 @@ function validateArsenalPrerequisites(character, selectedJutsuIds) {
   return { validIds, rejected };
 }
 
+function delayFactor(c){return 1+(c.health?.delay||0)/100;}
+function injuredSpeed(c){return Math.round((Number(c.baseSpeed)||24)*(100-(c.health?.slow||0)))/100;}
+function previewAction(player,text,terrain){
+  const warnings=[];
+  const {parsed,upkeep,cost,failed}=prepareRoundAction(structuredClone(player),text,terrain,warnings);
+  const reasons=warnings.filter(t=>/отклонена|недоступны|концентрацию|допускается|НЕДОСТАТОК|доступна при/i.test(t));
+  if(!parsed.foundJutsu.length && /#\d/.test(text) && !reasons.length && !failed)reasons.push('Проверьте номер техники.');
+  return {cost,upkeep:upkeep.totalUpkeep,available:upkeep.reserveAfterUpkeep,failed:failed||!!reasons.length,warnings:reasons,names:parsed.foundJutsu.map(j=>j.name)};
+}
 module.exports = {
+  previewAction,
   ALL_JUTSU,
   PROJECTILE_SPEEDS,
   RANGE_LIMITS,

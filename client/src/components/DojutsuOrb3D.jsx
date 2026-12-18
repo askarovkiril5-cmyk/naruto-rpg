@@ -165,13 +165,13 @@ export default function DojutsuOrb3D({
             <div className="bg-white/5 p-1.5 rounded-lg border border-white/5">
               <span className="text-zinc-400 block text-[8px] uppercase tracking-wider">Предвидение</span>
               <span className="text-cyan-300 font-bold">
-                +{dojutsu.predvidenie || (dojutsu.stats?.predvidenie ? dojutsu.stats.predvidenie.replace(/[^\d]/g, '') : 0)}%
+                +{dojutsu.predvidenie ?? (dojutsu.stats?.predvidenie ? dojutsu.stats.predvidenie.replace(/[^\d]/g, '') : 0)}%
               </span>
             </div>
             <div className="bg-white/5 p-1.5 rounded-lg border border-white/5">
               <span className="text-zinc-400 block text-[8px] uppercase tracking-wider">Точность</span>
               <span className="text-emerald-300 font-bold">
-                +{dojutsu.accuracy || 10}%
+                +{dojutsu.accuracy ?? 0}%
               </span>
             </div>
             <div className="bg-white/5 p-1.5 rounded-lg border border-white/5">
@@ -179,13 +179,13 @@ export default function DojutsuOrb3D({
                 {dojutsu.speedBonusPercent ? 'Скорость' : 'Усиление'}
               </span>
               <span className="text-amber-300 font-bold">
-                +{dojutsu.speedBonusPercent || dojutsu.techniqueAmp || 15}%
+                +{dojutsu.speedBonusPercent || dojutsu.techniqueAmp || 0}%
               </span>
             </div>
             <div className="bg-white/5 p-1.5 rounded-lg border border-white/5">
               <span className="text-zinc-400 block text-[8px] uppercase tracking-wider">Расход / ход</span>
               <span className="text-rose-400 font-bold">
-                {(dojutsu.upkeepNumber || (dojutsu.stats?.upkeep ? parseInt(dojutsu.stats.upkeep.replace(/\D/g, '')) : 0) || 1500).toLocaleString('ru-RU')}
+                {dojutsu.upkeepNumber?.toLocaleString('ru-RU') ?? dojutsu.stats?.upkeep ?? '—'}
               </span>
             </div>
           </div>
@@ -197,8 +197,8 @@ export default function DojutsuOrb3D({
 
           {/* Подсказка */}
           <div className="mt-2 pt-1.5 border-t border-white/10 text-[9px] text-zinc-400 font-sans flex items-center justify-between">
-            <span>✨ Кликните для 3D-инспекции</span>
-            <span className="text-amber-300 font-mono">MLBB 3D</span>
+            <span>{onClick ? 'Открыть осмотр' : meta.name}</span>
+            <span className="text-amber-300 font-mono">3D</span>
           </div>
         </div>
       )}

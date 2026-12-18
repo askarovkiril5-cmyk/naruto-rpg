@@ -1,4 +1,28 @@
 import React from 'react';
+import { openings, rimClips } from './frameOpenings.mjs';
+
+const percent = n => (n/1024*100)+'%';
+
+function FramePortrait({name,label,scale,children}) {
+  const [left,top,right,bottom,radius] = openings[name];
+  const width = right-left, height = bottom-top;
+  // Both layers follow the same transform, even on the smallest tilting cards.
+  return (
+    <div className="absolute pointer-events-none select-none" style={{
+      width: scale+'%', height: scale+'%', left:'50%', top:'50%',
+      transform: 'translate(-50%, '+(name==='creator_genesis'?'-49.5%':'-50%')+') translateZ(25px)'
+    }}>
+      <div data-portrait={name} className="frame-portrait" style={{
+        left: percent(left), top: percent(top), width:percent(width), height:percent(height),
+        borderRadius: (100*radius/width)+'% / '+(100*radius/height)+'%'
+      }}>{children}</div>
+      <img src={'./frames/frame_'+name+'_mlbb.png'} alt={label}
+        className="absolute inset-0 w-full h-full max-w-none pointer-events-none select-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
+        data-relief={['academy','genin','chunin','clan_star'].includes(name)||name.startsWith('legend_')||name.startsWith('element_') ? './frames/'+name+'.relief.png' : undefined}
+        style={{clipPath:rimClips[name]}}/>
+    </div>
+  );
+}
 
 /**
  * playerFramesData.jsx
@@ -16,6 +40,39 @@ export function isDeveloperAccount(email) {
   if (!email) return false;
   return String(email).trim().toLowerCase() === DEVELOPER_EMAIL;
 }
+
+const rewardFrames = [
+  ['wind', 'Крылья ветра', '#55ebc0', 'Ветер'],
+  ['tide', 'Лунный прилив', '#66daff', 'Вода'],
+  ['storm', 'Грань грозы', '#c9a5ff', 'Молния', 'Одержи первую победу против ИИ', 1, 'ai'],
+  ['ember', 'Танец пламени', '#ff8262', 'Огонь', 'Одержи первую победу в PvP', 1, 'pvp'],
+  ['earth', 'Янтарный бастион', '#ffca63', 'Земля', 'Одержи 5 побед суммарно в PvP и против ИИ', 5, 'total'],
+  ['sakura','Сад фонарей','#ffa1bd','Сакура',undefined,0,null,'legends'],
+  ['leopard','Страж ледника','#94dbff','Барс','Одержи 5 побед против ИИ',5,'ai','legends'],
+  ['raven','Затмение воронов','#bf95ff','Ворон','Одержи 10 побед в PvP',10,'pvp','legends'],
+  ['koi','Карпы удачи','#54eddb','Кои','Одержи 20 побед в любых режимах',20,'total','legends'],
+  ['dragon','Печать алого дракона','#ff805b','Дракон','Одержи 50 побед в любых режимах',50,'total','legends']
+].map(([key, name, rarityColor, badge, requirementText = 'Доступна всем шиноби', goal = 0, mode, category = 'elements'], index) => {
+  const design = (category === 'legends' ? 'legend_' : 'element_') + key;
+  const wins = profile => {
+    const pvp = Number(profile?.stats?.pvp?.battlesWon ?? profile?.battlesWon) || 0;
+    const ai = Number(profile?.stats?.ai?.battlesWon) || 0;
+    return mode === 'ai' ? ai : mode === 'pvp' ? pvp : ai + pvp;
+  };
+  return {
+    id: 'frame_' + design, category, tier: 26 + index, name,
+    rarity: goal >= 50 ? 'Легендарная' : goal >= 5 ? 'Эпическая' : goal ? 'Редкая' : 'Базовая',
+    rarityColor, badge, requirementText,
+    checkUnlocked: profile => wins(profile) >= goal,
+    progressText: profile => wins(profile) >= goal ? 'Открыто' : wins(profile) + ' / ' + goal,
+    renderFrame: (avatar, size = 'w-16 h-16', extra) => (
+      <div className={'relative shrink-0 select-none overflow-visible ' + size} style={{transformStyle:'preserve-3d'}}>
+        <FramePortrait name={design} label={name} scale={195}>{avatar}</FramePortrait>
+        {extra}
+      </div>
+    )
+  };
+});
 
 export const PLAYER_FRAMES = [
   // =========================================================================
@@ -39,39 +96,7 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_academy_mlbb.png"
-          alt="Дерево Академии Листа 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
-
-        {/* 3. Живой световой блик */}
-        <div 
-          className="absolute inset-0 pointer-events-none overflow-visible"
-          style={{ transform: 'translateZ(32px)' }}
-        >
-          <div className="absolute top-[-8%] left-1/2 -translate-x-1/2 w-4 h-3 rounded-full bg-emerald-500/70 blur-[3px] animate-pulse" />
-        </div>
-
+        <FramePortrait name="academy" label="Дерево Академии Листа 3D Frame" scale={195}>{avatarContent}</FramePortrait>
         {extraBadge}
       </div>
     )
@@ -97,39 +122,7 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_genin_mlbb.png"
-          alt="Сталь Протектора Генина 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
-
-        {/* 3. Живой световой блик */}
-        <div 
-          className="absolute inset-0 pointer-events-none overflow-visible"
-          style={{ transform: 'translateZ(32px)' }}
-        >
-          <div className="absolute top-[-8%] left-1/2 -translate-x-1/2 w-4 h-3 rounded-full bg-sky-400/70 blur-[3px] animate-pulse" />
-        </div>
-
+        <FramePortrait name="genin" label="Сталь Протектора Генина 3D Frame" scale={195}>{avatarContent}</FramePortrait>
         {extraBadge}
       </div>
     )
@@ -155,39 +148,7 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_chunin_mlbb.png"
-          alt="Броня Жилета Чунина 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
-
-        {/* 3. Живой световой блик */}
-        <div 
-          className="absolute inset-0 pointer-events-none overflow-visible"
-          style={{ transform: 'translateZ(32px)' }}
-        >
-          <div className="absolute bottom-[-8%] left-1/2 -translate-x-1/2 w-4 h-3 rounded-full bg-emerald-400/70 blur-[3px] animate-pulse" />
-        </div>
-
+        <FramePortrait name="chunin" label="Броня Жилета Чунина 3D Frame" scale={195}>{avatarContent}</FramePortrait>
         {extraBadge}
       </div>
     )
@@ -213,30 +174,7 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_jonin_mlbb.png"
-          alt="Крылья Бога Грома Джонина 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="jonin" label="Крылья Бога Грома Джонина 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик */}
         <div 
@@ -271,30 +209,7 @@ export const PLAYER_FRAMES = [
         className={`relative ${sizeClass} shrink-0 select-none flex items-center justify-center overflow-visible group`}
         style={{ transformStyle: 'preserve-3d' }}
       >
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Внутренняя тень фаски посадки аватара */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. Навесной 3D SVG ОВЕРЛЕЙ (Никогда не перекрывает аватар, fill="none"!) */}
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_anbu_mlbb.png"
-          alt="Фарфоровая Маска АНБУ Лиса 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="anbu" label="Фарфоровая Маска АНБУ Лиса 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик */}
         <div 
@@ -335,29 +250,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Посадочная внутренняя тень фаски */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_sannin_mlbb.png"
-          alt="Жабий Мудрец Горы Мёбоку 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="sannin" label="Жабий Мудрец Горы Мёбоку 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         
@@ -400,29 +293,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Посадочная внутренняя тень фаски */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_susanoo_mlbb.png"
-          alt="Астральный Шлем Сусаноо Войны 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '236%', 
-            height: '236%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="susanoo" label="Астральный Шлем Сусаноо Войны 3D Frame" scale={236}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         
@@ -465,29 +336,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Посадочная внутренняя тень фаски */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_sage_mlbb.png"
-          alt="Ветвистые Рога Мудреца 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '224%', 
-            height: '224%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="sage" label="Ветвистые Рога Мудреца 3D Frame" scale={224}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         
@@ -530,29 +379,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Посадочная внутренняя тень фаски */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_rinnegan_mlbb.png"
-          alt="Гравитация Шести Путей Риннегана 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '236%', 
-            height: '236%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="rinnegan" label="Гравитация Шести Путей Риннегана 3D Frame" scale={236}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         
@@ -595,29 +422,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Посадочная внутренняя тень фаски */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_hokage_mlbb.png"
-          alt="Священный Венец Хокаге Листа 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '218%', 
-            height: '218%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="hokage" label="Священный Венец Хокаге Листа 3D Frame" scale={218}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         
@@ -660,29 +465,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          {/* Посадочная внутренняя тень фаски */}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.9)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_creator_genesis_mlbb.png"
-          alt="👑 Венец Творца (Genesis Creator) 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '236%', 
-            height: '236%', 
-            transform: 'translate(-50%, -49.5%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="creator_genesis" label="👑 Венец Творца (Genesis Creator) 3D Frame" scale={236}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         
@@ -725,28 +508,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_ai_wood_mlbb.png"
-          alt="Деревянный Манекен Каракури 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="ai_wood" label="Деревянный Манекен Каракури 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -787,28 +549,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_ai_steel_mlbb.png"
-          alt="Стальной Механизм Марионеточника 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="ai_steel" label="Стальной Механизм Марионеточника 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -849,28 +590,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_ai_puppet_master_mlbb.png"
-          alt="Красный Секрет: 100 Марионеток Сасори 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="ai_puppet_master" label="Красный Секрет: 100 Марионеток Сасори 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -911,28 +631,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_ai_chikamatsu_mlbb.png"
-          alt="Белый Механизм Тикамацу 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="ai_chikamatsu" label="Белый Механизм Тикамацу 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -973,28 +672,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_ai_mecha_kurama_mlbb.png"
-          alt="Сингулярность Меха-Курамы 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="ai_mecha_kurama" label="Сингулярность Меха-Курамы 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1035,28 +713,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_blitz_lightning_mlbb.png"
-          alt="Блиц-Удар Жёлтой Молнии 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="blitz_lightning" label="Блиц-Удар Жёлтой Молнии 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1097,28 +754,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_oneshot_iaido_mlbb.png"
-          alt="Абсолютный Ваншот: Иайдо 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="oneshot_iaido" label="Абсолютный Ваншот: Иайдо 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1159,28 +795,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_flawless_iron_mlbb.png"
-          alt="Стальная Воля (Flawless) 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="flawless_iron" label="Стальная Воля (Flawless) 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1221,28 +836,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_byakugou_clutch_mlbb.png"
-          alt="Печать Бьякуго: Возрождение 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="byakugou_clutch" label="Печать Бьякуго: Возрождение 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1283,28 +877,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_streak_unbroken_mlbb.png"
-          alt="Несокрушимый Авангард 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="streak_unbroken" label="Несокрушимый Авангард 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1345,28 +918,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_streak_night_guy_mlbb.png"
-          alt="Ночной Мотылёк: Восьмые Врата 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="streak_night_guy" label="Ночной Мотылёк: Восьмые Врата 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1407,28 +959,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_kyuubi_wrath_mlbb.png"
-          alt="Гнев Девятихвостого Лиса 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="kyuubi_wrath" label="Гнев Девятихвостого Лиса 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1469,28 +1000,7 @@ export const PLAYER_FRAMES = [
           style={{ transform: 'translateZ(-10px)' }}
         />
 
-        {/* 1. Слой АВАТАРА (Полноразмерный, глубокий, кристально четкий) */}
-        <div 
-          className="absolute inset-[3px] rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 via-zinc-950 to-black flex items-center justify-center shadow-inner"
-          style={{ transform: 'translateZ(0px)' }}
-        >
-          {avatarContent}
-          <div className="absolute inset-0 rounded-2xl shadow-[inset_0_2px_8px_rgba(0,0,0,0.85)] pointer-events-none" />
-        </div>
-
-        {/* 2. НАСТОЯЩИЙ ФОТОРЕАЛИСТИЧНЫЙ 3D CGI MLBB СЛОЙ РАМКИ */}
-        <img 
-          src="./frames/frame_izanagi_mangekyo_mlbb.png"
-          alt="Вечный Мангекё: Изанаги 3D Frame"
-          className="absolute pointer-events-none select-none max-w-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.95)]"
-          style={{ 
-            left: '50%', 
-            top: '50%', 
-            width: '215%', 
-            height: '215%', 
-            transform: 'translate(-50%, -50%) translateZ(25px)' 
-          }}
-        />
+        <FramePortrait name="izanagi_mangekyo" label="Вечный Мангекё: Изанаги 3D Frame" scale={215}>{avatarContent}</FramePortrait>
 
         {/* 3. Живой световой блик/рубин */}
         <div 
@@ -1504,6 +1014,19 @@ export const PLAYER_FRAMES = [
       </div>
     )
   },
+  {
+    id:'frame_clan_star',category:'special',tier:25,name:'Северная звезда',
+    rarity:'Клановая',rarityColor:'#75ede2',badge:'Клан · III',
+    requirementText:'Заработай клановый опыт на уровне клана 3 или выше',
+    checkUnlocked:p=>p?.clanMilestone>=3,
+    progressText:p=>p?.clanMilestone>=3?'Открыто':'Нужен вклад на ур. 3',
+    renderFrame:(avatar,size='w-16 h-16',extra)=>(
+      <div className={'relative shrink-0 select-none overflow-visible '+size} style={{transformStyle:'preserve-3d'}}>
+        <FramePortrait name="clan_star" label="Северная звезда" scale={195}>{avatar}</FramePortrait>
+        {extra}
+      </div>)
+  },
+  ...rewardFrames,
 ];
 
 export function getPlayerFrameById(frameId, userProfile = null) {
@@ -1514,3 +1037,4 @@ export function getPlayerFrameById(frameId, userProfile = null) {
   const found = PLAYER_FRAMES.find(f => f.id === frameId);
   return found || PLAYER_FRAMES[0];
 }
+

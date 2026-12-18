@@ -11,7 +11,7 @@ import { downloadGameArchive } from '../utils/notificationManager';
 import { OFFICIAL_ONLINE_SERVER, LOCAL_DEV_SERVER, getBackendUrl } from '../utils/config';
 
 export const DEFAULT_SETTINGS = {
-  bgImage: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?q=80&w=1920&auto=format&fit=crop',
+  bgImage: './moon-village.jpg',
   bgOverlayOpacity: 0.55,
   panelOpacity: 0.85,
   playerBubbleBg: '#1e3a8a',
@@ -20,14 +20,21 @@ export const DEFAULT_SETTINGS = {
   gmBubbleText: '#fef08a',
 };
 
-// 8 готовых атмосферных фонов в стиле Наруто / Япония
+// Готовые атмосферных фонов в стиле Наруто / Япония
 export const PRESET_WALLPAPERS = [
   {
+    id: 'moon_village',
+    name: 'Лунная деревня',
+    desc: 'Тёплые огни над долиной в тумане',
+    url: './moon-village.jpg',
+    preview: './moon-village.jpg'
+  },
+  {
     id: 'valley_of_the_end',
-    name: 'Долина Завершения',
-    desc: 'Мадара против Хаширамы',
-    url: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?q=80&w=1920&auto=format&fit=crop',
-    preview: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?q=80&w=400&auto=format&fit=crop'
+    name: 'Перевал на закате',
+    desc: 'Горная тропа в вечернем свете',
+    url: './arena.svg',
+    preview: './arena.svg'
   },
   {
     id: 'konoha_sunset',
@@ -138,25 +145,30 @@ function compressImage(file, maxWidth = 1920, maxHeight = 1080, quality = 0.82) 
   });
 }
 
-// Синхронизация настроек темы с облаком на сервере Конохи
+let themeSyncTimer = null;
+
+// Синхронизация настроек темы с облаком на сервере Конохи (с дебаунсом)
 export function syncThemeToServer(theme) {
-  try {
-    const sessionRaw = localStorage.getItem('naruto_auth_session');
-    if (sessionRaw) {
-      const { email, sessionToken } = JSON.parse(sessionRaw);
-      if (email && sessionToken) {
-        fetch(`${getBackendUrl()}/api/user/theme-settings`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, sessionToken, themeSettings: theme })
-        }).catch(() => {});
+  if (themeSyncTimer) clearTimeout(themeSyncTimer);
+  themeSyncTimer = setTimeout(() => {
+    try {
+      const sessionRaw = localStorage.getItem('naruto_auth_session');
+      if (sessionRaw) {
+        const { email, sessionToken } = JSON.parse(sessionRaw);
+        if (email && sessionToken) {
+          fetch(`${getBackendUrl()}/api/user/theme-settings`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, sessionToken, themeSettings: theme })
+          }).catch(() => {});
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }, 600);
 }
 
 // Применение CSS-переменных к документу
-export function applyTheme(theme) {
+export function applyTheme(theme, { skipSync = false } = {}) {
   if (!theme || typeof theme !== 'object') return;
   const root = document.documentElement;
   const rawBg = theme.bgImage || DEFAULT_SETTINGS.bgImage;
@@ -179,7 +191,9 @@ export function applyTheme(theme) {
     console.warn('LocalStorage error while saving theme:', e);
   }
 
-  syncThemeToServer(theme);
+  if (!skipSync) {
+    syncThemeToServer(theme);
+  }
 }
 
 // Инициализация темы при первой загрузке
@@ -188,19 +202,60 @@ export function initTheme() {
     const saved = localStorage.getItem('naruto_custom_theme');
     if (saved) {
       const parsed = JSON.parse(saved);
-      applyTheme(parsed);
+      applyTheme(parsed, { skipSync: true });
       return parsed;
     }
   } catch (e) {}
-  applyTheme(DEFAULT_SETTINGS);
+  applyTheme(DEFAULT_SETTINGS, { skipSync: true });
   return DEFAULT_SETTINGS;
 }
 
+
+const pages = [
+  ['theme','Оформление',Image],
+  ['sound','Звук',Volume2],
+  ['music','Музыка',Music],
+  ['chat','Чат',Palette],
+  ['network','Сеть',Globe],
+];
+
+function Scene({settings, children}) {
+  return (
+    <div className="prefs-scene">
+      <img key={settings.bgImage} src={settings.bgImage} alt="" onError={e=>{e.currentTarget.hidden=true}}/>
+      <div className="prefs-shade" style={{opacity:settings.bgOverlayOpacity ?? .55}}/>
+      {children}
+    </div>
+  );
+}
+
+function SceneSlider({label,icon:Icon,value,min,max,step,onChange}) {
+  return <label className="prefs-slider">
+    <span><Icon size={16}/>{label}<output>{Math.round(value*100)}%</output></span>
+    <input type="range" min={min} max={max} step={step} value={value} aria-label={label}
+      style={{'--fill':(value-min)/(max-min)*100+'%'}} onChange={e=>onChange(e.target.valueAsNumber)}/>
+  </label>;
+}
+
 export default function SettingsModal({ isOpen, onClose, backendUrl }) {
+  const [page,setPage] = useState('theme');
+  const dialog = useRef(null);
+  const scroller = useRef(null);
+  useEffect(()=>{
+    if (!isOpen) return;
+    const el = dialog.current;
+    el.showModal();
+    return () => el.close();
+  },[isOpen]);
+  function selectPage(id) {
+    setPage(id);
+    scroller.current.scrollTop = 0;
+  }
+
   const [settings, setSettings] = useState(() => {
     try {
       const saved = localStorage.getItem('naruto_custom_theme');
-      return saved ? JSON.parse(saved) : DEFAULT_SETTINGS;
+      return saved ? {...DEFAULT_SETTINGS,...JSON.parse(saved)} : DEFAULT_SETTINGS;
     } catch {
       return DEFAULT_SETTINGS;
     }
@@ -292,6 +347,10 @@ function formatTime(sec) {
     });
   }, []);
 
+  useEffect(() => {
+    if (isOpen) setServerUrlInput(localStorage.getItem('naruto_server_ip') || '');
+  }, [isOpen]);
+
   // Синхронизация urlInput при открытии окна
   useEffect(() => {
     if (isOpen) {
@@ -302,7 +361,7 @@ function formatTime(sec) {
       }
       setUploadError('');
       setSavedSuccess(false);
-      setServerUrlInput(localStorage.getItem('naruto_server_ip') || '');
+
     }
   }, [isOpen, settings.bgImage]);
 
@@ -458,252 +517,56 @@ function formatTime(sec) {
 
   const isLocalImageActive = settings.bgImage?.startsWith('data:');
 
+  const sceneName = PRESET_WALLPAPERS.find(p=>p.url===settings.bgImage)?.name || 'Свой фон';
+  const track = AUDIO_TRACKS.find(t=>t.id===audioState.currentTrackId);
+  const panelColor = 'rgba(12,17,26,'+(settings.panelOpacity ?? .85)+')';
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-3 sm:p-5 select-none animate-fadeIn">
-      <div className="w-full max-w-2xl rounded-3xl border border-white/10 bg-zinc-950/98 p-5 sm:p-6 shadow-2xl text-zinc-100 flex flex-col max-h-[90vh] overflow-hidden">
-        
-        {/* ШАПКА */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-4 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
-              <Sliders className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold tracking-wide text-zinc-100 flex items-center gap-2">
-                Настройки оформления & Режим экрана
-              </h2>
-              <p className="text-[11px] text-zinc-400">
-                Полноэкранный режим, фоновые изображения, прозрачность и цветовая палитра.
-              </p>
-            </div>
-          </div>
-          <button 
-            type="button"
-            onClick={onClose} 
-            className="p-2 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white transition cursor-pointer"
-            title="Закрыть настройки"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* ОСНОВНОЙ СКРОЛЛЯЩИЙСЯ КОНТЕНТ */}
-        <div className="mt-4 space-y-6 overflow-y-auto pr-1.5 scrollbar-thin flex-1">
-          
-          {/* 1. ПОЛНОЭКРАННЫЙ РЕЖИМ (FULLSCREEN) */}
-          <div className="rounded-2xl p-4 bg-gradient-to-r from-amber-950/30 via-zinc-900/60 to-zinc-900/40 border border-amber-500/30 shadow-inner">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
-                  <Monitor className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-xs sm:text-sm font-bold text-amber-300 uppercase tracking-wide">
-                      Полноэкранный режим
-                    </h3>
-                    <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                      isFullscreen 
-                        ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50' 
-                        : 'bg-zinc-800 text-zinc-400 border-zinc-700'
-                    }`}>
-                      {isFullscreen ? 'АКТИВЕН' : 'В ОКНЕ'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Убирает адресную строку и вкладки браузера для полного погружения в бой. (Клавиша <kbd className="px-1.5 py-0.5 bg-black/60 rounded border border-white/10 font-mono text-[10px] text-amber-300">F11</kbd>).
-                  </p>
-                </div>
+    <dialog ref={dialog} className="prefs" aria-labelledby="prefs-title"
+      onCancel={e=>{e.preventDefault();onClose()}}>
+      <header className="prefs-head">
+        <span aria-hidden="true"><Sliders size={20}/></span>
+        <h2 id="prefs-title">Настройки</h2>
+        <button type="button" aria-label="Закрыть настройки" onClick={onClose}><X size={20}/></button>
+      </header>
+      <nav className="prefs-nav" aria-label="Разделы настроек">
+        {pages.map(([id,name,Icon])=><button key={id} type="button" aria-pressed={page===id}
+          aria-controls="prefs-content" onClick={()=>selectPage(id)}>
+          <Icon size={17}/>{name}
+        </button>)}
+      </nav>
+      <div className="prefs-scroll" id="prefs-content" ref={scroller}>
+        {page==='theme' && <section className="prefs-page">
+          <div className="prefs-overview">
+            <Scene settings={settings}>
+              <div className="prefs-sample" style={{backgroundColor:panelColor}}>
+                <small>Текущий фон</small><strong>{sceneName}</strong>
               </div>
-
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className={`px-4 py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-lg cursor-pointer shrink-0 ${
-                  isFullscreen
-                    ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-white/10'
-                    : 'bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-zinc-950 font-black shadow-amber-600/30'
-                }`}
-              >
-                {isFullscreen ? (
-                  <>
-                    <Minimize2 className="w-4 h-4" />
-                    <span>Выйти из полного экрана</span>
-                  </>
-                ) : (
-                  <>
-                    <Maximize2 className="w-4 h-4 text-zinc-950" />
-                    <span>Во весь экран</span>
-                  </>
-                )}
+            </Scene>
+            <div className="prefs-adjust">
+              <SceneSlider icon={Sun} label="Затемнение фона" value={settings.bgOverlayOpacity ?? .55}
+                min={.05} max={.9} step={.05} onChange={bgOverlayOpacity=>setSettings(prev=>({...prev,bgOverlayOpacity}))}/>
+              <SceneSlider icon={Sliders} label="Плотность панелей" value={settings.panelOpacity ?? .85}
+                min={.2} max={.98} step={.01} onChange={panelOpacity=>setSettings(prev=>({...prev,panelOpacity}))}/>
+              <button type="button" className="prefs-screen" onClick={toggleFullscreen} aria-pressed={isFullscreen}>
+                {isFullscreen?<Minimize2 size={16}/>:<Maximize2 size={16}/>}
+                {isFullscreen?'Выйти из полного экрана':'Во весь экран'}
               </button>
             </div>
           </div>
-
-          {/* 1.5. СЕТЕВОЙ СЕРВЕР (ОНЛАЙН ДЛЯ ДРУЗЕЙ) */}
-          <div className="rounded-2xl p-4 bg-gradient-to-r from-blue-950/30 via-zinc-900/60 to-zinc-900/40 border border-blue-500/30 shadow-inner space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
-                  <Globe className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-xs sm:text-sm font-bold text-blue-300 uppercase tracking-wide flex items-center gap-2">
-                    Сетевой сервер (Онлайн для друзей)
-                  </h3>
-                  <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Официальный облачный сервер Render работает 24/7. Играйте с друзьями по сети без установки сервера и без сторонних VPN!
-                  </p>
-                </div>
-              </div>
-
-              {/* Бейдж текущего активного адреса */}
-              <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-900/40 border border-blue-500/40 text-[11px] font-mono text-blue-200">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{effectiveBackendUrl.replace(/^https?:\/\//, '')}</span>
-              </div>
-            </div>
-
-            {/* Быстрые пресеты серверов в 1 клик */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setServerUrlInput(OFFICIAL_ONLINE_SERVER);
-                  localStorage.setItem('naruto_server_ip', OFFICIAL_ONLINE_SERVER);
-                  setServerUrlSuccess(true);
-                  setTimeout(() => window.location.reload(), 600);
-                }}
-                className="px-3 py-2 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 border border-blue-400/40 hover:border-blue-400 text-left transition flex items-center justify-between cursor-pointer group"
-              >
-                <div>
-                  <div className="text-xs font-bold text-blue-200 flex items-center gap-1.5">
-                    <span>🌐 Онлайн-сервер (Render)</span>
-                    <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.2 rounded-full">Основной</span>
-                  </div>
-                  <div className="text-[10px] text-zinc-400 font-mono mt-0.5 truncate">
-                    naruto-rpg-zn0h.onrender.com
-                  </div>
-                </div>
-                <Check className="w-4 h-4 text-blue-300 opacity-60 group-hover:opacity-100 transition" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setServerUrlInput(LOCAL_DEV_SERVER);
-                  localStorage.setItem('naruto_server_ip', LOCAL_DEV_SERVER);
-                  setServerUrlSuccess(true);
-                  setTimeout(() => window.location.reload(), 600);
-                }}
-                className="px-3 py-2 rounded-xl bg-zinc-800/40 hover:bg-zinc-800/80 border border-white/10 hover:border-zinc-500 text-left transition flex items-center justify-between cursor-pointer group"
-              >
-                <div>
-                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
-                    <span>💻 Локальный сервер хоста</span>
-                  </div>
-                  <div className="text-[10px] text-zinc-500 font-mono mt-0.5">
-                    http://localhost:4000
-                  </div>
-                </div>
-                <Check className="w-4 h-4 text-zinc-400 opacity-60 group-hover:opacity-100 transition" />
-              </button>
-            </div>
-
-            {/* Ручной ввод адреса */}
-            <div className="flex flex-col sm:flex-row gap-2 pt-1">
-              <input
-                type="text"
-                placeholder="https://naruto-rpg-zn0h.onrender.com или адрес сервера"
-                value={serverUrlInput}
-                onChange={(e) => setServerUrlInput(e.target.value)}
-                className="flex-1 bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60 font-mono"
-              />
-              <button
-                type="button"
-                onClick={handleSaveServerUrl}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0 shadow-md"
-              >
-                <Check className="w-3.5 h-3.5" />
-                <span>Применить адрес</span>
-              </button>
-            </div>
-
-            {serverUrlSuccess && (
-              <div className="text-[11px] text-emerald-400 flex items-center gap-1 font-mono">
-                <CheckCircle2 className="w-3.5 h-3.5" /> Адрес сервера сохранён! Перезагрузка страницы...
-              </div>
-            )}
-
-            {/* Быстрое скачивание актуальной версии игры с сервера */}
-            <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] text-zinc-300">
-                Актуальный пакет игры: <strong className="text-amber-300">v1.1.0 (201 МБ)</strong>
-              </span>
-              <a
-                href={`${effectiveBackendUrl}/api/updates/download`}
-                download="Naruto_RPG_Игра_для_Друзей.zip"
-                target="_blank"
-                rel="noreferrer"
-                onClick={handleDownloadArchive}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[11px] transition flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95 disabled:opacity-50"
-              >
-                <Download className={`w-3.5 h-3.5 ${isDownloadingArchive ? 'animate-bounce' : ''}`} />
-                <span>{downloadArchiveSuccess ? '✅ Скачивание начато!' : '📥 Скачать ZIP-архив игры с сервера'}</span>
-              </a>
-            </div>
-          </div>
-
-          {/* 2. ГОТОВЫЕ ФОНЫ В СТИЛЕ НАРУТО (ПРЕСЕТЫ В 1 КЛИК) */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400" /> Готовые обои шиноби (выбор в 1 клик)
-              </label>
-              <span className="text-[11px] text-zinc-400">Нажмите на любой фон</span>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {PRESET_WALLPAPERS.map((preset) => {
-                const isActive = settings.bgImage === preset.url;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleSelectPreset(preset.url)}
-                    className={`group relative rounded-xl overflow-hidden border text-left transition p-0 cursor-pointer aspect-video flex flex-col justify-end ${
-                      isActive
-                        ? 'border-amber-400 ring-2 ring-amber-400/50 shadow-lg shadow-amber-500/20'
-                        : 'border-white/10 hover:border-white/30'
-                    }`}
-                  >
-                    <img 
-                      src={preset.preview} 
-                      alt={preset.name}
-                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-300" 
-                      loading="lazy"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-                    
-                    <div className="relative p-2 z-10">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-[11px] font-bold text-zinc-100 truncate">
-                          {preset.name}
-                        </span>
-                        {isActive && (
-                          <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0 shadow-sm shadow-amber-400" />
-                        )}
-                      </div>
-                      <span className="text-[9px] text-zinc-400 truncate block">
-                        {preset.desc}
-                      </span>
-                    </div>
-                  </button>
-                );
+          <div>
+            <h3 className="prefs-heading">Фон арены</h3>
+            <div className="prefs-scenes">
+              {PRESET_WALLPAPERS.map(preset=>{
+                const chosen = settings.bgImage===preset.url;
+                return <button type="button" key={preset.id} aria-pressed={chosen}
+                  title={preset.desc} onClick={()=>handleSelectPreset(preset.url)}>
+                  <img src={preset.preview} loading="lazy" alt="" onError={e=>{e.currentTarget.hidden=true}}/>
+                  <span>{preset.name}</span>
+                  {chosen && <i><Check size={14} strokeWidth={3}/></i>}
+                </button>
               })}
             </div>
           </div>
-
           {/* 3. ЗАГРУЗКА СВОЕГО ИЗОБРАЖЕНИЯ (С ПК ИЛИ ПО ССЫЛКЕ) */}
           <div className="space-y-3 border-t border-white/10 pt-4">
             <label className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
@@ -749,7 +612,7 @@ function formatTime(sec) {
                 className="rounded-xl bg-zinc-900 hover:bg-zinc-800 px-4 py-2.5 text-xs font-bold text-zinc-200 transition border border-white/15 hover:border-amber-400/50 flex items-center gap-2 cursor-pointer shadow-md"
               >
                 <Upload className="w-4 h-4 text-amber-400" />
-                <span>{isProcessingFile ? 'Обработка и сжатие...' : '📁 Выбрать файл с компьютера'}</span>
+                <span>{isProcessingFile ? 'Обработка и сжатие...' : 'Выбрать файл'}</span>
               </button>
               <input
                 ref={fileInputRef}
@@ -773,7 +636,7 @@ function formatTime(sec) {
             {/* Поле ввода прямой ссылки (URL) */}
             <form onSubmit={handleApplyUrl} className="flex gap-2 items-center pt-1">
               <input
-                type="text"
+                type="text" aria-label="Ссылка на фон"
                 placeholder="Или вставьте прямую ссылку (URL) на картинку из интернета..."
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
@@ -788,60 +651,10 @@ function formatTime(sec) {
             </form>
           </div>
 
-          {/* 4. ЗАТЕМНЕНИЕ ФОНА И ПРОЗРАЧНОСТЬ ИНТЕРФЕЙСА */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-white/10 pt-4">
-            
-            {/* Затемнение обоев */}
-            <div className="space-y-2 bg-zinc-900/50 p-3.5 rounded-2xl border border-white/5">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Sun className="w-3.5 h-3.5 text-amber-400" /> Затемнение фона
-                </label>
-                <span className="text-xs font-mono font-bold text-amber-400">
-                  {Math.round((settings.bgOverlayOpacity ?? 0.55) * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min="0.05"
-                max="0.90"
-                step="0.05"
-                value={settings.bgOverlayOpacity ?? 0.55}
-                onChange={(e) => setSettings({ ...settings, bgOverlayOpacity: parseFloat(e.target.value) })}
-                className="w-full accent-amber-500 cursor-pointer h-2 bg-zinc-800 rounded-lg"
-              />
-              <p className="text-[10px] text-zinc-400">
-                Сделайте меньше, чтобы фон был ярче, или больше — для четкости текста.
-              </p>
-            </div>
 
-            {/* Прозрачность окон */}
-            <div className="space-y-2 bg-zinc-900/50 p-3.5 rounded-2xl border border-white/5">
-              <div className="flex justify-between items-center">
-                <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Sliders className="w-3.5 h-3.5 text-cyan-400" /> Прозрачность панелей
-                </label>
-                <span className="text-xs font-mono font-bold text-cyan-400">
-                  {Math.round((settings.panelOpacity ?? 0.85) * 100)}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min="0.20"
-                max="0.98"
-                step="0.02"
-                value={settings.panelOpacity ?? 0.85}
-                onChange={(e) => setSettings({ ...settings, panelOpacity: parseFloat(e.target.value) })}
-                className="w-full accent-cyan-500 cursor-pointer h-2 bg-zinc-800 rounded-lg"
-              />
-              <p className="text-[10px] text-zinc-400">
-                Степень прозрачности боевого чата, меню и информационных блоков.
-              </p>
-            </div>
-          </div>
-
-          {/* 5. ЗВУКОВАЯ АТМОСФЕРА И МУЗЫКА (SFX & SOUNDTRACK) */}
-          <div className="rounded-2xl p-4 bg-gradient-to-r from-cyan-950/20 via-zinc-900/60 to-zinc-900/40 border border-cyan-500/30 shadow-inner space-y-4">
+        </section>}
+        {page==='sound' && <section className="prefs-page">
+          <div className="prefs-box space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">
@@ -850,18 +663,18 @@ function formatTime(sec) {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs sm:text-sm font-bold text-cyan-300 uppercase tracking-wide">
-                      Звуковая атмосфера шиноби
+                      Громкость и эффекты
                     </h3>
                     <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
                       audioState.isPlaying && !audioState.isMuted
                         ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50' 
                         : 'bg-zinc-800 text-zinc-400 border-zinc-700'
                     }`}>
-                      {audioState.isPlaying && !audioState.isMuted ? 'ИГРАЕТ 🎵' : 'ВЫКЛЮЧЕНА'}
+                      {audioState.isPlaying && !audioState.isMuted ? 'ИГРАЕТ' : 'ВЫКЛЮЧЕНА'}
                     </span>
                   </div>
                   <p className="text-[11px] text-zinc-400 mt-0.5">
-                    Японский лоу-фай и сякухати в лобби, боевые барабаны тайко во время дуэли.
+                    Настройте громкость музыки, эффектов и голосов по отдельности.
                   </p>
                 </div>
               </div>
@@ -892,7 +705,7 @@ function formatTime(sec) {
             </div>
 
             {/* Громкость музыки, SFX и Голоса техник */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1 border-t border-white/5">
+            <div className="prefs-mix grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <div className="flex justify-between items-center text-xs">
                   <span className="font-semibold text-zinc-300 flex items-center gap-1">
@@ -903,7 +716,7 @@ function formatTime(sec) {
                   </span>
                 </div>
                 <input
-                  type="range"
+                  type="range" aria-label="Музыка"
                   min="0"
                   max="1"
                   step="0.05"
@@ -925,11 +738,11 @@ function formatTime(sec) {
                     }}
                     className="text-[10px] text-amber-400 hover:text-amber-300 underline cursor-pointer"
                   >
-                    Тест 닌
+                    Тест
                   </button>
                 </div>
                 <input
-                  type="range"
+                  type="range" aria-label="Эффекты"
                   min="0"
                   max="1"
                   step="0.05"
@@ -955,7 +768,7 @@ function formatTime(sec) {
                   </button>
                 </div>
                 <input
-                  type="range"
+                  type="range" aria-label="Озвучка техник"
                   min="0"
                   max="1"
                   step="0.05"
@@ -967,7 +780,7 @@ function formatTime(sec) {
             </div>
 
             {/* 🔊 БОЕВЫЕ ВЫКРИКИ ТЕХНИК И СИНХРОНИЗАЦИЯ В ДУЭЛИ (PVP VOICE SYNC) */}
-            <div className="space-y-3 pt-3 border-t border-white/10 bg-gradient-to-r from-cyan-950/40 via-blue-950/30 to-purple-950/40 p-3.5 rounded-2xl border border-cyan-500/30 shadow-lg">
+            <div className="prefs-voice space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
@@ -975,13 +788,13 @@ function formatTime(sec) {
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
-                      <span>Голосовые фразы техник (Anime Voice Lines)</span>
+                      <span>Озвучка техник</span>
                       <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
                         PvP Sync
                       </span>
                     </h4>
                     <p className="text-[10px] text-zinc-400">
-                      Оригинальные выкрики на японском языке: «Chidori!», «Shinra Tensei!», «Amaterasu!», «Rasengan!».
+                      Прослушайте реплики и выберите, кто будет слышать их в дуэли.
                     </p>
                   </div>
                 </div>
@@ -1013,15 +826,15 @@ function formatTime(sec) {
                   />
                   <div className="min-w-0">
                     <span className="text-xs font-bold text-zinc-200 block">
-                      Слышать выкрики соперника (PvP Sync)
+                      Слышать техники соперника
                     </span>
                     <span className="text-[10px] text-zinc-400 leading-tight block mt-0.5">
-                      Когда соперник кастует легендарную технику, на вашем экране звучит её крик и загорается кандзи атаки.
+                      Во время атаки соперника прозвучит название техники и появится её кандзи.
                     </span>
                   </div>
                 </label>
 
-                {/* 2. Отправлять мой боевой клич сопернику */}
+                {/* 2. Озвучивать мои техники для соперника */}
                 <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-black/40 border border-white/5 hover:border-cyan-500/30 transition cursor-pointer">
                   <input
                     type="checkbox"
@@ -1034,7 +847,7 @@ function formatTime(sec) {
                       Отправлять мой боевой клич сопернику
                     </span>
                     <span className="text-[10px] text-zinc-400 leading-tight block mt-0.5">
-                      При отправке хода или нажатии кнопки техники соперник услышит ваш крик и увидит кандзи удара.
+                      Соперник услышит название вашей техники и увидит её кандзи.
                     </span>
                   </div>
                 </label>
@@ -1043,7 +856,7 @@ function formatTime(sec) {
               {/* Быстрое прослушивание боевых кличей легендарных техник */}
               <div className="pt-2 border-t border-white/5">
                 <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block mb-1.5">
-                  Прослушать боевые кличи легендарных техник:
+                  Примеры озвучки
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -1113,11 +926,21 @@ function formatTime(sec) {
               </div>
             </div>
 
+          </div>
+        </section>}
+        {page==='music' && <section className="prefs-page">
+          <div className="prefs-track">
+            <Music size={25}/><div><small>{audioState.isPlaying && !audioState.isMuted?'Сейчас играет':'Выбранный трек'}</small>
+            <strong>{track?.name || 'Музыка арены'}</strong></div>
+            <button type="button" aria-label={audioState.isPlaying && !audioState.isMuted?"Пауза":"Включить музыку"} onClick={()=>audioManager.togglePlay()}>
+              {audioState.isPlaying && !audioState.isMuted?<Pause size={19}/>:<Play size={19}/>}
+            </button>
+          </div>
             {/* Перемотка музыки (Timeline scrubber) */}
             <div className="space-y-2 pt-2 border-t border-white/5 bg-black/40 p-3 rounded-xl border border-white/5">
               <div className="flex justify-between items-center text-xs">
                 <span className="font-semibold text-zinc-300 flex items-center gap-1.5">
-                  <Music className="w-3.5 h-3.5 text-cyan-400" /> Перемотка саундтрека:
+                  <Music className="w-3.5 h-3.5 text-cyan-400" /> Позиция трека
                 </span>
                 <span className="font-mono text-cyan-400 font-bold text-xs">
                   {formatTime(audioState.currentTime)} / {formatTime(audioState.duration)}
@@ -1125,7 +948,7 @@ function formatTime(sec) {
               </div>
               
               <input
-                type="range"
+                type="range" aria-label="Позиция трека"
                 min="0"
                 max={audioState.duration > 0 ? audioState.duration : 100}
                 step="0.5"
@@ -1186,7 +1009,7 @@ function formatTime(sec) {
             <div className="space-y-2 pt-1 border-t border-white/5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" /> Режим воспроизведения:
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" /> Воспроизведение
                 </span>
                 <span className="text-[10px] text-zinc-400 font-mono">
                   {audioState.playbackMode === 'repeat-one' && '🔂 Зациклен один трек'}
@@ -1228,7 +1051,7 @@ function formatTime(sec) {
                   )}
                 </button>
 
-                {/* 2. По кругу все треки */}
+                {/* 2. По кругу треки */}
                 <button
                   type="button"
                   onClick={() => audioManager.setPlaybackMode('repeat-all')}
@@ -1260,7 +1083,7 @@ function formatTime(sec) {
                   )}
                 </button>
 
-                {/* 3. В разнобой (Shuffle) */}
+                {/* 3. Вразнобой (Shuffle) */}
                 <button
                   type="button"
                   onClick={() => audioManager.setPlaybackMode('shuffle')}
@@ -1297,14 +1120,14 @@ function formatTime(sec) {
             {/* Выбор трека */}
             <div className="space-y-2 pt-1 border-t border-white/5">
               <span className="text-[11px] font-bold text-zinc-300 uppercase tracking-wider block">
-                Выбор саундтрека:
+                Список треков
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {AUDIO_TRACKS.map((t) => {
                   const isCurrent = audioState.currentTrackId === t.id;
                   return (
                     <button
-                      key={t.id}
+                      key={t.id} aria-pressed={isCurrent}
                       type="button"
                       onClick={() => {
                         if (audioManager.isMuted) audioManager.setMuted(false);
@@ -1334,12 +1157,20 @@ function formatTime(sec) {
                 })}
               </div>
             </div>
-          </div>
 
+        </section>}
+        {page==='chat' && <section className="prefs-page">
+          <Scene settings={settings}>
+            <div className="prefs-chat" style={{backgroundColor:panelColor}}>
+              <p style={{background:settings.gmBubbleBg,color:settings.gmBubbleText}}>Ведущий · Над ареной сгущается туман.</p>
+              <p style={{background:settings.opponentBubbleBg}}>Соперник · Создаю теневого клона.</p>
+              <p style={{background:settings.playerBubbleBg}}>Вы · Отступаю к реке.</p>
+            </div>
+          </Scene>
           {/* 6. ЦВЕТА СООБЩЕНИЙ В ЧАТЕ */}
           <div className="space-y-2.5 border-t border-white/10 pt-4">
             <label className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
-              <Palette className="w-4 h-4 text-amber-400" /> Цвета сообщений в боевом логе
+              <Palette className="w-4 h-4 text-amber-400" /> Цвета сообщений
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               
@@ -1348,7 +1179,7 @@ function formatTime(sec) {
                 <span className="text-[11px] text-zinc-300 block mb-1.5 font-semibold">Мой ход</span>
                 <div className="flex items-center gap-2">
                   <input
-                    type="color"
+                    type="color" aria-label="Мой ход"
                     value={settings.playerBubbleBg}
                     onChange={(e) => setSettings({ ...settings, playerBubbleBg: e.target.value })}
                     className="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-none"
@@ -1362,7 +1193,7 @@ function formatTime(sec) {
                 <span className="text-[11px] text-zinc-300 block mb-1.5 font-semibold">Ход противника</span>
                 <div className="flex items-center gap-2">
                   <input
-                    type="color"
+                    type="color" aria-label="Ход противника"
                     value={settings.opponentBubbleBg}
                     onChange={(e) => setSettings({ ...settings, opponentBubbleBg: e.target.value })}
                     className="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-none"
@@ -1373,10 +1204,10 @@ function formatTime(sec) {
 
               {/* ИИ Ведущий */}
               <div className="bg-zinc-900/70 p-3 rounded-xl border border-white/5">
-                <span className="text-[11px] text-zinc-300 block mb-1.5 font-semibold">ИИ Мастер</span>
+                <span className="text-[11px] text-zinc-300 block mb-1.5 font-semibold">Ведущий</span>
                 <div className="flex items-center gap-2">
                   <input
-                    type="color"
+                    type="color" aria-label="Ведущий"
                     value={settings.gmBubbleBg}
                     onChange={(e) => setSettings({ ...settings, gmBubbleBg: e.target.value })}
                     className="w-8 h-8 rounded-lg cursor-pointer bg-transparent border-none"
@@ -1388,37 +1219,131 @@ function formatTime(sec) {
             </div>
           </div>
 
-        </div>
+        </section>}
+        {page==='network' && <section className="prefs-page">
+          <div className="prefs-box space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-500/15 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
+                  <Globe className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-xs sm:text-sm font-bold text-blue-300 uppercase tracking-wide flex items-center gap-2">
+                    Сервер игры
+                  </h3>
+                  <p className="text-[11px] text-zinc-400 mt-0.5">
+                    При выборе сервера или применении адреса игра перезагрузится.
+                  </p>
+                </div>
+              </div>
 
-        {/* ФУТЕР */}
-        <div className="mt-4 flex flex-col sm:flex-row justify-between items-center gap-3 border-t border-white/10 pt-4 shrink-0">
-          <button
-            type="button"
-            onClick={handleResetAll}
-            className="flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 transition cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Сбросить всё по умолчанию
-          </button>
+              {/* Бейдж текущего активного адреса */}
+              <div className="prefs-address flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-900/40 border border-blue-500/40 text-[11px] font-mono text-blue-200">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>{effectiveBackendUrl.replace(/^https?:\/\//, '')}</span>
+              </div>
+            </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-            <button
-              type="button"
-              onClick={handleSaveAndClose}
-              className="w-full sm:w-auto rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 px-6 py-2.5 text-xs font-black text-zinc-950 shadow-lg shadow-amber-600/30 transition flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              {savedSuccess ? (
-                <>
-                  <Check className="w-4 h-4 text-zinc-950" />
-                  <span>Сохранено!</span>
-                </>
-              ) : (
-                <span>Сохранить настройки</span>
-              )}
-            </button>
+            {/* Быстрые пресеты серверов в 1 клик */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setServerUrlInput(OFFICIAL_ONLINE_SERVER);
+                  localStorage.setItem('naruto_server_ip', OFFICIAL_ONLINE_SERVER);
+                  setServerUrlSuccess(true);
+                  setTimeout(() => window.location.reload(), 600);
+                }}
+                className="px-3 py-2 rounded-xl bg-blue-600/25 hover:bg-blue-600/40 border border-blue-400/40 hover:border-blue-400 text-left transition flex items-center justify-between cursor-pointer group"
+              >
+                <div>
+                  <div className="text-xs font-bold text-blue-200 flex items-center gap-1.5">
+                    <span>🌐 Онлайн-сервер (Render)</span>
+                    <span className="text-[9px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.2 rounded-full">Основной</span>
+                  </div>
+                  <div className="text-[10px] text-zinc-400 font-mono mt-0.5 truncate">
+                    naruto-rpg-zn0h.onrender.com
+                  </div>
+                </div>
+                <Check className="w-4 h-4 text-blue-300 opacity-60 group-hover:opacity-100 transition" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setServerUrlInput(LOCAL_DEV_SERVER);
+                  localStorage.setItem('naruto_server_ip', LOCAL_DEV_SERVER);
+                  setServerUrlSuccess(true);
+                  setTimeout(() => window.location.reload(), 600);
+                }}
+                className="px-3 py-2 rounded-xl bg-zinc-800/40 hover:bg-zinc-800/80 border border-white/10 hover:border-zinc-500 text-left transition flex items-center justify-between cursor-pointer group"
+              >
+                <div>
+                  <div className="text-xs font-bold text-zinc-300 flex items-center gap-1.5">
+                    <span>💻 Локальный сервер хоста</span>
+                  </div>
+                  <div className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                    http://localhost:4000
+                  </div>
+                </div>
+                <Check className="w-4 h-4 text-zinc-400 opacity-60 group-hover:opacity-100 transition" />
+              </button>
+            </div>
+
+            {/* Ручной ввод адреса */}
+            <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <input
+                type="text" aria-label="Адрес сервера"
+                placeholder="https://naruto-rpg-zn0h.onrender.com или адрес сервера"
+                value={serverUrlInput}
+                onChange={(e) => setServerUrlInput(e.target.value)}
+                className="flex-1 bg-black/60 border border-white/10 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-blue-500/60 font-mono"
+              />
+              <button
+                type="button"
+                onClick={handleSaveServerUrl}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0 shadow-md"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Применить адрес</span>
+              </button>
+            </div>
+
+            {serverUrlSuccess && (
+              <div className="text-[11px] text-emerald-400 flex items-center gap-1 font-mono">
+                <CheckCircle2 className="w-3.5 h-3.5" /> Адрес сервера сохранён! Перезагрузка страницы...
+              </div>
+            )}
+
+            {/* Быстрое скачивание актуальной версии игры с сервера */}
+            <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] text-zinc-300">
+                Архив игры для друзей
+              </span>
+              <a
+                href={`${effectiveBackendUrl}/api/updates/download`}
+                download="Naruto_RPG_Игра_для_Друзей.zip"
+                target="_blank"
+                rel="noreferrer"
+                onClick={handleDownloadArchive}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-[11px] transition flex items-center gap-1.5 cursor-pointer shadow-md active:scale-95 disabled:opacity-50"
+              >
+                <Download className={`w-3.5 h-3.5 ${isDownloadingArchive ? 'animate-bounce' : ''}`} />
+                <span>{downloadArchiveSuccess ? 'Скачивание началось' : 'Скачать ZIP'}</span>
+              </a>
+            </div>
           </div>
-        </div>
 
+        </section>}
       </div>
-    </div>
+      <footer className="prefs-footer">
+        <button type="button" onClick={handleResetAll} title="Вернуть стандартный фон и цвета">
+          <RotateCcw size={15}/>Сбросить оформление
+        </button>
+        <button className="prefs-save" type="button" onClick={handleSaveAndClose} disabled={savedSuccess}>
+          <Check size={17}/>{savedSuccess?'Сохранено':'Сохранить'}
+        </button>
+      </footer>
+    </dialog>
   );
 }

@@ -58,93 +58,61 @@ export function getMissedPatchesText(count) {
 
 const STORAGE_KEY = 'naruto_shinobi_notifications';
 
-// Начальные письма по умолчанию для нового игрока
-const DEFAULT_NOTIFICATIONS = [
-  {
-    id: 'mail_update_110',
-    category: 'village', // 🔴 Вести деревни
-    title: 'Вести деревни: Вышло глобальное обновление v1.1.0 «Воля Огня»!',
-    sender: 'Канцелярия Скрытого Листа',
-    date: 'Сегодня',
-    timestamp: Date.now(),
-    read: false,
-    content: `Шиноби Деревни Скрытого Листа! Доступно новое крупное обновление игры v1.1.0.
+export const CLIENT_VERSION = DEFAULT_PATCH_HISTORY[0].version;
+const UPDATE_PATH = '/api/updates/download';
+const archiveName = 'Naruto_RPG_Windows.zip';
 
-Что обновилось в этом патче:
-• ⛩️ Таблица 100 рангов шиноби: добавлена полная роспись уровней от Студента Академии (1 ур.) до Бога Ниндзюцу (100 ур.) с высокодетализированными эмблемами и кандзи-печатями.
-• 📜 Почтовая служба Конохи: уведомления со свитком, приказами Хокаге, боевыми донесениями и вестями деревни.
-• 🎵 Плеер опенингов: добавлены режимы воспроизведения «Зациклить трек», «По кругу все» и «В разнобой (Shuffle)».
-• 📥 Автообновление игры: возможность скачать свежий ZIP-архив игры прямо из этого письма.`,
-    updateData: {
-      version: '1.2.0',
-      archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
-      downloadUrl: '/api/updates/download',
-      fileSize: '201 MB',
-      size: '201 MB'
-    }
-  },
-  {
-    id: 'mail_hokage_genin',
-    category: 'hokage', // 🟢 Приказ Хокаге
-    title: 'Приказ Хокаге: Присвоение звания и приветствие защитника Листа',
-    sender: 'Совет Старейшин & Третий Хокаге',
-    date: 'Сегодня',
-    timestamp: Date.now() - 3600000,
-    read: false,
-    content: `Именем Совета Конохи и волей Третьего Хокаге!
+function readLocal(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
 
-Совет Конохи официально присвоил вам статус Защитника Деревни Скрытого Листа. Ваш начальный ранг — Генин (Ур. 1). 
-Сражайтесь на Боевой Арене, изучайте 248 техник шиноби, одерживайте победы над соперниками в PvP дуэлях 1v1 и 2v2 и докажите Совету право носить жилет Чунина и звание Джонина!`
-  },
-  {
-    id: 'mail_battle_report_first',
-    category: 'battle', // 🟡 Боевые донесения
-    title: 'Боевое донесение: Рапорт о боевом спарринге на Полигоне №7',
-    sender: 'Штаб Тактического Анализа Конохи',
-    date: 'Сегодня',
-    timestamp: Date.now() - 7200000,
-    read: false,
-    content: `Рапорт наблюдателя штаба:
-• Локация: Тренировочный полигон №7 Скрытого Листа.
-• Итог: Успешное выполнение боевой задачи, отработка печатей и стихийных связок.
-• Результат: Зачёт по боевой подготовке шиноби.
-• Замечания Мастера: отличная концентрация чакры и молниеносная реакция при контратаках.`
-  }
-];
-
-class NotificationManager {
+// Письма и отметки удаления сохраняются вместе. Пустая папка — допустимое состояние.
+export class NotificationManager {
   constructor() {
     this.listeners = new Set();
-    this.notifications = this.loadNotifications();
+    this.setAccount(null);
   }
 
-  loadNotifications() {
-    try {
-      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed;
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('[NotificationManager] Error reading storage:', e);
+  setAccount(email) {
+    const suffix = String(email || '').trim().toLowerCase() || 'guest';
+    const key = STORAGE_KEY + ':v2:' + suffix;
+    if (this.key === key) return;
+    this.key = key;
+    const saved = readLocal(key, null);
+    // Старый общий ящик перенесём только к прежнему владельцу.
+    const ownerKey = STORAGE_KEY + ':legacy-user';
+    const owner = readLocal(ownerKey, null) || String(readLocal('naruto_user_profile', null)?.email || 'guest').toLowerCase();
+    const legacy = suffix === owner && !saved ? readLocal(STORAGE_KEY, []) : [];
+    if (legacy.length) {
+      try { localStorage.setItem(ownerKey, JSON.stringify(owner)); } catch {}
     }
-    // Если пусто — сохраняем начальные
-    this.saveNotifications(DEFAULT_NOTIFICATIONS);
-    return DEFAULT_NOTIFICATIONS;
+    const source = saved?.messages ?? legacy;
+    this.deleted = new Set(Array.isArray(saved?.deleted) ? saved.deleted : []);
+    this.seen = saved?.seen || null;
+    this.notifications = [];
+    const keys = new Set();
+    for (const item of Array.isArray(source) ? source : []) {
+      if (!item?.id || item.id === 'mail_update_110' || item.id === 'mail_battle_report_first') continue;
+      const version = item.updateData?.version;
+      const identity = version ? 'update:' + cleanVersion(version) : item.id;
+      if (keys.has(identity) || this.deleted.has(identity)) continue;
+      keys.add(identity);
+      this.notifications.push(version && compareSemver(version, CLIENT_VERSION) <= 0 ? {...item, read: true} : item);
+    }
+    this.latestPackage = null;
+    this.highestVersion = saved?.highestVersion || CLIENT_VERSION;
+    this.save();
   }
 
-  saveNotifications(list) {
+  save() {
     try {
-      if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-      }
-    } catch (e) {
-      console.warn('[NotificationManager] Error saving storage:', e);
-    }
+      localStorage.setItem(this.key, JSON.stringify({
+        messages: this.notifications, deleted: [...this.deleted], seen: this.seen, highestVersion: this.highestVersion
+      }));
+      this.storageError = false;
+    } catch { this.storageError = true; }
+    this.listeners.forEach(cb => cb(this.notifications));
   }
 
   subscribe(cb) {
@@ -152,78 +120,95 @@ class NotificationManager {
     return () => this.listeners.delete(cb);
   }
 
-  notify() {
-    this.listeners.forEach(cb => cb(this.notifications));
+  getAll() { return this.notifications; }
+  getUnreadCount() { return this.notifications.filter(n => !n.read).length; }
+  getLastSeenVersion() { return this.seen; }
+  isVersionNewerThanLastSeen(version) {
+    return compareSemver(version, CLIENT_VERSION) > 0 && compareSemver(version, this.seen) > 0;
+  }
+  setLastSeenVersion(version) {
+    if (!this.isVersionNewerThanLastSeen(version)) return;
+    this.seen = cleanVersion(version);
+    this.save();
   }
 
-  getAll() {
-    return this.notifications;
-  }
-
-  getUnreadCount() {
-    return this.notifications.filter(n => !n.read).length;
-  }
-
-  markAsRead(id) {
-    let changed = false;
-    this.notifications = this.notifications.map(n => {
-      if (n.id === id && !n.read) {
-        changed = true;
-        return { ...n, read: true };
-      }
-      return n;
+  markReadWhere(predicate) {
+    this.notifications = this.notifications.map(item => {
+      if (!predicate(item)) return item;
+      const version = item.updateData?.version;
+      if (version && this.isVersionNewerThanLastSeen(version)) this.seen = cleanVersion(version);
+      return item.read ? item : { ...item, read: true };
     });
-    if (changed) {
-      this.saveNotifications(this.notifications);
-      this.notify();
-    }
+    this.save();
   }
-
-  markAllAsRead() {
-    this.notifications = this.notifications.map(n => ({ ...n, read: true }));
-    this.saveNotifications(this.notifications);
-    this.notify();
-  }
+  markAsRead(id) { this.markReadWhere(item => item.id === id); }
+  markAllAsRead() { this.markReadWhere(() => true); }
+  markAllUpdatesAsRead() { this.markReadWhere(item => !!item.updateData); }
 
   deleteNotification(id) {
+    const item = this.notifications.find(n => n.id === id);
+    if (!item) return;
+    if (item.updateData?.version) {
+      const version = cleanVersion(item.updateData.version);
+      this.deleted.add('update:' + version);
+      if (this.isVersionNewerThanLastSeen(version)) this.seen = version;
+    }
+    this.deleted.add(item.id);
     this.notifications = this.notifications.filter(n => n.id !== id);
-    this.saveNotifications(this.notifications);
-    this.notify();
+    this.save();
   }
 
   clearAll() {
+    for (const item of this.notifications) {
+      this.deleted.add(item.id);
+      if (item.updateData?.version) this.deleted.add('update:' + cleanVersion(item.updateData.version));
+    }
     this.notifications = [];
-    this.saveNotifications(this.notifications);
-    this.notify();
+    this.save();
   }
 
-  // Добавить новое уведомление
-  addNotification({ category, title, sender, content, updateData = null, clanInviteData = null }) {
-    const newMail = {
-      id: 'mail_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now(),
+  addNotification({ id, category, title, sender, content, timestamp, announcementTime, updateData = null, clanInviteData = null }) {
+    if (id && (this.deleted.has(id) || this.notifications.some(n => n.id === id))) return null;
+    const mail = {
+      id: id || 'mail_' + Math.random().toString(36).slice(2) + '_' + Date.now(),
       category: category || 'village',
       title: title || 'Новое сообщение',
       sender: sender || 'Почтовая служба Конохи',
-      date: 'Сегодня, ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      timestamp: Date.now(),
+      timestamp: Number(timestamp) || Date.now(),
       read: false,
       content: content || '',
-      updateData: updateData || null,
-      clanInviteData: clanInviteData || null
+      updateData, clanInviteData, announcementTime
     };
+    this.notifications = [mail, ...this.notifications].sort((a, b) => b.timestamp - a.timestamp);
+    this.save();
+    return mail;
+  }
 
-    this.notifications = [newMail, ...this.notifications];
-    this.saveNotifications(this.notifications);
-    this.notify();
-    return newMail;
+  addSystemNotice({title, body}) {
+    return this.addNotification({category: 'system', title, content: body});
+  }
+
+  addClanInvitationNotification(invite) {
+    if (!invite?.clanId) return null;
+    return this.addNotification({
+      id: invite.id, category: 'clan', title: 'Приглашение в клан «' + invite.clanName + '»',
+      sender: invite.fromName, content: 'Вас приглашают вступить в клан. Выберите ответ ниже.',
+      clanInviteData: invite
+    });
+  }
+
+  receiveAnnouncement(ann) {
+    if (!ann?.id || !ann.title || !ann.content) return null;
+    if (ann.updateData?.version) {
+      return this.addGameUpdateNotification({...ann.updateData, announcement: ann});
+    }
+    return this.addNotification(ann);
   }
 
   // Быстрый метод: добавить боевое донесение
-  addBattleReport({ opponentName, resultText, isPvp = true, isWinner = false, roundCount = 1, level, rankTitle, xpGain, totalXp }) {
-    const xpStr = (isPvp && xpGain > 0) ? `• Начислено опыта: +${xpGain} XP\n` : '';
-    const progressNote = isPvp 
-      ? (isWinner ? `• Прогресс шиноби: Зачислена победа в послужной список! Текущий уровень: ${level || 1} (${rankTitle || 'Генин'}).` : `• Прогресс шиноби: Боевой опыт получен. Уровень: ${level || 1} (${rankTitle || 'Генин'}).`)
-      : '• Примечание: Тренировочный бой на полигоне с ИИ. Опыт XP и уровни шиноби повышаются строго за сражения с живыми игроками.';
+  addBattleReport({opponentName,resultText,isPvp=true,roundCount=1,level,rankTitle,xpGain,mmr,mmrDelta}) {
+    const xpStr='• Получено +'+(xpGain ?? 0)+' XP';
+    const progressNote='• Ур. '+level+' · '+rankTitle+(isPvp?' · '+(mmr ?? 1000)+' MMR ('+(mmrDelta>0?'+':'')+(mmrDelta ?? 0)+')':' · Лимит тренировок 500 XP в сутки');
 
     const battleTypeStr = isPvp ? 'PvP Сражение шиноби' : 'Тренировочный бой с ИИ';
 
@@ -269,365 +254,93 @@ ${xpStr ? xpStr + '\n' : ''}${progressNote}
     });
   }
 
-  // Получить сохранённую версию, которую игрок уже просмотрел / скачал
-  getLastSeenVersion() {
-    try {
-      if (typeof localStorage !== 'undefined') {
-        return localStorage.getItem(LAST_SEEN_VERSION_KEY) || null;
-      }
-    } catch (e) {
-      console.warn('[NotificationManager] Error reading last seen version:', e);
-    }
-    return null;
-  }
-
-  // Обновить naruto_last_seen_version при скрытии или скачивании обновления
-  setLastSeenVersion(version) {
-    if (!version) return;
-    const clean = cleanVersion(version);
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const current = this.getLastSeenVersion();
-        if (!current || compareSemver(clean, current) >= 0) {
-          localStorage.setItem(LAST_SEEN_VERSION_KEY, clean);
-        }
-      }
-    } catch (e) {
-      console.warn('[NotificationManager] Error saving last seen version:', e);
-    }
-    this.notify();
-  }
-
-  // Проверка: является ли версия более новой, чем просмотренная игроком
-  isVersionNewerThanLastSeen(version) {
-    if (!version) return false;
-    const lastSeen = this.getLastSeenVersion();
-    if (!lastSeen) return true;
-    return compareSemver(version, lastSeen) > 0;
-  }
-
-  // Проверка: есть ли непрочитанное обновление игры (учитывает naruto_last_seen_version)
-  hasUnreadUpdate() {
-    return this.notifications.some(n => {
-      if (n.read) return false;
-      const isUp = !!n.updateData || n.id?.startsWith('mail_update') || n.id === 'master_game_update_scroll';
-      if (!isUp) return false;
-      const ver = n.updateData?.version || extractVersionFromText(n.title);
-      if (ver) {
-        return this.isVersionNewerThanLastSeen(ver);
-      }
-      return true;
-    });
-  }
-
-  // Отметить все обновления игры как прочитанные
-  markAllUpdatesAsRead() {
-    let changed = false;
-    this.notifications = this.notifications.map(n => {
-      const isUp = !!n.updateData || n.id?.startsWith('mail_update') || n.id === 'master_game_update_scroll';
-      if (isUp && !n.read) {
-        changed = true;
-        return { ...n, read: true };
-      }
-      return n;
-    });
-    if (changed) {
-      this.saveNotifications(this.notifications);
-      this.notify();
-    }
-  }
-
-  // Получить самое свежее доступное обновление с учётом семантических версий
   getLatestUpdate() {
-    let latest = null;
-    this.notifications.forEach(n => {
-      if (n.updateData && n.updateData.version) {
-        if (!latest || compareSemver(n.updateData.version, latest.updateData.version) > 0) {
-          latest = n;
-        }
-      }
-    });
-    return latest;
+    return this.notifications.filter(n => n.updateData?.version)
+      .sort((a, b) => compareSemver(b.updateData.version, a.updateData.version))[0] || null;
   }
 
-  /**
-   * computeCumulativeUpdateNotice
-   * Вычисляет единый плавающий баннер для САМОЙ СВЕЖЕЙ версии,
-   * исключая множественные всплывающие окна ('не клацать каждое по очереди')
-   * и кумулятивно рассчитывая количество пропущенных патчей.
-   */
-  computeCumulativeUpdateNotice(incomingUpdate = null) {
-    const lastSeen = this.getLastSeenVersion();
-    const versionMap = new Map();
+  hasUnreadUpdate() { return !!this.computeCumulativeUpdateNotice(); }
 
-    // 1. Из реестра патчей
-    if (Array.isArray(DEFAULT_PATCH_HISTORY)) {
-      DEFAULT_PATCH_HISTORY.forEach(p => {
-        const ver = cleanVersion(p.version);
-        versionMap.set(ver, {
-          version: ver,
-          title: p.title,
-          archiveName: p.archiveName || 'Naruto_RPG_Игра_для_Друзей.zip',
-          downloadUrl: p.downloadUrl || '/Naruto_RPG_Игра_для_Друзей.zip',
-          size: p.size || '201 MB',
-          changelog: p.highlights || p.changelog || []
-        });
-      });
+  computeCumulativeUpdateNotice() {
+    const mail = this.getLatestUpdate();
+    if (!mail || mail.read || !this.isVersionNewerThanLastSeen(mail.updateData.version)) return null;
+    const patch = this.latestPackage;
+    if (!patch || patch.version !== mail.updateData.version) return null;
+    return {...patch, title: mail.title, mailId: mail.id};
+  }
+
+  addGameUpdateNotification(data = {}) {
+    if (!/^v?\d+\.\d+\.\d+$/.test(data.version)) return null;
+    const version = cleanVersion(data.version);
+    const ann = data.announcement;
+    if (compareSemver(version, this.highestVersion) < 0) return null;
+    if (data.available !== false) this.highestVersion = version;
+    // Объявление может прийти раньше метаданных файла. Только текущий ответ сервера разрешает загрузку.
+    if (!ann) {
+      this.latestPackage = data.available === false ? null : {
+        version, downloadUrl: UPDATE_PATH, archiveName,
+        size: data.sizeMb || data.size || '', missedCount: data.missedCount || 1
+      };
     }
-
-    // 2. Из писем в Почте Конохи
-    this.notifications.forEach(n => {
-      let ver = null;
-      if (n.updateData && n.updateData.version) {
-        ver = cleanVersion(n.updateData.version);
-      } else {
-        ver = extractVersionFromText(n.title) || extractVersionFromText(n.content);
-      }
-      if (ver) {
-        const prev = versionMap.get(ver) || {};
-        versionMap.set(ver, {
-          ...prev,
-          version: ver,
-          title: n.title || prev.title,
-          archiveName: n.updateData?.archiveName || prev.archiveName || 'Naruto_RPG_Игра_для_Друзей.zip',
-          downloadUrl: n.updateData?.downloadUrl || prev.downloadUrl || '/Naruto_RPG_Игра_для_Друзей.zip',
-          size: n.updateData?.size || n.updateData?.sizeMb || prev.size || '201 MB',
-          mailId: n.id || prev.mailId
-        });
-      }
-    });
-
-    // 3. Из входящего обновления (сокет или REST)
-    if (incomingUpdate) {
-      const inVer = incomingUpdate.version
-        ? cleanVersion(incomingUpdate.version)
-        : extractVersionFromText(incomingUpdate.title || incomingUpdate.content);
-      if (inVer) {
-        const prev = versionMap.get(inVer) || {};
-        versionMap.set(inVer, {
-          ...prev,
-          version: inVer,
-          title: incomingUpdate.title || prev.title,
-          archiveName: incomingUpdate.archiveName || prev.archiveName || 'Naruto_RPG_Игра_для_Друзей.zip',
-          downloadUrl: incomingUpdate.downloadUrl || prev.downloadUrl || '/Naruto_RPG_Игра_для_Друзей.zip',
-          size: incomingUpdate.sizeMb || incomingUpdate.size || prev.size || '201 MB',
-          mailId: incomingUpdate.mailId || prev.mailId,
-          missedCount: incomingUpdate.missedCount || incomingUpdate.missedUpdates || null,
-          changelog: incomingUpdate.changelog || prev.changelog
-        });
-      }
-    }
-
-    if (versionMap.size === 0) return null;
-
-    // Сортировка версий по возрастанию
-    const allVersions = Array.from(versionMap.keys()).sort(compareSemver);
-    const latestVersion = allVersions[allVersions.length - 1];
-
-    // Если игрок уже видел или закрыл эту версию — НЕ показываем повторно!
-    if (lastSeen && compareSemver(latestVersion, lastSeen) <= 0) {
+    if (data.available === false || compareSemver(version, CLIENT_VERSION) <= 0 ||
+        this.deleted.has('update:' + version)) {
+      if (!ann) this.listeners.forEach(cb => cb(this.notifications));
       return null;
     }
 
-    // Подсчет пропущенных версий между lastSeen и latestVersion
-    const baseline = lastSeen || '1.0.0';
-    const missedVersions = allVersions.filter(v => 
-      compareSemver(v, baseline) > 0 && compareSemver(v, latestVersion) <= 0
-    );
-
-    let missedCount = missedVersions.length;
-
-    // Если входящий payload явно содержит количество пропущенных патчей:
-    const explicitCount = incomingUpdate?.missedCount || incomingUpdate?.missedUpdates || incomingUpdate?.patchCount;
-    if (typeof explicitCount === 'number' && explicitCount > missedCount) {
-      missedCount = explicitCount;
+    const existing = this.notifications.find(n => n.updateData?.version && cleanVersion(n.updateData.version) === version);
+    const changelog = Array.isArray(data.changelog) ? data.changelog.map(c => '• ' + c).join('\n') : data.changelog;
+    const updateData = { version, archiveName, downloadUrl: UPDATE_PATH, size: data.sizeMb || data.size || '' };
+    if (existing) {
+      // Повторные ответы REST и Socket.IO не сбрасывают прочтение и текст автора.
+      this.notifications = this.notifications.map(n => n !== existing ? n : {
+        ...n,
+        ...(ann && (!n.announcementTime || n.announcementTime < ann.timestamp) ? {
+          content: ann.content, title: ann.title, sender: ann.sender, announcementTime: ann.timestamp
+        } : {}),
+        updateData
+      });
+      this.save();
+      return null;
     }
 
-    // Подстраховка по разнице версий (например, с 1.0.0 до 1.3.0 = 3 патча)
-    const pBase = parseSemver(baseline);
-    const pLat = parseSemver(latestVersion);
-    if (pBase[0] === pLat[0]) {
-      const semverDiff = (pLat[1] - pBase[1]) * 10 + (pLat[2] - pBase[2]);
-      if (semverDiff > missedCount) {
-        missedCount = Math.max(missedCount, semverDiff);
-      }
-    }
-
-    const latestData = versionMap.get(latestVersion);
-    const missedUpdatesText = missedCount > 1 ? getMissedPatchesText(missedCount) : null;
-
-    return {
-      version: latestVersion,
-      title: latestData?.title || `Вышло свежее обновление v${latestVersion}!`,
-      archiveName: latestData?.archiveName || 'Naruto_RPG_Игра_для_Друзей.zip',
-      downloadUrl: latestData?.downloadUrl || '/Naruto_RPG_Игра_для_Друзей.zip',
-      size: latestData?.size || '201 MB',
-      sizeMb: latestData?.size || '201 MB',
-      mailId: latestData?.mailId || null,
-      missedCount,
-      missedUpdatesText,
-      changelog: latestData?.changelog || []
-    };
-  }
-
-  // Добавить или обновить письмо с пакетом обновления игры
-  addGameUpdateNotification({
-    version = '1.2.0',
-    archiveName = 'Naruto_RPG_Игра_для_Друзей.zip',
-    downloadUrl = '/api/updates/download',
-    size = '201 MB',
-    fileSize = null,
-    changelog = '',
-    title = '',
-    content = '',
-    sender = ''
-  } = {}) {
-    const finalSize = size || fileSize || '201 MB';
-    const existingIndex = this.notifications.findIndex(n => n.updateData && n.updateData.version === version);
-    if (existingIndex !== -1) {
-      // Preserve read state if player already read or dismissed this update version
-      this.notifications[existingIndex].updateData = {
-        version,
-        archiveName,
-        downloadUrl,
-        size: finalSize,
-        fileSize: finalSize
-      };
-      this.saveNotifications(this.notifications);
-      this.notify();
-      return this.notifications[existingIndex];
-    }
-
-    const defaultContent = changelog || `Шиноби Деревни Скрытого Листа! Доступно новое официальное обновление игры v${version}.
-
-Что включено в этот релиз:
-• ⛩️ Фотореалистичные 3D CGI-рамки шиноби (MLBB) с кристаллами и аурами.
-• 🔮 3D-сферы Додзюцу со слежением за курсором мыши в реальном времени.
-• ⚔️ Балансировка 248 техник шиноби и тактического боевого движка.
-• 📦 Портативный ZIP-архив с автономным исполняемым файлом NarutoRPG.exe для игры с друзьями!`;
-
+    // Старые версии остаются в архиве. Для каждого релиза показываем одно письмо.
+    this.notifications = this.notifications.map(n => n.updateData ? {...n, read: true} : n);
     return this.addNotification({
-      category: 'village',
-      title: title || `Вести деревни: Доступно официальное обновление игры v${version}!`,
-      sender: sender || 'Канцелярия Скрытого Листа & Создатель',
-      content: content || defaultContent,
-      updateData: {
-        version,
-        archiveName,
-        downloadUrl,
-        size: finalSize,
-        fileSize: finalSize
-      }
+      id: 'update:' + version,
+      category: 'system',
+      title: ann?.title || data.title || 'Обновление игры v' + version,
+      sender: ann?.sender || 'Канцелярия Конохи',
+      content: ann?.content || data.content || changelog || 'Доступна новая версия игры.',
+      timestamp: ann?.timestamp, announcementTime: ann?.timestamp,
+      updateData
     });
   }
 }
 
 export const notificationManager = new NotificationManager();
 
-/**
- * downloadGameArchive
- * Высокопроизводительное скачивание 201MB ZIP-архива обновления игры.
- * - Чистый Direct Anchor Stream (напрямую на диск, 0 MB нагрузки на ОЗУ, нативный прогресс, HTTP Range 206)
- * - Динамическое разрешение backendUrl для Electron (`file:///`) и браузеров
- * - Каскадные фоллбеки: Direct Anchor -> Blob -> Electron Shell -> window.open
- */
-export async function downloadGameArchive({ 
-  downloadUrl = '/api/updates/download', 
-  archiveName = 'Naruto_RPG_Игра_для_Друзей.zip', 
-  backendUrl = '',
-  preferBlob = false
-} = {}) {
-  const filename = archiveName || 'Naruto_RPG_Игра_для_Друзей.zip';
-  let targetUrl = downloadUrl || '/api/updates/download';
-
-  // Разрешаем абсолютный URL для Electron (file:///) и внешнего клиента
-  if (!targetUrl.startsWith('http://') && !targetUrl.startsWith('https://') && !targetUrl.startsWith('blob:')) {
-    let base = (backendUrl || '').trim();
-    if (!base && typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem('naruto_server_ip');
-        if (stored && stored.trim()) {
-          const s = stored.trim();
-          base = s.startsWith('http') ? s : `http://${s}:4000`;
-        }
-      } catch {}
-      if (!base && window.location) {
-        if (window.location.protocol !== 'file:' && window.location.origin && window.location.origin !== 'null') {
-          base = window.location.origin;
-        }
-      }
-    }
-    if (!base) {
-      base = getBackendUrl() || OFFICIAL_ONLINE_SERVER;
-    }
-    const cleanPath = targetUrl.startsWith('/') ? targetUrl : `/${targetUrl}`;
-    targetUrl = `${base.replace(/\/+$/, '')}${cleanPath}`;
+// Сервер выбирает актуальный архив. Ссылка внутри старого письма не должна менять адрес загрузки.
+export async function downloadGameArchive({backendUrl, version} = {}) {
+  const base = (backendUrl || getBackendUrl() || OFFICIAL_ONLINE_SERVER).replace(/\/+$/, '');
+  const target = new URL(UPDATE_PATH, base);
+  if (!['http:', 'https:'].includes(target.protocol)) throw new Error('Недопустимый адрес сервера.');
+  if (version) target.searchParams.set('version', cleanVersion(version));
+  const res = await fetch(target, { method: 'HEAD', cache: 'no-store' });
+  if (res.status === 409) throw new Error('Версия пакета изменилась. Обновите список патчей.');
+  if (!res.ok || !res.headers.get('content-type')?.includes('zip')) {
+    throw new Error('Архив пока недоступен. Повторите попытку позже.');
   }
-
-  console.log('[downloadGameArchive] Запуск потокового скачивания обновления:', { targetUrl, filename, preferBlob });
-
-  // 1. DIRECT ANCHOR STREAM (Основной метод для архива 201MB)
-  // Потоковая передача напрямую на диск через браузерный / Electron загрузчик
-  // с поддержкой HTTP Range 206 (докачка при сбое), нулевой нагрузкой на ОЗУ (0 MB RAM)
-  // и встроенным системным индикатором прогресса.
-  if (!preferBlob) {
-    try {
-      const link = document.createElement('a');
-      link.href = targetUrl;
-      link.download = filename;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      return { success: true, method: 'direct_anchor', url: targetUrl };
-    } catch (err) {
-      console.warn('[downloadGameArchive] Direct anchor stream failed, falling back:', err);
-    }
+  if (window.electronAPI?.downloadPatch) {
+    const result = await window.electronAPI.downloadPatch(target.href);
+    if (result?.canceled) return { canceled: true };
+    return { success: true, method: 'electron', url: target.href };
   }
-
-  // 2. Fallback: Blob-скачивание (используется только если direct anchor заблокирован или при preferBlob)
-  try {
-    const res = await fetch(targetUrl);
-    if (res.ok) {
-      const blob = await res.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      const timer = setTimeout(() => {
-        try { window.URL.revokeObjectURL(blobUrl); } catch (e) {}
-      }, 30000);
-      if (timer && typeof timer.unref === 'function') timer.unref();
-      return { success: true, method: 'blob', url: targetUrl };
-    } else {
-      console.warn('[downloadGameArchive] Fetch status not ok:', res.status);
-    }
-  } catch (err) {
-    console.warn('[downloadGameArchive] Fetch blob failed, falling back to window.open / shell:', err);
-  }
-
-  // 3. Fallback: Electron shell.openExternal (если запущен в десктопном приложении)
-  if (typeof window !== 'undefined' && window.electronAPI && typeof window.electronAPI.openExternal === 'function') {
-    try {
-      await window.electronAPI.openExternal(targetUrl);
-      return { success: true, method: 'electron_open_external', url: targetUrl };
-    } catch (err) {
-      console.warn('[downloadGameArchive] electronAPI.openExternal failed:', err);
-    }
-  }
-
-  // 4. Fallback: window.open
-  try {
-    if (typeof window !== 'undefined') {
-      window.open(targetUrl, '_blank');
-      return { success: true, method: 'window_open', url: targetUrl };
-    }
-  } catch (err) {
-    console.error('[downloadGameArchive] All download strategies failed:', err);
-    throw err;
-  }
+  const link = document.createElement('a');
+  link.href = target.href;
+  link.download = archiveName;
+  link.rel = 'noopener noreferrer';
+  document.body.appendChild(link);
+  try { link.click(); } finally { link.remove(); }
+  return { success: true, method: 'direct_anchor', url: target.href };
 }

@@ -1,3 +1,6 @@
+import {Appearance,readLook} from './components/Finale';
+import {rankCaption} from './data/shinobiRanksData';
+import BattleArena from './components/BattleArena';
 import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { 
@@ -7,15 +10,18 @@ import {
   ArrowRightLeft, ShieldAlert, UserPlus, Users2, BookOpen, Lock, Unlock, Trophy, X, Download,
   ArrowDownToLine, CheckCircle2, Scroll
 } from 'lucide-react';
+import './lobby.css';
+import TitleMedal, {RankInsignia} from './components/TitleMedal';
+import {Pencil, Shuffle} from 'lucide-react';
 import TopMenu from './components/TopMenu';
 import SettingsModal, { initTheme, applyTheme } from './components/SettingsModal';
 import RulesModal from './components/RulesModal';
+import { editLoadout } from './utils/techniques';
 import JutsuBookModal from './components/JutsuBookModal';
 import MyArsenalModal from './components/MyArsenalModal';
 import SecretProfileDrawer from './components/SecretProfileDrawer';
 import CharacterCreatorModal from './components/CharacterCreatorModal';
 import BattleChronicleModal from './components/BattleChronicleModal';
-import AiModelModal from './components/AiModelModal';
 import ShinobiRanksModal from './components/ShinobiRanksModal';
 import ShinobiMailModal from './components/ShinobiMailModal';
 import TitlesModal from './components/TitlesModal';
@@ -29,10 +35,10 @@ import DeveloperCorridorModal from './components/DeveloperCorridorModal';
 import { getPlayerFrameById, isDeveloperAccount } from './data/playerFramesData';
 import { Frame3D } from './components/common/Artifact3D';
 import { TITLES_DATA } from './data/titlesData';
-import NarrativeRenderer from './components/NarrativeRenderer';
+
 import defaultJutsuData from './data/jutsuData.json';
 import { audioManager, AUDIO_TRACKS } from './utils/audioManager';
-import { notificationManager, downloadGameArchive, cleanVersion, compareSemver, extractVersionFromText } from './utils/notificationManager';
+import { notificationManager, downloadGameArchive, CLIENT_VERSION } from './utils/notificationManager';
 import { OFFICIAL_ONLINE_SERVER, getBackendUrl, BACKEND_URL } from './utils/config';
 import { getVoiceForJutsu } from './data/jutsuVoiceData';
 
@@ -87,6 +93,24 @@ export const CANONICAL_BOTS = [
   }
 ];
 
+// Two crossed kunai and a training mask. The outer rings share the colour of the mode.
+function ModeCrest({training = false}) {
+  return <img className="mode-crest" draggable={false} alt=""
+    src={training ? './insignia/mode-training.png' : './insignia/mode-duel.png'} />;
+}
+
+const trainingCrests = {
+  sasuke: ['uchiha', '#ac98fe'], itachi: ['anbu','#ff8178'], minato: ['hokage','#ffd477'],
+  naruto: ['uzumaki','#ffa663'], kakashi: ['hatake','#91ccff'], random: [null,'#74e2cb']
+};
+
+function TrainingCrest({id}) {
+  const [emblem, color] = trainingCrests[id];
+  return <span className="dojo-crest" style={{'--crest':color}} aria-hidden="true">
+    {emblem ? <img src={`./clans/emblem_${emblem}_mlbb.png`} alt="" /> : <Shuffle/>}
+  </span>;
+}
+
 export const ROOM_PREFIXES = ['KONOHA', 'CHIDORI', 'SHINOBI', 'RASENGAN', 'AMATERASU', 'HOKAGE', 'RAIKIRI', 'SUSANOO'];
 export const generateRandomRoomCode = () => {
   const prefix = ROOM_PREFIXES[Math.floor(Math.random() * ROOM_PREFIXES.length)];
@@ -96,6 +120,8 @@ export const generateRandomRoomCode = () => {
 
 // Backend URL configured from single source of truth (client/src/utils/config.js)
 export default function App() {
+  const [showLook,setShowLook]=useState(false);
+  const [scene,setScene]=useState(null);
   const [socket, setSocket] = useState(null);
   
   // Комната и статус (с поддержкой URL параметра ?room=...)
@@ -105,8 +131,9 @@ export default function App() {
       const r = params.get('room');
       if (r && r.trim()) return r.trim().toUpperCase();
     }
-    return 'KONOHA-777';
+    return sessionStorage.getItem('arena_room') || generateRandomRoomCode();
   });
+  useEffect(() => { sessionStorage.setItem('arena_room', roomId); }, [roomId]);
   // Режим битвы: '1v1' | '2v2'
   const [battleMode, setBattleMode] = useState('1v1');
   const [maxPlayers, setMaxPlayers] = useState(2);
@@ -129,6 +156,7 @@ export default function App() {
   });
 
   // Уникальный ID шиноби в браузере (гарантирует сохранение слота и карточки при F5)
+  const [scores,setScores]=useState([]);
   const [playerId] = useState(() => {
     let id = localStorage.getItem('naruto_player_id');
     if (!id) {
@@ -139,19 +167,13 @@ export default function App() {
   });
   // 9. Ввод имени персонажа: сохраняем и читаем из localStorage (по умолчанию Вова и Кирилл)
   const [playerName, setPlayerName] = useState(() => {
-    return localStorage.getItem('naruto_player_name') || 'Кирилл';
+    return localStorage.getItem('naruto_player_name') || 'Шиноби ' + playerId.slice(-4).toUpperCase();
   });
-  const [isAiModelOpen, setIsAiModelOpen] = useState(false);
   const [isDeveloperCorridorOpen, setIsDeveloperCorridorOpen] = useState(false);
   const [isCorridorActive, setIsCorridorActive] = useState(false);
   const [corridorHost, setCorridorHost] = useState(null);
-  const [aiThinkingMode, setAiThinkingMode] = useState(() => {
-    return localStorage.getItem('naruto_ai_thinking_mode') || 'deep';
-  });
-  const [aiThinkingStage, setAiThinkingStage] = useState({ isThinking: false, stage: 1, text: '', progress: 0 });
-  const [activeModel, setActiveModel] = useState(() => {
-    return localStorage.getItem('naruto_active_model') || 'gemini-3.8-flash';
-  });
+  const [corridorState, setCorridorState] = useState('off');
+  const [aiThinkingStage, setAiThinkingStage] = useState({ isThinking: false });
   const [currentAccount, setCurrentAccount] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('naruto_google_accounts') || '[]');
@@ -170,7 +192,7 @@ export default function App() {
       currentWinsInLevel: 0,
       winsRequiredForNextLevel: 1,
       progressPercent: 0,
-      rank: { title: 'Генин', stage: 'Начальная', symbol: '忍', icon: '🥋', color: '#94a3b8' },
+      rank: { title: 'Студент Академии Ниндзя', stage: 'Академия', symbol: '学', icon: '🎓', color: '#94a3b8' },
       stats: {
         pvp: { battlesPlayed: 0, battlesWon: 0, battlesLost: 0, winrate: 0 },
         ai: { battlesPlayed: 0, battlesWon: 0, battlesLost: 0, winrate: 0 }
@@ -197,6 +219,7 @@ export default function App() {
   });
 
   // Секретный профиль (выдается сервером только при старте дуэли)
+  const [botsOnly,setBotsOnly] = useState(false);
   const [profile, setProfile] = useState(() => {
     try {
       const savedStatus = localStorage.getItem('naruto_room_status');
@@ -251,6 +274,14 @@ export default function App() {
   // Модальные окна
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isRulesOpen, setIsRulesOpen] = useState(false);
+  const [catalog, setCatalog] = useState(defaultJutsuData);
+  const profileQueue = useRef(Promise.resolve());
+  const syncLoadout = (email, next) => {
+    const body = JSON.stringify({ email, selectedJutsuIds: next, sessionToken: getAuthSessionToken() });
+    profileQueue.current = profileQueue.current.then(() => fetch(BACKEND_URL + '/api/user/profile', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body
+    })).catch(() => {});
+  };
   const [isJutsuOpen, setIsJutsuOpen] = useState(false);
   const [isArsenalOpen, setIsArsenalOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -259,6 +290,7 @@ export default function App() {
   const [isRanksOpen, setIsRanksOpen] = useState(false);
   const [isMailOpen, setIsMailOpen] = useState(false);
   const [isTitlesOpen, setIsTitlesOpen] = useState(false);
+  const [friendsTab,setFriendsTab]=useState('friends');
   const [isFriendsOpen, setIsFriendsOpen] = useState(false);
   const [isClanOpen, setIsClanOpen] = useState(false);
   const [isCustomizationOpen, setIsCustomizationOpen] = useState(false);
@@ -325,7 +357,8 @@ export default function App() {
           name: playerName,
           activeTitle: titleObj ? titleObj.name : null,
           activeTitleId: titleId,
-          unlockedTitles: unlockedTitleIds
+          unlockedTitles: unlockedTitleIds,
+          sessionToken: getAuthSessionToken()
         })
       }).catch(() => {});
     } catch (e) {}
@@ -335,80 +368,44 @@ export default function App() {
   const [hasUpdateBadge, setHasUpdateBadge] = useState(() => notificationManager.hasUnreadUpdate());
   const [selectedMailModalId, setSelectedMailModalId] = useState(null);
 
-  useEffect(() => {
-    return notificationManager.subscribe(() => {
-      setUnreadMailCount(notificationManager.getUnreadCount());
-      setHasUpdateBadge(notificationManager.hasUnreadUpdate());
-    });
-  }, []);
-
-  // Состояние плавающего HUD-уведомления о доступном обновлении
   const [activeUpdateNotice, setActiveUpdateNotice] = useState(null);
   const [updateDownloading, setUpdateDownloading] = useState(false);
-  const [downloadSuccessToast, setDownloadSuccessToast] = useState(false);
+  const [updateError, setUpdateError] = useState('');
+  const mailboxAccount = currentAccount?.email || userProfile?.email || null;
 
-  // Скрытие плавающего баннера в 1 клик с сохранением в localStorage (naruto_last_seen_version)
-  const handleDismissUpdateNotice = (version) => {
-    const ver = version || activeUpdateNotice?.version;
-    if (ver) {
-      notificationManager.setLastSeenVersion(ver);
-      try {
-        localStorage.setItem('naruto_dismissed_update_version', String(ver));
-      } catch (e) {}
-    }
-    setActiveUpdateNotice(null);
+  useEffect(() => {
+    const syncMailbox = () => {
+      setUnreadMailCount(notificationManager.getUnreadCount());
+      setHasUpdateBadge(notificationManager.hasUnreadUpdate());
+      setActiveUpdateNotice(notificationManager.computeCumulativeUpdateNotice());
+    };
+    notificationManager.setAccount(mailboxAccount);
+    syncMailbox();
+    return notificationManager.subscribe(syncMailbox);
+  }, [mailboxAccount]);
+
+  const handleDismissUpdateNotice = version => {
+    notificationManager.setLastSeenVersion(version);
+    setUpdateError('');
   };
 
-  const handleQuickDownloadUpdate = async (updatePayload) => {
+  const handleOpenUpdateMail = mailId => {
+    setSelectedMailModalId(mailId);
+    setIsMailOpen(true);
+    setUpdateError('');
+  };
+
+  const handleQuickDownloadUpdate = async patch => {
     try {
       setUpdateDownloading(true);
-      audioManager.playSfx('click');
-
-      const archiveName = updatePayload?.archiveName || 'Naruto_RPG_Игра_для_Друзей.zip';
-      const downloadUrl = updatePayload?.downloadUrl || '/Naruto_RPG_Игра_для_Друзей.zip';
-      const version = updatePayload?.version;
-
-      // Автоматически фиксируем ознакомление с обновлением в naruto_last_seen_version
-      if (version) {
-        notificationManager.setLastSeenVersion(version);
-        try {
-          localStorage.setItem('naruto_dismissed_update_version', String(version));
-        } catch (e) {}
-      }
-
-      await downloadGameArchive({
-        downloadUrl,
-        archiveName,
-        backendUrl: BACKEND_URL
-      });
-
-      // 🔔 Священный храмовый колокол Бонсё и боевой гонг Конохи
-      if (typeof audioManager.playTempleBell === 'function') {
-        audioManager.playTempleBell();
-      } else {
-        audioManager.playSfx('notification');
-      }
-      setDownloadSuccessToast(true);
-      setTimeout(() => {
-        setDownloadSuccessToast(false);
-        setActiveUpdateNotice(null);
-      }, 4000);
+      setUpdateError('');
+      await downloadGameArchive({ version: patch.version, backendUrl: BACKEND_URL });
+      handleOpenUpdateMail(patch.mailId);
     } catch (err) {
-      console.error('[App] handleQuickDownloadUpdate failed:', err);
+      setUpdateError(err.message || 'Не удалось начать загрузку.');
     } finally {
       setUpdateDownloading(false);
     }
-  };
-
-  const handleOpenUpdateMail = (mailId) => {
-    setSelectedMailModalId(mailId || null);
-    setIsMailOpen(true);
-    if (activeUpdateNotice?.version) {
-      try {
-        localStorage.setItem('naruto_dismissed_update_version', String(activeUpdateNotice.version));
-      } catch (e) {}
-    }
-    setActiveUpdateNotice(null);
   };
 
   const [arsenalViewMode, setArsenalViewMode] = useState(() => {
@@ -419,11 +416,53 @@ export default function App() {
     }
   });
 
+  const inCombat = roomStatus === 'BATTLE';
+  const draftRef = useRef(null);
+  const tool = isArsenalOpen?'Арсенал':isJutsuOpen?'Книга техник':isRulesOpen?'Правила':null;
+  function toggleTool(name) {
+    const next=tool===name?null:name;
+    setIsRulesOpen(next==='Правила');
+    setIsArsenalOpen(next==='Арсенал');
+    setIsJutsuOpen(next==='Книга техник');
+    if(inCombat)setIsProfileOpen(false);
+  }
+  const libraryFilters = useRef({});
+  const libraryOpen = isJutsuOpen || isArsenalOpen;
+  useEffect(() => {
+    if (!libraryOpen) {
+      libraryFilters.current = {};
+      return;
+    }
+    const controller = new AbortController();
+    fetch(getBackendUrl() + '/api/jutsu', {signal: controller.signal})
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        if (Array.isArray(data) && data.length && data.every(j => Number.isInteger(j?.id) && j.name)) {
+          const updates = new Map(data.map(j => [j.id, j]));
+          setCatalog(defaultJutsuData.map(j => updates.get(j.id) || j));
+        }
+      }).catch(() => {}); // Локальная книга доступна и без сети.
+    return () => controller.abort();
+  }, [libraryOpen]);
+
   const handleToggleArsenalMode = (mode) => {
     setArsenalViewMode(mode);
     try {
       localStorage.setItem('naruto_arsenal_mode', mode);
     } catch (e) {}
+  };
+
+  const creatorInitialData = React.useMemo(
+    () => ({ name: playerName, clan: customNinja?.clan || profile?.clan }),
+    [playerName, customNinja?.clan, profile?.clan]
+  );
+
+  const getAuthSessionToken = () => {
+    try {
+      return JSON.parse(localStorage.getItem('naruto_auth_session') || 'null')?.sessionToken || null;
+    } catch {
+      return null;
+    }
   };
 
   const handleClanJoined = (clanData) => {
@@ -439,6 +478,9 @@ export default function App() {
     try {
       localStorage.setItem('naruto_user_profile', JSON.stringify(updated));
     } catch (e) {}
+    if (socket && clanData.id) {
+      socket.emit('join_clan_room', { clanId: clanData.id });
+    }
     setIsClanOpen(true);
   };
 
@@ -459,7 +501,7 @@ export default function App() {
     });
   };
 
-  const chatEndRef = useRef(null);
+
 
   // Инициализация кастомного фона и темы
   useEffect(() => {
@@ -532,62 +574,32 @@ export default function App() {
     }
   }, []);
 
-  // Первичная загрузка системных оповещений Создателя и обновлений в Почту Конохи
+  // Подхватываем пропущенные письма после повторного подключения и смены аккаунта.
   useEffect(() => {
-    // 1. Проверяем системные объявления
-    fetch(`${BACKEND_URL}/api/system/announcements`)
-      .then(res => res.json())
-      .then(announcements => {
-        if (Array.isArray(announcements)) {
-          const currentList = notificationManager.getAll();
-          announcements.forEach(ann => {
-            const exists = currentList.some(n => n.id === ann.id);
-            if (!exists) {
-              const hasUpdate = Boolean(ann.hasUpdate || ann.updateData);
-              notificationManager.addNotification({
-                id: ann.id,
-                category: ann.category || (hasUpdate ? 'village' : 'system'),
-                title: `👑 [ОПОВЕЩЕНИЕ СИСТЕМОЙ]: ${ann.title || 'Внимание шиноби!'}`,
-                sender: `${ann.authorName || 'Кирилл'} (Создатель Конохи)`,
-                content: `${ann.content}\n\n— Категория: ${ann.category || 'Объявление'}\n— Автор: ${ann.authorName || 'Кирилл'} (Создатель игры)`,
-                updateData: ann.updateData || null
-              });
-            }
-          });
-
-          // Единый расчет актуального кумулятивного обновления без дублирующих окон
-          const notice = notificationManager.computeCumulativeUpdateNotice();
-          if (notice) {
-            setActiveUpdateNotice(notice);
-            setHasUpdateBadge(true);
-          }
+    const controller = new AbortController();
+    const refresh = () => {
+      const load = async (url, receive) => {
+        try {
+          const res = await fetch(BACKEND_URL + url, { signal: controller.signal, cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          if (!controller.signal.aborted) receive(data);
+        } catch (err) {
+          if (!controller.signal.aborted) console.warn('Почта временно недоступна', err.message);
         }
-      })
-      .catch(() => {});
-
-    // 2. Проверяем наличие свежего установочного пакета игры на сервере
-    fetch(`${BACKEND_URL}/api/updates/latest`)
-      .then(res => res.json())
-      .then(updateInfo => {
-        if (updateInfo && updateInfo.version) {
-          notificationManager.addGameUpdateNotification({
-            version: updateInfo.version,
-            archiveName: updateInfo.archiveName || 'Naruto_RPG_Игра_для_Друзей.zip',
-            downloadUrl: updateInfo.downloadUrl || '/Naruto_RPG_Игра_для_Друзей.zip',
-            size: updateInfo.sizeMb || updateInfo.size || '201 MB',
-            changelog: Array.isArray(updateInfo.changelog) ? updateInfo.changelog.map(c => `• ${c}`).join('\n') : (updateInfo.changelog || '')
-          });
-
-          // Единый расчет актуального кумулятивного обновления без дублирующих окон
-          const notice = notificationManager.computeCumulativeUpdateNotice(updateInfo);
-          if (notice) {
-            setActiveUpdateNotice(notice);
-            setHasUpdateBadge(true);
-          }
-        }
-      })
-      .catch(() => {});
-  }, []);
+      };
+      load('/api/system/announcements', list => {
+        if (Array.isArray(list)) list.forEach(item => notificationManager.receiveAnnouncement(item));
+      });
+      load('/api/updates/latest?fromVersion=' + CLIENT_VERSION, data => notificationManager.addGameUpdateNotification(data));
+    };
+    refresh();
+    socket?.on('connect', refresh);
+    return () => {
+      controller.abort();
+      socket?.off('connect', refresh);
+    };
+  }, [mailboxAccount, socket]);
 
   // Статус и переключение полноэкранного режима
   const [isFullscreen, setIsFullscreen] = useState(() => {
@@ -648,6 +660,9 @@ export default function App() {
       setAudioState({ ...state });
     });
   }, []);
+
+  const chosenOpponent = CANONICAL_BOTS.find(b => b.id === selectedBotId) || CANONICAL_BOTS[0];
+  const equippedTitle = TITLES_DATA.find(t => t.id === activeTitleId) || TITLES_DATA.find(t => t.name === userProfile?.activeTitle);
 
   const handleStartBotBattle = (botId) => {
     if (!socket) return;
@@ -780,7 +795,8 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             identifier: currentAccountRef.current?.email || playerNameRef.current,
-            unlockedTitles: updatedIds
+            unlockedTitles: updatedIds,
+            sessionToken: getAuthSessionToken()
           })
         }).catch(() => {});
       } catch {}
@@ -789,14 +805,20 @@ export default function App() {
 
   // Подключение к Socket.io
   useEffect(() => {
+    let rejoinKey = localStorage.getItem('naruto_rejoin');
+    if (!rejoinKey) {
+      rejoinKey = Array.from(crypto.getRandomValues(new Uint32Array(6))).join('-');
+      localStorage.setItem('naruto_rejoin', rejoinKey);
+    }
     const s = io(BACKEND_URL, {
+      auth: { rejoinKey },
       transports: ['websocket', 'polling']
     });
 
     s.on('connect', () => {
       setIsConnected(true);
       const curRoom = roomIdRef.current || roomId || 'KONOHA-777';
-      const curName = playerNameRef.current || playerName || 'Кирилл';
+      const curName = playerNameRef.current || playerName || 'Шиноби';
       const curTeam = myTeamRef.current || myTeam || 'blue';
       const curNinja = customNinjaRef.current || customNinja || null;
       const curAcc = currentAccountRef.current || currentAccount;
@@ -815,16 +837,29 @@ export default function App() {
       s.emit('register_shinobi', {
         identifier: curAcc?.email || curProf?.email || curName
       });
-      // ⚡ При первичном подключении или переподключении (после разрыва WiFi) немедленно запрашиваем проверку обновлений
-      s.emit('check_game_update', '1.0.0');
+      if (curProf?.clanId) {
+        s.emit('join_clan_room', { clanId: curProf.clanId });
+      }
+      // ⚡ При первичном подключении или переподключении немедленно запрашиваем проверку обновлений
+      let seenVer = '1.0.0';
+      try {
+        seenVer = localStorage.getItem('naruto_last_seen_version') || '1.0.0';
+      } catch {}
+      s.emit('check_game_update', seenVer);
     });
 
     s.on('disconnect', () => {
       setIsConnected(false);
+      setIsCorridorActive(false);
+      setCorridorState("off");
+      setAiThinkingStage({isThinking:false});
     });
 
     s.on('connect_error', () => {
       setIsConnected(false);
+      setIsCorridorActive(false);
+      setCorridorState("off");
+      setAiThinkingStage({isThinking:false});
     });
 
     s.on('player_joined_toast', (data) => {
@@ -840,7 +875,9 @@ export default function App() {
     });
 
     s.on('joined_room_info', (data) => {
+      if(data.status==='LOBBY')s.emit('fighter_look',{roomId:roomIdRef.current,look:readLook()});
       setIsHost(data.isHost);
+      setRoundNumber(data.roundNumber || 1);
       setGameVersion(data.gameVersion);
       setRoomStatus(data.status);
       setPlayerCount(data.playerCount);
@@ -851,10 +888,10 @@ export default function App() {
     });
 
     s.on('room_state_update', (data) => {
+      if(data.scene)setScene(data.scene);
       setGameVersion(data.gameVersion);
       setPlayerCount(data.playerCount);
       setRoomStatus(data.status);
-      if (data.activeModel) setActiveModel(data.activeModel);
       if (data.battleMode) setBattleMode(data.battleMode);
       if (data.maxPlayers) setMaxPlayers(data.maxPlayers);
       if (data.playersList) {
@@ -862,6 +899,7 @@ export default function App() {
         const me = data.playersList.find(p => p.id === playerId);
         if (me && typeof me.isHost === 'boolean') {
           setIsHost(me.isHost);
+          if (me.team) setMyTeam(me.team);
         }
       }
       if (data.hostPlayerId) {
@@ -869,7 +907,8 @@ export default function App() {
       }
       if (data.isCorridorActive !== undefined) setIsCorridorActive(Boolean(data.isCorridorActive));
       if (data.corridorHost !== undefined) setCorridorHost(data.corridorHost);
-      if (data.aiThinkingMode !== undefined) setAiThinkingMode(data.aiThinkingMode);
+      setCorridorState(data.corridorState || 'off');
+      setAiThinkingStage({isThinking:Boolean(data.isResolving)});
     });
 
     s.on('host_migrated', (data) => {
@@ -882,23 +921,29 @@ export default function App() {
       setAiThinkingStage(stageData || { isThinking: false });
     });
 
-    s.on('corridor_status_updated', ({ isCorridorActive: act, corridorHost: hst }) => {
+    s.on('corridor_status_updated', ({ isCorridorActive: act, corridorHost: hst, corridorState: state }) => {
+      setCorridorState(state || "off");
       setIsCorridorActive(Boolean(act));
       setCorridorHost(hst || null);
     });
 
-    s.on('ai_thinking_mode_updated', ({ mode }) => {
-      if (mode) {
-        setAiThinkingMode(mode);
-        try { localStorage.setItem('naruto_ai_thinking_mode', mode); } catch (e) {}
+    s.on('arsenal_checked', ({ids, valid, fill}) => {
+      setIsArsenalLocked(Boolean(valid));
+      localStorage.setItem('naruto_arsenal_locked', String(Boolean(valid)));
+      if (fill || !valid) {
+        setSelectedJutsuIds(ids);
+        localStorage.setItem('naruto_selected_jutsu',JSON.stringify(ids));
+        const email = currentAccountRef.current?.email || userProfileRef.current?.email;
+        if (valid && fill && email) {
+          syncLoadout(email, ids);
+        }
       }
     });
 
-    s.on('ai_model_updated', ({ activeModel: m }) => {
-      if (m) {
-        setActiveModel(m);
-        try { localStorage.setItem('naruto_active_model', m); } catch (e) {}
-      }
+    s.on('action_state', ({locked, draft, botsOnly}) => {
+      if (typeof botsOnly==='boolean') setBotsOnly(botsOnly);
+      setIsActionLocked(Boolean(locked));
+      if (draft) setInputText(draft);
     });
 
     s.on('team_updated', ({ playerId: pId, team }) => {
@@ -911,116 +956,13 @@ export default function App() {
       setGameVersion(version);
     });
 
-    // ⚡ Глобальное оповещение о наличии актуального обновления игры
-    s.on('game_update_available', (payload) => {
-      if (!payload) return;
-
-      const version = payload.version || '1.3.0';
-      const archiveName = payload.archiveName || 'Naruto_RPG_Игра_для_Друзей.zip';
-      const downloadUrl = payload.downloadUrl || '/Naruto_RPG_Игра_для_Друзей.zip';
-      const size = payload.sizeMb || payload.size || payload.fileSize || '201 MB';
-
-      const note = notificationManager.addGameUpdateNotification({
-        version,
-        archiveName,
-        downloadUrl,
-        size,
-        changelog: Array.isArray(payload.changelog) ? payload.changelog.map(c => `• ${c}`).join('\n') : (payload.changelog || ''),
-        title: `⚡ Вышло глобальное обновление v${version}!`,
-        sender: 'Канцелярия Конохи & Создатель Кирилл'
-      });
-
-      // Кумулятивный расчет: единый баннер для самой свежей версии
-      const notice = notificationManager.computeCumulativeUpdateNotice(payload);
-      if (notice) {
-        setActiveUpdateNotice(prevNotice => {
-          if (!prevNotice || prevNotice.version !== notice.version) {
-            if (typeof audioManager.playTempleBell === 'function') {
-              audioManager.playTempleBell();
-            } else {
-              audioManager.playSfx('notification');
-            }
-          }
-          return notice;
-        });
-        setHasUpdateBadge(true);
-      }
-    });
-
-    s.on('latest_update_info', (payload) => {
-      if (payload) {
-        const notice = notificationManager.computeCumulativeUpdateNotice(payload);
-        if (notice) {
-          setActiveUpdateNotice(notice);
-          setHasUpdateBadge(true);
-        } else if (payload.hasUpdate || payload.updateData || notificationManager.hasUnreadUpdate()) {
-          setHasUpdateBadge(true);
-        }
-      }
-    });
-
-    s.on('update_badge_notification', (payload) => {
-      if (payload?.hasUpdate || notificationManager.hasUnreadUpdate()) {
-        setHasUpdateBadge(true);
-      }
-    });
-
-    // 📢 Оповещение Системой от Создателя игры (Кирилла askarovkiril5@gmail.com)
-    s.on('system_announcement', (ann) => {
-      const isUpdate = Boolean(
-        ann.hasUpdate || 
-        ann.updateData || 
-        (ann.title && /обновлен|патч|update|верси/i.test(ann.title)) ||
-        (ann.content && /обновлен|патч|update|скачать/i.test(ann.content))
-      );
-
-      if (isUpdate) {
-        const effUpdate = ann.updateData || {
-          version: ann.version || extractVersionFromText(ann.title) || extractVersionFromText(ann.content) || '1.3.0',
-          archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
-          downloadUrl: '/Naruto_RPG_Игра_для_Друзей.zip',
-          size: '201 MB'
-        };
-
-        const note = notificationManager.addNotification({
-          category: ann.category || 'system',
-          title: `👑 [ОПОВЕЩЕНИЕ СИСТЕМОЙ]: ${ann.title || 'Доступно обновление игры!'}`,
-          sender: `${ann.authorName || 'Кирилл'} (Создатель Конохи)`,
-          content: `${ann.content}\n\n— Категория: ${ann.category || 'Обновление'}\n— Автор: ${ann.authorName || 'Кирилл'} (Создатель игры)`,
-          updateData: effUpdate
-        });
-
-        // Кумулятивный расчет: единый баннер для самой свежей версии
-        const notice = notificationManager.computeCumulativeUpdateNotice(effUpdate);
-        if (notice) {
-          setActiveUpdateNotice(prevNotice => {
-            if (!prevNotice || prevNotice.version !== notice.version) {
-              if (typeof audioManager.playTempleBell === 'function') {
-                audioManager.playTempleBell();
-              } else {
-                audioManager.playSfx('notification');
-              }
-            }
-            return notice;
-          });
-          setHasUpdateBadge(true);
-        }
-      } else {
-        audioManager.playSfx('bell');
-        notificationManager.addNotification({
-          category: ann.category || 'system',
-          title: `👑 [ОПОВЕЩЕНИЕ СИСТЕМОЙ]: ${ann.title || 'Внимание шиноби!'}`,
-          sender: `${ann.authorName || 'Кирилл'} (Создатель Конохи)`,
-          content: `${ann.content}\n\n— Категория: ${ann.category || 'Объявление'}\n— Автор: ${ann.authorName || 'Кирилл'} (Создатель игры)`
-        });
-      }
-
-      addMessage({
-        id: Math.random().toString(),
-        type: 'system',
-        text: `📢 [ОПОВЕЩЕНИЕ СИСТЕМОЙ]: «${ann.title}» — ${ann.content} (От: ${ann.authorName || 'Создатель'})`,
-        time: getCurrentTime()
-      });
+    const receiveUpdate = payload => {
+      if (payload && notificationManager.addGameUpdateNotification(payload)) audioManager.playSfx('notification');
+    };
+    s.on('game_update_available', receiveUpdate);
+    s.on('latest_update_info', receiveUpdate);
+    s.on('system_announcement', ann => {
+      if (notificationManager.receiveAnnouncement(ann)) audioManager.playSfx('bell');
     });
 
     // Системные сообщения в чат
@@ -1039,10 +981,14 @@ export default function App() {
       try {
         localStorage.setItem('naruto_character_profile', JSON.stringify(charData));
       } catch (e) {}
-      setIsProfileOpen(true);
+      setIsProfileOpen(false);
     });
 
-    s.on('battle_started', ({ gameVersion: ver, roundNumber: round, isBotBattle, botName, botTitle, botAvatar }) => {
+    s.on('battle_started', ({ scene,gameVersion: ver, roundNumber: round, isBotBattle, botName, botTitle, botAvatar }) => {
+      setScene(scene);setInputText('');setMessages([]);setIsChronicleOpen(false);setShowLook(false);
+      setScores([]);
+      setIsProfileOpen(false);
+      setIsArsenalOpen(false); setIsRulesOpen(false); setIsJutsuOpen(false);
       setRoomStatus('BATTLE');
       setGameVersion(ver);
       setRoundNumber(round || 1);
@@ -1064,6 +1010,7 @@ export default function App() {
 
     // Фаза 2: Блокировка хода
     s.on('action_locked', () => {
+      setInputText('');
       setIsActionLocked(true);
       audioManager.playSfx('lock');
     });
@@ -1085,7 +1032,8 @@ export default function App() {
     });
 
     // Фаза 3: Литературный вердикт или вступительное описание ИИ Мастера
-    s.on('gm_round_narrative', ({ roundNumber: rNum, narrative, whySo, isOpening, isFighterCard, fighterName, team }) => {
+    s.on('gm_round_narrative', ({ scene,roundNumber: rNum, narrative, whySo, isOpening, isFighterCard, fighterName, team }) => {
+      if(scene)setScene(scene);
       let authorName = `ИИ Ведущий (Раунд ${rNum})`;
       if (isFighterCard) {
         authorName = `📜 Свиток шиноби: ${fighterName || 'Боец'}`;
@@ -1097,7 +1045,7 @@ export default function App() {
         type: 'gm',
         authorName,
         text: narrative + (whySo ? `\n\n${whySo}` : ''),
-        isOpening: !!isOpening,
+        round:rNum,scene,isOpening: !!isOpening,
         isFighterCard: !!isFighterCard,
         team,
         time: getCurrentTime()
@@ -1112,112 +1060,34 @@ export default function App() {
       } catch (e) {}
     });
 
-    s.on('next_round_ready', ({ roundNumber: nextRound }) => {
+    s.on('next_round_ready', ({ roundNumber: nextRound, botsOnly }) => {
+      setBotsOnly(Boolean(botsOnly));
       setRoundNumber(nextRound);
       setIsActionLocked(false);
       setInputText('');
     });
 
-    s.on('battle_finished', ({ winner, text, isPvp, reports }) => {
+    s.on('battle_finished', ({text,reports,ending})=>{
+      if(ending)setScene(ending);setIsRulesOpen(false);setIsArsenalOpen(false);setIsJutsuOpen(false);setIsProfileOpen(false);
       setRoomStatus('FINISHED');
       setIsActionLocked(true);
-      const currentName = playerNameRef.current;
-      const currentRound = roundNumberRef.current;
-      const currentProf = userProfileRef.current;
-      const curBot = activeBotInfoRef.current;
-      const curMode = battleModeRef.current;
-
-      addMessage({
-        id: Math.random().toString(),
-        type: 'system',
-        text: `🏆 ${text || 'Сражение завершено!'}`,
-        time: getCurrentTime()
-      });
-
-      const myReport = Array.isArray(reports) ? reports.find(r => r.name === currentName) : null;
-      const isWinner = Boolean(myReport ? myReport.isWinner : (winner && winner.includes(currentName)));
-
-      if (isPvp) {
-        if (myReport && myReport.profile) {
-          const oldRankTitle = currentProf?.rank?.title;
-          setUserProfile(myReport.profile);
-          try {
-            localStorage.setItem('naruto_user_profile', JSON.stringify(myReport.profile));
-          } catch {}
-
-          if (isWinner) {
-            addMessage({
-              id: Math.random().toString(),
-              type: 'system',
-              text: `⚡ Победа в рейтинговом PvP! Начислено +${myReport.xpGain || 450} XP. Текущий уровень: ${myReport.profile.level} (${myReport.profile.rank?.title || 'Генин'}). Прогресс: ${myReport.profile.currentXpInLevel || 0}/${myReport.profile.xpRequiredForNextLevel || 400} XP.`,
-              time: getCurrentTime()
-            });
-          } else {
-            addMessage({
-              id: Math.random().toString(),
-              type: 'system',
-              text: `💥 Завершение PvP дуэли. Получено +${myReport.xpGain || 180} XP за боевой опыт. Текущий уровень: ${myReport.profile.level} (${myReport.profile.rank?.title || 'Генин'}). Прогресс: ${myReport.profile.currentXpInLevel || 0}/${myReport.profile.xpRequiredForNextLevel || 400} XP.`,
-              time: getCurrentTime()
-            });
-          }
-
-          // 🟡 «Боевые донесения» (жёлтая подсветка)
-          notificationManager.addBattleReport({
-            opponentName: winner === currentName ? 'соперника' : (winner || 'противника'),
-            resultText: text,
-            isPvp: true,
-            isWinner,
-            roundCount: currentRound,
-            level: myReport.profile.level,
-            rankTitle: myReport.profile.rank?.title,
-            xpGain: myReport.xpGain,
-            totalXp: myReport.profile.totalXp
-          });
-
-          // 🟢 «Приказ Хокаге» при повышении ранга (зелёная подсветка)
-          if (myReport.leveledUp || myReport.rankPromoted || (myReport.profile.rank?.title && myReport.profile.rank?.title !== oldRankTitle)) {
-            notificationManager.addHokagePromotion({
-              newRank: myReport.profile.rank?.title || 'Чунин',
-              level: myReport.profile.level
-            });
-          }
-
-          // Проверка на открытие новых титулов (достижений)
-          checkAndUnlockTitles(myReport.profile, {
-            isPvp: true,
-            isWinner,
-            rounds: currentRound,
-            battleMode: curMode
-          });
-        }
-      } else {
-        // Тренировочный спарринг с ИИ (за тренировки опыт НЕ получают)
-        addMessage({
-          id: Math.random().toString(),
-          type: 'system',
-          text: `🤖 Тренировочный спарринг с ИИ завершён. Результат занесён в статистику тренировок (опыт XP и уровень шиноби повышаются только в битвах с живыми игроками).`,
-          time: getCurrentTime()
-        });
-
-        // 🟡 Боевое донесение об ИИ бое
-        notificationManager.addBattleReport({
-          opponentName: curBot?.name || 'Бота-инструктора',
-          resultText: text,
-          isPvp: false,
-          isWinner,
-          roundCount: currentRound,
-          xpGain: 0
-        });
-      }
+      setScores(Array.isArray(reports)?reports:[]);
+      addMessage({id:Math.random().toString(), type:'system', text:'🏆 '+(text || 'Сражение завершено!'),time:getCurrentTime()});
     });
 
-    s.on('account_battle_awarded', (battleRes) => {
-      if (battleRes?.profile) {
-        setUserProfile(battleRes.profile);
-        try {
-          localStorage.setItem('naruto_user_profile', JSON.stringify(battleRes.profile));
-        } catch {}
-      }
+    s.on('account_battle_awarded', report=>{
+      if(!report?.profile)return;
+      const {profile:updated,isWinner,isPvp,isDraw,xpGain,mmrDelta,rounds,opponentName}=report;
+      setUserProfile(updated);
+      try {localStorage.setItem('naruto_user_profile',JSON.stringify(updated));} catch {}
+      const resultText=isDraw?'Ничья':isWinner?'Победа':'Поражение';
+      const summary=resultText+' · +'+xpGain+' XP'+(isPvp?' · '+(mmrDelta>0?'+':'')+(mmrDelta??0)+' MMR':' · тренировка');
+      addMessage({id:Math.random().toString(),type:'system',text:summary,time:getCurrentTime()});
+      notificationManager.addBattleReport({opponentName,resultText,isPvp,isWinner,roundCount:rounds || roundNumberRef.current,
+        level:updated.level,rankTitle:updated.rank?.title,xpGain,totalXp:updated.totalXp,mmr:updated.mmr,mmrDelta});
+      if(report.leveledUp || report.rankPromoted)notificationManager.addHokagePromotion({newRank:updated.rank?.title,level:updated.level});
+      checkAndUnlockTitles(updated,{isPvp,isWinner,flawless:report.flawless,usedGenjutsu:report.usedDojutsu,
+        rounds:rounds || roundNumberRef.current,battleMode:battleModeRef.current,clanLevel:report.clanLevel});
     });
 
     // Демонстрация додзюцу от оппонента в бою
@@ -1306,6 +1176,60 @@ export default function App() {
       });
     });
 
+    // Уведомление о выходе участника из клана
+    s.on('clan_member_left', (data) => {
+      const myKey = currentAccountRef.current?.email || userProfileRef.current?.email || playerNameRef.current;
+      if (data?.userKey && myKey && String(data.userKey).toLowerCase() === String(myKey).toLowerCase()) {
+        setUserProfile(prev => {
+          const copy = { ...prev };
+          delete copy.clanId;
+          delete copy.clanName;
+          delete copy.clanEmblemId;
+          delete copy.clanRole;
+          try { localStorage.setItem('naruto_user_profile', JSON.stringify(copy)); } catch (e) {}
+          return copy;
+        });
+      }
+      if (data?.memberName || data?.userKey) {
+        addMessage({
+          id: Math.random().toString(),
+          type: 'system',
+          text: `🏛️ Шиноби ${data.memberName || data.userKey} покинул ряды клана.`,
+          time: getCurrentTime()
+        });
+      }
+    });
+
+    // Сброс комнаты обратно в лобби
+    s.on('lobby_reset_complete', () => {
+      setScene(null);setActiveBotInfo(null);setInputText('');setBotsOnly(false);setIsChronicleOpen(false);setIsProfileOpen(false);
+      setRoomStatus('LOBBY');
+      setRoundNumber(1);
+      setIsActionLocked(false);
+      setIsArsenalLocked(false);
+      setProfile(null);
+      try {
+        localStorage.removeItem('naruto_character_profile');
+        localStorage.removeItem('naruto_arsenal_locked');
+      } catch (e) {}
+      addMessage({
+        id: Math.random().toString(),
+        type: 'system',
+        text: `🔄 Комната возвращена в лобби. Бойцы готовы к новому сражению!`,
+        time: getCurrentTime()
+      });
+    });
+
+    // Перезапуск сервера
+    s.on('server_restarting', (data) => {
+      addMessage({
+        id: Math.random().toString(),
+        type: 'system',
+        text: data?.message || '♻️ Сервер перезапускается для обновления. Переподключение произойдёт автоматически...',
+        time: getCurrentTime()
+      });
+    });
+
     setSocket(s);
 
     return () => {
@@ -1314,9 +1238,7 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+
 
   // Сохранение профиля в localStorage при любых изменениях
   useEffect(() => {
@@ -1362,95 +1284,29 @@ export default function App() {
       fetch(`${BACKEND_URL}/api/user/profile`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailToSync, name: finalName })
+        body: JSON.stringify({ email: emailToSync, name: finalName, sessionToken: getAuthSessionToken() })
       }).catch(() => {});
     }
   };
 
   // 8. ДОБАВЛЕНИЕ / УДАЛЕНИЕ ТЕХНИКИ ИЗ АРСЕНАЛА 30 СЛОТОВ
-  const toggleSelectJutsu = (jutsuId) => {
-    if (effectiveArsenalLocked) {
-      alert('🔒 Боевой арсенал зафиксирован на эту дуэль! Во время боя изменять техники запрещено правилами.');
-      return;
-    }
-    setSelectedJutsuIds((prev) => {
-      let next;
-      if (prev.includes(jutsuId)) {
-        next = prev.filter(id => id !== jutsuId);
-      } else {
-        if (prev.length >= 30) {
-          alert('В боевой арсенал можно взять максимум 30 техник! Удалите одну технику перед добавлением новой.');
-          return prev;
-        }
-        next = [...prev, jutsuId];
-      }
-      try {
-        localStorage.setItem('naruto_selected_jutsu', JSON.stringify(next));
-      } catch (e) {}
-
-      // Автоматическое сохранение арсенала в аккаунт
-      const emailToSync = currentAccount?.email || userProfile?.email;
-      if (emailToSync) {
-        fetch(`${BACKEND_URL}/api/user/profile`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: emailToSync, selectedJutsuIds: next })
-        }).catch(() => {});
-      }
-
-      return next;
-    });
-  };
-
-  const clearArsenal = () => {
-    if (effectiveArsenalLocked) {
-      alert('🔒 Боевой арсенал зафиксирован на эту дуэль! Во время боя изменять техники запрещено правилами.');
-      return;
-    }
-    setSelectedJutsuIds([]);
+  const saveLoadout = (next) => {
+    if (effectiveArsenalLocked || next === selectedJutsuIds) return;
+    setSelectedJutsuIds(next);
     try {
-      localStorage.removeItem('naruto_selected_jutsu');
-    } catch (e) {}
-
-    const emailToSync = currentAccount?.email || userProfile?.email;
-    if (emailToSync) {
-      fetch(`${BACKEND_URL}/api/user/profile`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailToSync, selectedJutsuIds: [] })
-      }).catch(() => {});
-    }
+      localStorage.setItem('naruto_selected_jutsu', JSON.stringify(next));
+    } catch {}
+    const email = currentAccount?.email || userProfile?.email;
+    if (!email) return;
+    syncLoadout(email, next);
   };
+  const toggleSelectJutsu = (id, outgoing) => saveLoadout(editLoadout(selectedJutsuIds, id, outgoing));
+  const clearArsenal = () => saveLoadout([]);
 
   // Подтверждение и блокировка арсенала техник
-  const handleConfirmArsenal = () => {
-    if (selectedJutsuIds.length === 0) {
-      alert('Сначала выберите техники в боевой арсенал из Книги техник (до 30 дзюцу)!');
-      return;
-    }
-    setIsArsenalLocked(true);
-    try {
-      localStorage.setItem('naruto_arsenal_locked', 'true');
-    } catch (e) {}
-
-    if (socket) {
-      socket.emit('confirm_arsenal', {
-        roomId,
-        playerId,
-        selectedJutsuIds,
-        jutsuCount: selectedJutsuIds.length
-      });
-    }
-
-    // Фиксация в облачном аккаунте
-    const emailToSync = currentAccount?.email || userProfile?.email;
-    if (emailToSync) {
-      fetch(`${BACKEND_URL}/api/user/profile`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: emailToSync, selectedJutsuIds })
-      }).catch(() => {});
-    }
+  const handleConfirmArsenal = (fill = false) => {
+    if (!socket?.connected || effectiveArsenalLocked) return;
+    socket.emit('confirm_arsenal', {roomId, selectedJutsuIds, fill:fill === true});
   };
 
   // Разблокировка арсенала (доступна в лобби и в раунде 1 до отправки скрытого действия)
@@ -1466,7 +1322,22 @@ export default function App() {
   };
 
   const handleSelectActionToInput = (actionText) => {
-    setInputText(prev => prev ? `${prev}, ${actionText}` : actionText);
+    if(isActionLocked || profile?.dead)return;
+    const editor=draftRef.current;
+    const start=editor?.selectionStart??inputText.length, end=editor?.selectionEnd??start;
+    const left=inputText.slice(0,start), right=inputText.slice(end);
+    const before=!left || /\s$/.test(left)?'':/[.,!?…:]$/.test(left)?' ':', ';
+    const insert=before+actionText+(right && !/^[\s.,!?:]/.test(right)?' ':'');
+    if(left.length+insert.length+right.length>1500){
+      addMessage({type:'system',id:Date.now(),text:'Техника не помещается в ход. Сократите текст до 1500 символов.',time:getCurrentTime()});
+      return;
+    }
+    setInputText(left+insert+right);
+    requestAnimationFrame(()=>{
+      editor?.focus({preventScroll:true});
+      editor?.setSelectionRange(start+insert.length,start+insert.length);
+      if(editor && !right)editor.scrollTop=editor.scrollHeight;
+    });
   };
 
   // Ручной запрос карточки персонажа с сервера
@@ -1478,7 +1349,7 @@ export default function App() {
 
   // ПЕРЕКЛЮЧЕНИЕ ВЕРСИИ ИГРЫ
   const changeVersion = (newVer) => {
-    setGameVersion(newVer);
+    if (!isHost || roomStatus !== 'LOBBY') return;
     if (socket) {
       socket.emit('set_game_version', { roomId, version: newVer });
     }
@@ -1487,6 +1358,9 @@ export default function App() {
   // СОХРАНЕНИЕ КАСТОМНОГО ДОСЬЕ ШИНОБИ (КЛАН, СТИХИИ, АРХЕТИП)
   const handleSaveCustomNinja = (ninjaData) => {
     setCustomNinja(ninjaData);
+    try {
+      window.dispatchEvent(new Event('naruto_custom_ninja_updated'));
+    } catch {}
     if (ninjaData.name) {
       setPlayerName(ninjaData.name);
     }
@@ -1504,7 +1378,8 @@ export default function App() {
         body: JSON.stringify({ 
           email: emailToSync, 
           customNinja: ninjaData,
-          name: ninjaData.name || playerName
+          name: ninjaData.name || playerName,
+          sessionToken: getAuthSessionToken()
         })
       }).catch(() => {});
     }
@@ -1533,45 +1408,64 @@ export default function App() {
     }
   };
 
+  const copyWithFallback = (text, onSuccess, label) => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(onSuccess)
+        .catch(() => fallbackExecCopy(text, onSuccess, label));
+    } else {
+      fallbackExecCopy(text, onSuccess, label);
+    }
+  };
+
+  const fallbackExecCopy = (text, onSuccess, label) => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) {
+        onSuccess();
+        return;
+      }
+    } catch {}
+    addMessage({
+      id: Math.random().toString(),
+      type: 'system',
+      text: `📋 ${label}: ${text}`,
+      time: getCurrentTime()
+    });
+  };
+
   // КОПИРОВАНИЕ ПРЯМОЙ ССЫЛКИ ДЛЯ ДРУГА
   const handleCopyInviteLink = () => {
     const baseHost = (BACKEND_URL && BACKEND_URL.startsWith('http') && !BACKEND_URL.includes('localhost') && !BACKEND_URL.includes('127.0.0.1'))
       ? BACKEND_URL
       : (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' && window.location.protocol.startsWith('http'))
         ? window.location.origin
-        : OFFICIAL_ONLINE_SERVER;
+        : BACKEND_URL || OFFICIAL_ONLINE_SERVER;
     const inviteUrl = `${baseHost.replace(/\/+$/, '')}/?room=${encodeURIComponent(roomId || 'KONOHA-777')}`;
     const copySuccess = () => {
       setCopiedLink(true);
       audioManager.playSfx('seal');
       setTimeout(() => setCopiedLink(false), 2500);
     };
-
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(inviteUrl)
-        .then(copySuccess)
-        .catch(() => {
-          prompt('Скопируйте прямую ссылку для друга:', inviteUrl);
-        });
-    } else {
-      prompt('Скопируйте прямую ссылку для друга:', inviteUrl);
-    }
+    copyWithFallback(inviteUrl, copySuccess, 'Прямая ссылка на комнату');
   };
 
   // КОПИРОВАНИЕ ТОЛЬКО КОДА КОМНАТЫ
   const handleCopyCodeOnly = () => {
     const code = roomId || 'KONOHA-777';
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(code).then(() => {
-        setCopiedCodeOnly(true);
-        audioManager.playSfx('seal');
-        setTimeout(() => setCopiedCodeOnly(false), 2000);
-      }).catch(() => {
-        prompt('Код комнаты для отправки другу:', code);
-      });
-    } else {
-      prompt('Код комнаты для отправки другу:', code);
-    }
+    copyWithFallback(code, () => {
+      setCopiedCodeOnly(true);
+      audioManager.playSfx('seal');
+      setTimeout(() => setCopiedCodeOnly(false), 2000);
+    }, 'Код комнаты');
   };
 
   // ВХОД В КОМНАТУ ПО КОДУ
@@ -1654,7 +1548,7 @@ export default function App() {
 
   // ПЕРЕКЛЮЧЕНИЕ РЕЖИМА БОЯ (1v1 vs 2v2)
   const handleSetBattleMode = (mode) => {
-    setBattleMode(mode);
+    if (!isHost || roomStatus !== 'LOBBY') return;
     if (socket) {
       socket.emit('set_battle_mode', { roomId, mode });
     }
@@ -1676,7 +1570,7 @@ export default function App() {
 
     // Если включена трансляция боевого клича
     const myVoiceCastEnabled = localStorage.getItem('naruto_my_voice_cast_enabled') !== 'false';
-    if (myVoiceCastEnabled && socket && roomId) {
+    if (myVoiceCastEnabled && socket && roomId && roomStatus !== 'BATTLE') {
       socket.emit('cast_jutsu_voice_shout', {
         roomId,
         senderName: playerName || 'Шиноби',
@@ -1688,8 +1582,12 @@ export default function App() {
   // Отправка скрытого действия
   const handleSendAction = (e) => {
     e.preventDefault();
-    if (!inputText.trim() || isActionLocked || !socket || roomStatus !== 'BATTLE') return;
+    if (!inputText.trim() || isActionLocked || aiThinkingStage.isThinking || corridorState === 'pairing' || !socket?.connected || roomStatus !== 'BATTLE') return;
 
+    if (roundNumber === 1 && selectedJutsuIds.length !== 30 && !isArsenalLocked) {
+      if(!isArsenalOpen)toggleTool('Арсенал');
+      return;
+    }
     const actionTextTrimmed = inputText.trim();
 
     // 🔊 Авто-распознавание легендарной техники в тексте хода и выкрик боевого клича
@@ -1698,69 +1596,16 @@ export default function App() {
       const detectedVoice = getVoiceForJutsu(null, actionTextTrimmed);
       if (detectedVoice) {
         audioManager.playJutsuVoice(detectedVoice);
-        if (socket && roomId) {
-          socket.emit('cast_jutsu_voice_shout', {
-            roomId,
-            senderName: playerName || 'Шиноби',
-            voiceData: detectedVoice
-          });
-        }
       }
     }
 
-    // При отправке хода арсенал окончательно фиксируется на этот бой
-    if (!isArsenalLocked) {
-      setIsArsenalLocked(true);
-      try {
-        localStorage.setItem('naruto_arsenal_locked', 'true');
-      } catch (e) {}
-      socket.emit('confirm_arsenal', {
-        roomId,
-        playerId,
-        selectedJutsuIds,
-        jutsuCount: selectedJutsuIds.length
-      });
-    }
+    if (!isArsenalLocked && roundNumber === 1) handleConfirmArsenal();
 
     socket.emit('submit_hidden_action', {
       roomId,
-      playerId,
       actionText: actionTextTrimmed
     });
 
-    setInputText('');
-  };
-
-  const handleSelectModel = (modelId) => {
-    setActiveModel(modelId);
-    try {
-      localStorage.setItem('naruto_active_model', modelId);
-    } catch (e) {}
-    if (socket) {
-      const customKey = localStorage.getItem('naruto_custom_gemini_key') || undefined;
-      socket.emit('change_ai_model', { roomId, modelId, apiKey: customKey });
-    }
-  };
-
-  const handleToggleCorridor = (enabled) => {
-    setIsCorridorActive(enabled);
-    if (socket) {
-      socket.emit('toggle_developer_corridor', {
-        roomId,
-        enabled,
-        developerName: playerName || 'Кирилл'
-      });
-    }
-  };
-
-  const handleChangeThinkingMode = (mode) => {
-    setAiThinkingMode(mode);
-    try {
-      localStorage.setItem('naruto_ai_thinking_mode', mode);
-    } catch (e) {}
-    if (socket) {
-      socket.emit('set_ai_thinking_mode', { roomId, mode });
-    }
   };
 
   // Синхронизация профиля и всех данных аккаунта с сервером при смене аккаунта или имени
@@ -1800,13 +1645,14 @@ export default function App() {
 
     const payload = {
       email: emailToUse,
-      name: extraData.name || playerName || 'Кирилл',
+      name: extraData.name || playerName || 'Шиноби',
       selectedJutsuIds,
       customNinja,
       activeTitleId,
       unlockedTitles: unlockedTitleIds,
       stats: userProfile?.stats,
       googleConnected: true,
+      sessionToken: getAuthSessionToken(),
       ...extraData
     };
 
@@ -1861,8 +1707,8 @@ export default function App() {
         googleConnected: true
       });
 
-      handleSelectModel('gemini-3.8-flash');
 
+      notificationManager.setAccount(cleanEmail);
       notificationManager.addSystemNotice({
         title: 'Почта привязана к аккаунту',
         body: `Аккаунт успешно сохранен под почтой ${cleanEmail}! Все победы, уровень, 30 техник арсенала и титулы надежно зафиксированы.`
@@ -1911,7 +1757,7 @@ export default function App() {
         })
       });
 
-      if (!res.ok && res.status >= 500) {
+      if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
 
@@ -1942,8 +1788,8 @@ export default function App() {
         if (data.themeSettings && typeof data.themeSettings === 'object') {
           applyTheme(data.themeSettings);
         }
-        handleSelectModel('gemini-3.8-flash');
         audioManager.playSfx('seal');
+        notificationManager.setAccount(cleanEmail);
         notificationManager.addNotification({
           category: 'village',
           title: 'Защищённый аккаунт зарегистрирован',
@@ -1956,6 +1802,7 @@ export default function App() {
     } catch (err) {
       console.warn('Backend server unreachable during registration, saving locally:', err);
 
+      if (isDeveloperAccount(cleanEmail)) return {success:false,error:'Для входа создателя нужен сервер игры.'};
       // OFFLINE / STANDALONE ACC REGISTRATION
       const localAcc = {
         id: `acc_${cleanEmail}`,
@@ -1970,6 +1817,7 @@ export default function App() {
 
       try {
         const existing = JSON.parse(localStorage.getItem('naruto_local_accounts') || '[]');
+        if (existing.some(a => a.email === cleanEmail)) return {success:false,error:'Локальный аккаунт уже существует.'};
         const filtered = existing.filter(a => a.email !== cleanEmail);
         filtered.push(localAcc);
         localStorage.setItem('naruto_local_accounts', JSON.stringify(filtered));
@@ -1993,6 +1841,7 @@ export default function App() {
       setPlayerName(cleanName);
 
       audioManager.playSfx('seal');
+      notificationManager.setAccount(cleanEmail);
       notificationManager.addNotification({
         category: 'village',
         title: 'Локальный аккаунт зарегистрирован',
@@ -2071,8 +1920,8 @@ export default function App() {
         if (data.themeSettings && typeof data.themeSettings === 'object') {
           applyTheme(data.themeSettings);
         }
-        handleSelectModel('gemini-3.8-flash');
         audioManager.playSfx('seal');
+        notificationManager.setAccount(cleanEmail);
         notificationManager.addNotification({
           category: 'village',
           title: 'Вход в аккаунт Конохи',
@@ -2087,12 +1936,15 @@ export default function App() {
 
       try {
         const localAccounts = JSON.parse(localStorage.getItem('naruto_local_accounts') || '[]');
-        const found = localAccounts.find(a => a.email === cleanEmail);
-        if (found) {
+        let found = localAccounts.find(a => a.email === cleanEmail);
+
+        // Offline login requires a previously registered local account.
+        if (found?.passwordHash && !isDeveloperAccount(cleanEmail)) {
           const expectedHash = btoa(unescape(encodeURIComponent(password)));
           if (found.passwordHash && found.passwordHash !== expectedHash) {
             return { success: false, error: 'Неверный пароль для этого локального аккаунта!' };
           }
+          notificationManager.setAccount(cleanEmail);
           setCurrentAccount(found);
           try { localStorage.setItem('naruto_google_accounts', JSON.stringify([found])); } catch {}
 
@@ -2100,6 +1952,7 @@ export default function App() {
           if (savedProf) {
             try {
               const parsed = JSON.parse(savedProf);
+              if (parsed.email !== cleanEmail) throw Error('Другой аккаунт');
               setUserProfile(parsed);
               if (parsed.name) {
                 setPlayerName(parsed.name);
@@ -2130,7 +1983,7 @@ export default function App() {
       const res = await fetch(`${BACKEND_URL}/api/user/change-name`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, newName })
+        body: JSON.stringify({ email, newName, sessionToken: getAuthSessionToken() })
       });
       const data = await res.json();
       if (data.error) {
@@ -2187,6 +2040,7 @@ export default function App() {
 
   return (
     <div 
+      data-combat={inCombat || undefined} data-tool={inCombat && tool || undefined}
       className="relative flex h-screen w-screen overflow-hidden select-none bg-cover bg-center font-sans"
       style={{ backgroundImage: 'var(--app-bg-image)' }}
     >
@@ -2197,19 +2051,19 @@ export default function App() {
       />
 
       {/* Верхнее меню слева: вертикальные иконки сверху вниз */}
-      <TopMenu
-        onOpenRules={() => setIsRulesOpen(true)}
-        onOpenJutsu={() => setIsJutsuOpen(true)}
-        onOpenArsenal={() => setIsArsenalOpen(prev => !prev)}
+      {showLook&&<Appearance close={()=>setShowLook(false)} save={look=>socket?.emit('fighter_look',{roomId,look})}/>}
+      <TopMenu onAppearance={()=>setShowLook(true)} battle={inCombat} activeTool={tool}
+        onOpenRules={()=>toggleTool('Правила')}
+        onOpenJutsu={()=>toggleTool('Книга техник')}
+        onOpenArsenal={()=>toggleTool('Арсенал')}
         onOpenCreator={() => setIsCreatorOpen(true)}
-        onToggleProfile={() => setIsProfileOpen(prev => !prev)}
+        onToggleProfile={()=>{if(inCombat && tool)toggleTool(tool);setIsProfileOpen(prev => !prev);}}
         onOpenChronicle={() => setIsChronicleOpen(true)}
         onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenAiModel={() => setIsAiModelOpen(true)}
         onOpenRanks={() => setIsRanksOpen(true)}
         onOpenMail={() => setIsMailOpen(true)}
         onOpenTitles={() => setIsTitlesOpen(true)}
-        onOpenFriends={() => setIsFriendsOpen(true)}
+        onOpenFriends={()=>{setFriendsTab('friends');setIsFriendsOpen(true);}}
         onOpenClan={() => setIsClanOpen(true)}
         onOpenPersonalProfile={() => setIsPersonalProfileOpen(true)}
         onOpenCustomization={() => setIsCustomizationOpen(true)}
@@ -2222,7 +2076,6 @@ export default function App() {
         activeTitle={TITLES_DATA.find(t => t.id === activeTitleId)?.name || userProfile?.activeTitle || null}
         unreadMailCount={unreadMailCount}
         hasUpdateBadge={hasUpdateBadge}
-        activeModel={activeModel}
         userProfile={userProfile}
         onToggleFullscreen={handleToggleFullscreen}
         isFullscreen={isFullscreen}
@@ -2234,7 +2087,7 @@ export default function App() {
       />
 
       {/* БОКОВОЙ АРСЕНАЛ (если открыт и в режиме боковой панели DRAWER - не перекрывает чат и поле ввода) */}
-      {isArsenalOpen && arsenalViewMode === 'DRAWER' && (
+      {isArsenalOpen && (inCombat || arsenalViewMode === 'DRAWER') && (
         <MyArsenalModal
           isOpen={true}
           viewMode="DRAWER"
@@ -2242,7 +2095,7 @@ export default function App() {
           onToggleViewMode={handleToggleArsenalMode}
           onClose={() => setIsArsenalOpen(false)}
           selectedJutsuIds={selectedJutsuIds}
-          allJutsu={defaultJutsuData}
+          allJutsu={catalog} filterCache={libraryFilters}
           onRemoveJutsu={(id) => toggleSelectJutsu(id)}
           onClearArsenal={clearArsenal}
           onOpenJutsuBook={() => {
@@ -2261,165 +2114,56 @@ export default function App() {
       )}
 
       {/* ЦЕНТРАЛЬНАЯ ЗОНА: Главный экран, Арена и Battle Log (автоматически сжимается без наложения) */}
-      <main className="relative z-10 flex flex-col flex-1 min-w-0 max-w-5xl mx-auto my-3 px-2 sm:px-4 h-[calc(100vh-1.5rem)]">
-        
-        {/* 1. ГЛАВНАЯ ШАПКА С СЕЛЕКТОРОМ ВЕРСИИ НА САМОМ ВИДНОМ МЕСТЕ */}
-        {/* 1. ГЛАВНАЯ ШАПКА */}
-        <header className="glass-panel border border-white/10 rounded-t-2xl px-5 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse shadow-lg shadow-red-500/50" />
-            <h1 className="text-sm font-bold tracking-wider uppercase text-zinc-100 flex items-center gap-2">
-              <Swords className="w-4 h-4 text-amber-500" />
-              {roomStatus === 'LOBBY' 
-                ? 'Главное Меню Шиноби' 
-                : (battleMode === '2v2' ? '👥 Командный бой 2 на 2' : '🗡️ Боевая Арена Шиноби')}
-            </h1>
-            {roomStatus === 'BATTLE' && battleMode === '2v2' && (
-              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg border shadow-sm ${
-                myTeam === 'blue' 
-                  ? 'bg-blue-950/80 border-blue-500/60 text-blue-300' 
-                  : 'bg-red-950/80 border-red-500/60 text-red-300'
-              }`}>
-                {myTeam === 'blue' ? '🔵 Вы: Команда Синих' : '🔴 Вы: Команда Красных'}
-              </span>
-            )}
-            {activeBotInfo && roomStatus === 'BATTLE' && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-950/70 border border-red-500/40 text-[11px] font-bold text-red-300">
-                <span>{activeBotInfo.avatar}</span>
-                <span>vs {activeBotInfo.name}</span>
-              </span>
-            )}
+      <main className="arena-main relative z-10 flex flex-col flex-1 min-w-0">
+        <header className="arena-header glass-panel">
+          <div className="arena-status">
+            <span className="signal" data-connected={isConnected} role="status"
+              aria-label={isConnected ? 'Сервер подключён' : 'Подключение к серверу'}
+              title={isConnected ? 'Сервер подключён' : 'Подключение к серверу'} />
+            <h1>{roomStatus === 'LOBBY' ? 'Арена Конохи' : roomStatus === 'FINISHED' ? 'Итоги боя' : battleMode === '2v2' ? 'Бой 2 на 2' : 'Дуэль'}</h1>
             {roomStatus === 'BATTLE' && (
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                Раунд {roundNumber}
-              </span>
+              <>
+                <span>Раунд {roundNumber}</span>
+                {battleMode === '2v2' && <span className={myTeam === 'blue' ? 'text-blue-300' : 'text-red-300'}>{myTeam === 'blue' ? 'Синие' : 'Красные'}</span>}
+                {activeBotInfo && <span className="truncate">{activeBotInfo.avatar} {activeBotInfo.name}</span>}
+              </>
             )}
             {isCorridorActive && (
-              <span 
-                onClick={() => setIsDeveloperCorridorOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-0.5 rounded-lg bg-gradient-to-r from-amber-500/25 to-orange-500/25 text-amber-200 border border-amber-500/50 cursor-pointer hover:border-amber-400 transition shadow-sm"
-                title="Комната подключена к Коридору Хоста (Кирилл). Нажмите для открытия настроек."
-              >
-                <Crown className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-                <span className="font-bold">👑 Коридор Хоста</span>
-              </span>
+              <button type="button" onClick={() => setIsDeveloperCorridorOpen(true)} className="arena-corridor"
+                title={corridorHost ? 'Коридор подключён · ' + corridorHost : 'Коридор подключён'}>
+                <Crown size={14}/> Коридор
+              </button>
             )}
           </div>
-
-          {/* СЕЛЕКТОР ВЕРСИИ */}
-          <div className="flex items-center gap-2 bg-black/80 border border-amber-500/50 rounded-xl px-3 py-1.5 shadow-inner">
-            <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Zap className="w-3.5 h-3.5 text-amber-400" />
-              Версия:
-            </span>
-            <div className="relative">
-              <select
-                disabled={roomStatus === 'BATTLE'}
-                value={gameVersion}
-                onChange={(e) => changeVersion(e.target.value)}
-                className="appearance-none bg-zinc-900 text-zinc-100 font-bold text-xs rounded-lg pl-3 pr-8 py-1.5 border border-amber-500/40 outline-none focus:border-amber-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 transition"
-              >
+          <div className="arena-controls">
+            <label className="arena-version">
+              <select aria-label="Версия правил" disabled={!isHost || roomStatus !== 'LOBBY'} value={gameVersion} onChange={e => changeVersion(e.target.value)}>
                 <option value="0.3.2">0.3.2 Базовая</option>
                 <option value="0.3.3">0.3.3 Тактическая</option>
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-amber-400 absolute right-2.5 top-2 pointer-events-none" />
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5 text-xs text-zinc-400">
-            {/* Кнопка быстрого звука */}
-            <button
-              type="button"
-              onClick={toggleAudio}
-              title={audioState.isPlaying && !audioState.isMuted ? 'Выключить музыку' : 'Включить опенинг (Black Clover / Наруто)'}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm ${
-                audioState.isPlaying && !audioState.isMuted
-                  ? 'bg-amber-500/20 border-amber-500/60 text-amber-300 shadow-amber-500/10'
-                  : 'bg-zinc-900/80 border-white/10 text-zinc-400 hover:text-zinc-200 hover:border-white/20'
-              }`}
-            >
-              {audioState.isPlaying && !audioState.isMuted ? (
-                <Volume2 className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-              ) : (
-                <VolumeX className="w-3.5 h-3.5 text-zinc-500" />
-              )}
-              <span className="hidden sm:inline text-[11px]">
-                {audioState.isPlaying && !audioState.isMuted ? 'Музыка 🎵' : 'Звук'}
-              </span>
+              <ChevronDown size={14}/>
+            </label>
+            <button type="button" className="arena-volume" onClick={toggleAudio}
+              title={audioState.isPlaying && !audioState.isMuted ? 'Выключить музыку' : 'Включить музыку'}>
+              {audioState.isPlaying && !audioState.isMuted ? <Volume2 size={16}/> : <VolumeX size={16}/>}
             </button>
-
-            {roomStatus === 'BATTLE' && (
-              <button
-                type="button"
-                onClick={handleReturnToLobby}
-                title="Завершить дуэль и выйти в Главное Меню"
-                className="px-2.5 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-red-950/60 border border-white/10 hover:border-red-500/50 text-[11px] font-bold text-zinc-300 hover:text-red-300 transition flex items-center gap-1 cursor-pointer"
-              >
-                <span>🏠 Главное Меню</span>
-              </button>
+            <span className="arena-count"><Users size={14}/>{playerCount}/{maxPlayers}</span>
+            <button type="button" onClick={handleCopyInviteLink} title="Скопировать ссылку на комнату" className="arena-copy">
+              <span className="truncate">{roomId || 'Комната'}</span> {copiedLink ? <Check size={14}/> : <Copy size={14}/>}
+            </button>
+            {roomStatus !== 'LOBBY' && (
+              <button type="button" onClick={handleReturnToLobby} title="Завершить дуэль и выйти в лобби" className="arena-exit">В лобби</button>
             )}
-
-            <span className="flex items-center gap-1 font-mono">
-              <Users className="w-3.5 h-3.5 text-cyan-400" /> {playerCount}/{maxPlayers}
-            </span>
-            <span className="text-zinc-600">|</span>
-            <div className="font-mono text-zinc-300 flex items-center gap-1.5 bg-zinc-900/80 px-2 py-1 rounded-lg border border-white/10">
-              <span className="text-zinc-400 text-[11px]">Комната:</span>
-              <b className="text-amber-400">{roomId}</b>
-              <button
-                type="button"
-                onClick={handleCopyInviteLink}
-                title="Скопировать ссылку для приглашения друга"
-                className="text-zinc-400 hover:text-amber-300 p-0.5 rounded transition cursor-pointer"
-              >
-                {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
-            </div>
           </div>
         </header>
 
-        {/* 2. ТЕЛО ЭКРАНА: ГЛАВНОЕ МЕНЮ ИЛИ БОЕВАЯ АРЕНА */}
         {roomStatus === 'LOBBY' ? (
-          /* ========================================================= */
-          /* КРАСИВОЕ ОТДЕЛЬНОЕ ГЛАВНОЕ МЕНЮ (ПОЛНОЦЕННЫЙ ЭКРАН ВЫБОРА) */
-          /* ========================================================= */
-          <div className="glass-panel border-x border-b border-white/10 flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4 sm:space-y-5 rounded-b-2xl">
-            {/* 1. HERO БАННЕР С ПРИВЕТСТВИЕМ И ИМЕНЕМ БОЙЦА (MLBB PRESTIGE SHOWCASE) */}
-            <div className="relative rounded-3xl p-4 sm:p-6 bg-gradient-to-br from-amber-950/40 via-zinc-950/90 to-zinc-900 border border-amber-500/30 shadow-2xl overflow-visible">
-              
-              {/* Верхняя строка: Заголовок арены и статус */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-2xl drop-shadow-md">⛩️</span>
-                  <div>
-                    <h2 className="text-sm sm:text-base font-black uppercase tracking-wider text-amber-300 flex items-center gap-2">
-                      Боевая Арена Конохи
-                    </h2>
-                    <p className="text-[11px] text-zinc-400">
-                      Тактическая ролевая арена шиноби. Подготовьте боевой арсенал и начните дуэль!
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 self-start sm:self-auto">
-                  <span className="text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1.5 shadow-sm">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>Арена активна</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* Основной блок: Престижная карточка бойца (MLBB Hero Podium) */}
-              <div className="mt-4 flex flex-col xl:flex-row xl:items-center justify-between gap-5 p-4 sm:p-5 rounded-2xl bg-black/60 border border-white/10 shadow-inner overflow-visible">
-                
-                {/* Левая часть: 3D Аватар в рамке с безопасным подиумом + Информация об игроке */}
-                <div className="flex items-center gap-4 sm:gap-6 min-w-0">
-                  {/* Подиум 3D-рамки с просторными безопасными отступами под размах крыльев (MLBB Frame Stage) */}
-                  <div 
-                    onClick={() => setIsCustomizationOpen(true)}
-                    className="relative cursor-pointer group shrink-0 mx-5 sm:mx-7 my-3 flex items-center justify-center"
-                    title="Нажмите, чтобы настроить аватарку (загрузить фото с ПК) и наградную рамку"
-                  >
+          <div className="arena-lobby dojo glass-panel flex-1 min-h-0 overflow-y-auto">
+            <section className="arena-hero" data-scenery="moon" aria-label="Ваш шиноби">
+              <div className="arena-identity">
+                <button type="button" onClick={() => setIsCustomizationOpen(true)}
+                  className="hero-avatar relative cursor-pointer group shrink-0 flex items-center justify-center"
+                  title="Изменить аватар и рамку" aria-label="Изменить аватар и рамку">
                     {/* Мягкий рассеянный фоновый свет под подиумом */}
                     <div className="absolute -inset-5 rounded-full bg-amber-500/20 blur-xl pointer-events-none group-hover:bg-amber-500/35 transition duration-500" />
                     
@@ -2430,7 +2174,7 @@ export default function App() {
                       const avContent = isImg ? (
                         <img src={av} alt="Avatar" className="w-full h-full object-cover" />
                       ) : (
-                        <span className="text-2xl drop-shadow-md">{av}</span>
+                        <span className="text-4xl drop-shadow-md">{av}</span>
                       );
                       if (userFrame && typeof userFrame.renderFrame === 'function') {
                         return (
@@ -2459,352 +2203,126 @@ export default function App() {
                       );
                     })()}
 
-                    {/* Подсказка редактирования */}
-                    <span className="absolute -bottom-2.5 px-2 py-0.5 rounded-full bg-black/90 border border-amber-500/50 text-amber-300 text-[9px] font-mono font-bold shadow-md opacity-0 group-hover:opacity-100 transition whitespace-nowrap z-30">
-                      🎨 Изменить облик
-                    </span>
-                  </div>
-
-                  {/* Текстовая информация о бойце */}
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-base sm:text-lg font-black text-white tracking-wide truncate">
-                        {playerName || 'Шиноби'}
-                      </h3>
-                      {isDeveloperAccount(currentAccount?.email || userProfile?.email) && (
-                        <span className="text-[11px] font-black bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600 text-white px-2.5 py-0.5 rounded-full border border-amber-300 shadow-md flex items-center gap-1">
-                          👑 Создатель
-                        </span>
-                      )}
-                      {customNinja?.clan && (
-                        <span className="text-[11px] font-mono text-cyan-300 bg-cyan-950/80 px-2.5 py-0.5 rounded-lg border border-cyan-700/40 font-bold">
-                          {customNinja.clan}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 flex-wrap text-xs font-mono">
-                      <span 
-                        className="px-2 py-0.5 rounded-md font-bold border"
-                        style={{
-                          color: getPlayerFrameById(userProfile?.frameId, userProfile).rarityColor,
-                          borderColor: `${getPlayerFrameById(userProfile?.frameId, userProfile).rarityColor}60`,
-                          backgroundColor: `${getPlayerFrameById(userProfile?.frameId, userProfile).rarityColor}15`
-                        }}
-                      >
-                        Рамка: {getPlayerFrameById(userProfile?.frameId, userProfile).name}
-                      </span>
-                      <span className="text-zinc-500">•</span>
-                      <span className="text-zinc-300">
-                        {customNinja 
-                          ? `${customNinja.elements?.join(' + ')} • ${customNinja.archetype || 'Универсал'}`
-                          : (profile ? `${profile.clan} • ${profile.speed || 28} м/с` : 'Досье можно настроить 🥷')}
-                      </span>
-                    </div>
-
-                    <div className="text-[11px] text-zinc-400 font-mono flex items-center gap-2.5">
-                      <span>Ранг: <strong className="text-amber-400">{userProfile?.rank?.title || 'Генин'}</strong> (Ур. {userProfile?.level || 1})</span>
-                      <span>•</span>
-                      <span>Побед: <strong className="text-emerald-400">{userProfile?.battlesWon || 0}</strong></span>
-                    </div>
+                </button>
+                <div className="min-w-0">
+                  <button type="button" className="hero-rank" onClick={() => setIsRanksOpen(true)} title="Посмотреть ранги">
+                    <RankInsignia level={userProfile?.level || 1} mini/>
+                    {isDeveloperAccount(currentAccount?.email || userProfile?.email) && <Crown size={15} aria-label="Создатель"/>}
+                    <span>{rankCaption(userProfile) || 'Студент Академии'}</span> · Ур. {userProfile?.level || 1}
+                  </button>
+                  <label className="hero-name" title="Изменить имя бойца">
+                    <input type="text" value={playerName} aria-label="Имя бойца"
+                      onChange={e => handleNameChange(e.target.value)} onBlur={() => commitPlayerName()}
+                      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+                      placeholder="Введите имя"/>
+                    <Pencil size={15}/>
+                  </label>
+                  <p className="hero-meta">
+                    {[customNinja?.clan || profile?.clan, customNinja?.elements?.join(' + '), customNinja?.archetype, 'Побед ' + (userProfile?.battlesWon || 0)].filter(Boolean).join(' · ')}
+                  </p>
+                  <div className="hero-progress">
+                    <progress aria-label="Прогресс уровня" max="100" value={userProfile?.progressPercent || 0}/>
+                    <span>{userProfile?.currentXpInLevel || 0} / {userProfile?.xpRequiredForNextLevel || 400} XP</span>
                   </div>
                 </div>
-
-                {/* Правая часть: Кнопки действий (MLBB Action Pills) */}
-                <div className="flex items-center gap-2 flex-wrap shrink-0 pt-2 xl:pt-0 border-t xl:border-t-0 border-white/5">
-                  <button
-                    type="button"
-                    onClick={() => setIsPersonalProfileOpen(true)}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm hover:scale-105 active:scale-95"
-                    title="Личные победы, винрейт, ранг и боевые титулы"
-                  >
-                    <Trophy className="w-4 h-4 text-amber-400" />
-                    <span>🏆 Профиль</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsCreatorOpen(true)}
-                    className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm hover:scale-105 active:scale-95"
-                    title="Настроить клан, стихии и додзюцу"
-                  >
-                    <span>✏️ Досье</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsArsenalOpen(true)}
-                    className="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/50 text-cyan-300 text-xs font-bold transition cursor-pointer flex items-center gap-1.5 shadow-sm hover:scale-105 active:scale-95"
-                    title="Выбрать до 30 техник в боевой арсенал"
-                  >
-                    <Swords className="w-4 h-4" />
-                    <span>Арсенал ({selectedJutsuIds.length}/30)</span>
-                  </button>
-                </div>
               </div>
-
-              {/* Поле ввода имени */}
-              <div className="mt-4 pt-3 border-t border-white/10 flex flex-col sm:flex-row items-start sm:items-center gap-3 justify-between">
-                <label className="text-xs font-bold text-amber-400 flex items-center gap-1.5 shrink-0">
-                  <User className="w-3.5 h-3.5" /> Имя вашего бойца:
-                </label>
-                <div className="flex items-center gap-2 w-full sm:w-auto">
-                  <input
-                    type="text"
-                    value={playerName}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    onBlur={() => commitPlayerName()}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        commitPlayerName();
-                      }
-                    }}
-                    placeholder="Введите имя бойца (напр. Учиха Саске)..."
-                    className="bg-black/80 border border-white/15 focus:border-amber-400 px-3.5 py-1.5 rounded-xl text-xs font-bold text-zinc-100 placeholder-zinc-500 outline-none w-full sm:w-72 transition"
-                  />
-                </div>
+              <div className="hero-actions">
+                {equippedTitle && <button type="button" className="hero-title-medal" onClick={() => setIsTitlesOpen(true)}>
+                  <TitleMedal title={equippedTitle}/>{equippedTitle.name}
+                </button>}
+                <button type="button" onClick={() => setIsPersonalProfileOpen(true)}><Trophy size={15}/>Профиль</button>
+                <button type="button" onClick={() => setIsCreatorOpen(true)}><UserPlus size={15}/>Досье</button>
+                <button type="button" onClick={() => setIsArsenalOpen(true)}><Swords size={15}/>Арсенал {selectedJutsuIds.length}/30</button>
               </div>
-            </div>
-
-            {/* 2. ВКЛАДКИ РЕЖИМОВ: PVP С ДРУГОМ vs СОЛО-ТРЕНИРОВКА С БОТОМ */}
-            <div className="flex items-center gap-2 p-1 bg-black/60 border border-white/10 rounded-2xl">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveLobbyTab('pvp');
-                  audioManager.playSfx('click');
-                }}
-                className={`flex-1 py-3 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer ${
-                  activeLobbyTab === 'pvp'
-                    ? 'bg-gradient-to-r from-amber-600 to-amber-500 text-white shadow-lg shadow-amber-600/30'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
-                }`}
-              >
-                <Users className="w-4 h-4" />
-                <span>👥 Дуэль с другом (PvP онлайн)</span>
+            </section>
+            <div className="arena-modes" role="group" aria-label="Режим игры">
+              <button type="button" aria-pressed={activeLobbyTab === 'pvp'}
+                onClick={() => { setActiveLobbyTab('pvp'); audioManager.playSfx('click'); }}>
+                <ModeCrest/>
+                <span>Против игрока<small>Дуэль или бой команд</small></span>
+                <CheckCircle2 size={18}/>
               </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveLobbyTab('bot');
-                  audioManager.playSfx('click');
-                }}
-                className={`flex-1 py-3 px-3 sm:px-4 rounded-xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition cursor-pointer ${
-                  activeLobbyTab === 'bot'
-                    ? 'bg-gradient-to-r from-cyan-600 to-cyan-500 text-white shadow-lg shadow-cyan-600/30'
-                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-white/5'
-                }`}
-              >
-                <Bot className="w-4 h-4" />
-                <span>🤖 Тренировка с ИИ-ботом (Соло)</span>
+              <button type="button" aria-pressed={activeLobbyTab === 'bot'}
+                onClick={() => { setActiveLobbyTab('bot'); audioManager.playSfx('click'); }}>
+                <ModeCrest training/>
+                <span>Против ИИ<small>Одиночная тренировка</small></span>
+                <CheckCircle2 size={18}/>
               </button>
             </div>
 
             {/* 3. КОНТЕНТ ВКЛАДКИ PVP: С ДРУГОМ (С КОМНАТАМИ И РЕЖИМОМ 2НА2) */}
             {activeLobbyTab === 'pvp' && (
-              <div className="space-y-4 bg-gradient-to-b from-amber-950/20 to-black/40 border border-amber-500/20 rounded-2xl p-4 sm:p-5 shadow-xl">
-                
-                {/* 3.1. УПРАВЛЕНИЕ КОМНАТОЙ И ПРИГЛАШЕНИЕ ДРУГА */}
-                <div className="bg-black/60 border border-white/10 rounded-xl p-4 space-y-3">
-                  {/* Верхняя строка: Код комнаты и Статус сети */}
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="dojo-pvp">
+                <section className="room-panel" aria-label="Комната">
+                  <div className="dojo-heading">
+                    <h2>Ваша комната</h2>
+                    {isConnected ? <span className="dojo-live">{playerCount} из {maxPlayers} в сети</span> :
+                      <button type="button" onClick={() => setIsSettingsOpen(true)}>Сменить сервер</button>}
+                  </div>
+                  <button type="button" className="dojo-code" onClick={handleCopyCodeOnly} title="Скопировать код комнаты">
+                    <strong>{roomId}</strong>
+                    {copiedCodeOnly ? <><Check size={16}/>Скопировано</> : <><Copy size={16}/>Копировать</>}
+                  </button>
+                  <div className="arena-invites">
+                    <button type="button" onClick={handleCopyInviteLink} title="Скопировать ссылку на комнату">
+                      {copiedLink ? <Check size={16}/> : <Share2 size={16}/>}
+                      {copiedLink ? 'Скопировано' : 'Ссылка для друга'}
+                    </button>
+                    <button type="button" onClick={() => handleCreateRoom()} title="Создать комнату с новым кодом">
+                      <Plus size={16}/>Новая комната
+                    </button>
+                  </div>
+                  {lobbyNotification && <div role="status" className="dojo-note" data-kind={lobbyNotification.type}>
+                    {lobbyNotification.text}
+                    <button type="button" aria-label="Закрыть уведомление" onClick={() => setLobbyNotification(null)}><X size={16}/></button>
+                  </div>}
+                  <form onSubmit={handleJoinByCode}>
+                    <label htmlFor="dojo-room">Войти в другую комнату</label>
                     <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[11px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
-                          <Share2 className="w-3.5 h-3.5" /> Комната битвы шиноби:
-                        </span>
-                        {/* Индикатор связи с сервером */}
-                        <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full flex items-center gap-1.5 border ${
-                          isConnected 
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' 
-                            : 'bg-rose-500/15 text-rose-300 border-rose-500/40 animate-pulse'
-                        }`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${isConnected ? 'bg-emerald-400' : 'bg-rose-500'}`} />
-                          <span>{isConnected ? '🟢 Сервер: На связи' : '🟡 Сервер: Подключение...'}</span>
-                        </span>
-                        {!isConnected && (
-                          <button
-                            type="button"
-                            onClick={() => setIsSettingsOpen(true)}
-                            className="text-[10px] text-amber-400 hover:text-amber-300 underline font-mono cursor-pointer"
-                          >
-                            ⚙️ Сменить адрес сервера
-                          </button>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-base sm:text-lg font-mono font-black text-zinc-100 bg-amber-500/15 border border-amber-500/40 px-3 py-1 rounded-xl">
-                          {roomId}
-                        </span>
-                        <span className="text-xs text-zinc-400 font-mono">
-                          ({playerCount}/{maxPlayers} бойцов в лобби)
-                        </span>
-                      </div>
+                      <input id="dojo-room" type="text" value={joinCodeInput} onChange={e => setJoinCodeInput(e.target.value)}
+                        placeholder="Код или ссылка" aria-label="Код или ссылка на комнату"/>
+                      <button type="submit" disabled={!joinCodeInput.trim()}>Войти</button>
                     </div>
-
-                    {/* Кнопки: Скопировать код, Скопировать ссылку и Создать новую комнату */}
-                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                      <button
-                        type="button"
-                        onClick={handleCopyCodeOnly}
-                        title="Скопировать только код комнаты для отправки другу"
-                        className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md ${
-                          copiedCodeOnly
-                            ? 'bg-emerald-600 text-white shadow-emerald-600/30 ring-1 ring-emerald-400'
-                            : 'bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-500/30'
-                        }`}
-                      >
-                        {copiedCodeOnly ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                        <span>{copiedCodeOnly ? 'Код скопирован!' : `Скопировать код (${roomId})`}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={handleCopyInviteLink}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md ${
-                          copiedLink
-                            ? 'bg-emerald-600 text-white shadow-emerald-600/30 ring-1 ring-emerald-400'
-                            : 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/30'
-                        }`}
-                      >
-                        {copiedLink ? <Check className="w-4 h-4" /> : <Share2 className="w-4 h-4" />}
-                        <span>{copiedLink ? 'Ссылка скопирована!' : 'Скопировать ссылку'}</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleCreateRoom()}
-                        title="Сгенерировать новый уникальный код комнаты"
-                        className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/15 hover:border-amber-400/50 text-xs font-bold text-zinc-200 transition flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4 text-amber-400" />
-                        <span>Новая комната</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Оповещение лобби при входе соперника или ошибках */}
-                  {lobbyNotification && (
-                    <div className={`p-2.5 rounded-xl text-xs font-bold border flex items-center justify-between gap-2 animate-fadeIn ${
-                      lobbyNotification.type === 'error'
-                        ? 'bg-rose-950/80 text-rose-200 border-rose-500/60'
-                        : lobbyNotification.type === 'join' || lobbyNotification.type === 'success'
-                        ? 'bg-emerald-950/80 text-emerald-200 border-emerald-500/60'
-                        : 'bg-amber-950/80 text-amber-200 border-amber-500/60'
-                    }`}>
-                      <div className="flex items-center gap-2">
-                        <span className="text-base">
-                          {lobbyNotification.type === 'error' ? '⚠️' : lobbyNotification.type === 'join' ? '🥷' : 'ℹ️'}
-                        </span>
-                        <span>{lobbyNotification.text}</span>
-                      </div>
-                      <button 
-                        type="button" 
-                        onClick={() => setLobbyNotification(null)} 
-                        className="text-zinc-400 hover:text-white px-2 py-0.5 rounded cursor-pointer"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Ввод кода комнаты вручную */}
-                  <form onSubmit={handleJoinByCode} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <span className="text-[11px] text-zinc-400 shrink-0 font-medium">
-                      Или войти в существующую комнату по коду:
-                    </span>
-                    <div className="flex items-center gap-2 flex-1">
-                      <input
-                        type="text"
-                        value={joinCodeInput}
-                        onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                        placeholder="Напр. KONOHA-777, CHIDORI-318..."
-                        className="flex-1 bg-black/80 border border-white/15 focus:border-amber-400 px-3 py-1.5 rounded-xl text-xs font-mono font-bold text-zinc-100 placeholder-zinc-500 outline-none transition"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!joinCodeInput.trim()}
-                        className="px-4 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-xs font-black text-white transition cursor-pointer shadow-md"
-                      >
-                        Войти
-                      </button>
-                    </div>
+                    <small>Для входа по коду выберите тот же сервер, что и друг.</small>
                   </form>
-                  <p className="text-[10px] text-zinc-500">
-                    💡 Чтобы играть вместе, оба бойца должны быть подключены к серверу и находиться в комнате с одинаковым кодом.
-                  </p>
-                </div>
+                </section>
 
-                {/* 3.2. ВЫБОР ФОРМАТА БИТВЫ: 1v1 ИЛИ 2v2 */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
-                    Формат сражения:
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => handleSetBattleMode('1v1')}
-                      className={`p-3.5 rounded-xl border text-left transition relative flex flex-col justify-between cursor-pointer ${
-                        battleMode === '1v1'
-                          ? 'border-amber-500 bg-amber-500/15 shadow-md shadow-amber-500/10 ring-1 ring-amber-500/40'
-                          : 'border-white/10 bg-black/40 hover:border-white/20'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
-                          <Swords className="w-4 h-4 text-amber-400" /> 🗡️ 1 на 1 (Одиночная дуэль)
-                        </span>
-                        {battleMode === '1v1' && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-black">
-                            АКТИВЕН
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-zinc-400 leading-snug">
-                        Классическое противостояние двух шиноби. Прямой поединок умов и скрытых техник один на один.
-                      </p>
+                <section className="dojo-options" aria-label="Настройки боя">
+                  <div className="dojo-heading"><h2>Формат боя</h2>{!isHost && <span>Выбирает хост</span>}</div>
+                  <div className="dojo-pair">
+                    <button type="button" disabled={!isHost} aria-pressed={battleMode === '1v1'} onClick={() => handleSetBattleMode('1v1')}>
+                      <Swords/>Дуэль <b>1 × 1</b>
                     </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSetBattleMode('2v2')}
-                      className={`p-3.5 rounded-xl border text-left transition relative flex flex-col justify-between cursor-pointer ${
-                        battleMode === '2v2'
-                          ? 'border-cyan-400 bg-cyan-500/20 shadow-md shadow-cyan-500/20 ring-1 ring-cyan-400/50'
-                          : 'border-white/10 bg-black/40 hover:border-white/20'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
-                          <Users2 className="w-4 h-4 text-cyan-400" /> 👥 2 на 2 (Командный бой 4 шиноби)
-                        </span>
-                        {battleMode === '2v2' && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-400 text-black">
-                            АКТИВЕН
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-zinc-400 leading-snug">
-                        Командный бой 4 бойцов: связки стихий (Ветер + Огонь), взаимное прикрытие, спасение союзника и командные тактики!
-                      </p>
+                    <button type="button" disabled={!isHost} aria-pressed={battleMode === '2v2'} onClick={() => handleSetBattleMode('2v2')}>
+                      <Users2/>Команды <b>2 × 2</b>
                     </button>
                   </div>
-                </div>
+                  <p>{battleMode === '1v1' ? 'Оба хода скрыты до конца раунда. Мастер оценивает их одновременно.' : 'Четыре бойца. Свободные места можно заполнить союзниками и соперниками под управлением ИИ.'}</p>
+                  <h2>Правила</h2>
+                  <div className="dojo-pair">
+                    <button type="button" disabled={!isHost} aria-pressed={gameVersion === '0.3.2'} onClick={() => changeVersion('0.3.2')}>
+                      <Zap/>Базовые <b>0.3.2</b>
+                    </button>
+                    <button type="button" disabled={!isHost} aria-pressed={gameVersion === '0.3.3'} onClick={() => changeVersion('0.3.3')}>
+                      <Compass/>Тактические <b>0.3.3</b>
+                    </button>
+                  </div>
+                  <p>{gameVersion === '0.3.2' ? 'Мастер учитывает взаимодействие техник и расход чакры без точного расчёта расстояний.' : 'На исход влияют дистанция, скорость и траектория полёта техник.'}</p>
+                </section>
 
                 {/* 3.3-A. ВИТРИНА ПРОТИВОСТОЯНИЯ 1 НА 1 (PVP 1v1 MATCH ARENA) */}
                 {battleMode === '1v1' && (
-                  <div className="space-y-3 bg-black/60 border border-white/10 rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+                  <div className="dojo-lineup space-y-3">
                     <div className="flex items-center justify-between border-b border-white/10 pb-3">
                       <span className="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
-                        <Swords className="w-4 h-4 text-amber-400" /> Участники дуэли 1 на 1:
+                        <Swords className="w-4 h-4 text-amber-400" /> Участники дуэли
                       </span>
                       <span className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${
                         playersList.length >= 2 
                           ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50 animate-pulse' 
                           : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
                       }`}>
-                        {playersList.length >= 2 ? '⚔️ ОБА БОЙЦА В ЛОББИ' : '⏳ ОЖИДАНИЕ ВТОРОГО ШИНОБИ (1/2)'}
+                        {playersList.length >= 2 ? 'Оба бойца в комнате' : 'Ожидаем соперника'}
                       </span>
                     </div>
 
@@ -2827,7 +2345,7 @@ export default function App() {
                         return (
                           <div 
                             onClick={isMe ? () => setIsCustomizationOpen(true) : undefined}
-                            className={`relative shrink-0 flex items-center justify-center mx-2.5 my-1 ${isMe ? 'cursor-pointer group' : ''}`}
+                            className={`relative shrink-0 flex items-center justify-center mx-6 my-3 ${isMe ? 'cursor-pointer group' : ''}`}
                             title={isMe ? 'Нажмите, чтобы настроить аватарку и 3D-рамку' : (playerFrame?.name || 'Шиноби')}
                           >
                             {playerFrame && typeof playerFrame.renderFrame === 'function' ? (
@@ -2863,7 +2381,7 @@ export default function App() {
                                 </span>
                               </div>
                               <span className="text-[10px] text-zinc-400 font-mono block mt-0.5">
-                                🔵 Команда Синих • Готов к дуэли
+                                Синие · Готов к дуэли
                               </span>
                             </div>
                             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400 shrink-0" title="В сети" />
@@ -2883,7 +2401,7 @@ export default function App() {
                                   </span>
                                 </div>
                                 <span className="text-[10px] text-emerald-400 font-mono block mt-0.5 font-bold">
-                                  🔴 Команда Красных • Подключен!
+                                  Красные · Готов к дуэли
                                 </span>
                               </div>
                               <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400 animate-pulse shrink-0" title="В сети" />
@@ -2891,14 +2409,14 @@ export default function App() {
                           ) : (
                             <div className="p-3.5 rounded-2xl bg-zinc-900/40 border border-dashed border-amber-500/40 flex items-center gap-3">
                               <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-xl shrink-0 text-amber-400 animate-pulse mx-2.5 my-1">
-                                ⏳
+                                <UserPlus/>
                               </div>
                               <div className="min-w-0 flex-1">
                                 <span className="text-xs font-bold text-amber-300 block">
-                                  Слот соперника ожидает друга
+                                  Пригласите друга
                                 </span>
                                 <p className="text-[10px] text-zinc-400 line-clamp-1">
-                                  Друг вводит код комнаты <strong className="text-amber-200 font-mono">{roomId}</strong>
+                                  Код комнаты <strong className="text-amber-200 font-mono">{roomId}</strong>
                                 </p>
                               </div>
                               <button
@@ -2918,10 +2436,10 @@ export default function App() {
 
                 {/* 3.3. КОМАНДНАЯ СЕТКА (В РЕЖИМЕ 2v2) */}
                 {battleMode === '2v2' && (
-                  <div className="space-y-3 bg-black/60 border border-white/10 rounded-xl p-4">
+                  <div className="dojo-lineup space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-1.5">
-                        <Users className="w-3.5 h-3.5 text-cyan-400" /> Составы команд (4 слота шиноби):
+                        <Users className="w-3.5 h-3.5 text-cyan-400" /> Состав команд
                       </span>
                       <span className="text-[11px] text-zinc-400 font-mono">
                         Ваша команда: <b className={myTeam === 'blue' ? 'text-blue-400' : 'text-red-400'}>
@@ -3089,7 +2607,7 @@ export default function App() {
                           className="w-4 h-4 rounded text-amber-500 bg-zinc-900 border-white/20 focus:ring-amber-500 cursor-pointer"
                         />
                         <span className="font-semibold text-zinc-200">
-                          Автоматически заполнять свободные слоты легендарными шиноби (Кооператив)
+                          Заполнить свободные места бойцами ИИ
                         </span>
                       </label>
                       <span className="text-[10px] text-amber-400 font-mono hidden sm:inline">
@@ -3099,506 +2617,85 @@ export default function App() {
                   </div>
                 )}
 
-                {/* 3.4. ВЫБОР ВЕРСИИ ДЛЯ БИТВЫ */}
-                <div className="space-y-2">
-                  <label className="text-xs font-bold text-zinc-300 uppercase tracking-wider block">
-                    Регламент судейства ИИ-Ведущего:
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => changeVersion('0.3.2')}
-                      className={`p-3.5 rounded-xl border text-left transition relative flex flex-col justify-between ${
-                        gameVersion === '0.3.2'
-                          ? 'border-amber-500 bg-amber-500/15 shadow-md shadow-amber-500/10'
-                          : 'border-white/10 bg-black/40 hover:border-white/20'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
-                          <Zap className="w-4 h-4 text-amber-400" /> 0.3.2 Базовая
-                        </span>
-                        {gameVersion === '0.3.2' && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-black">
-                            ВЫБРАНА
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-zinc-400 leading-snug">
-                        Прямое столкновение техник без жестких дистанций в метрах. Чистая динамика и расход чакры.
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => changeVersion('0.3.3')}
-                      className={`p-3.5 rounded-xl border text-left transition relative flex flex-col justify-between ${
-                        gameVersion === '0.3.3'
-                          ? 'border-cyan-500 bg-cyan-500/15 shadow-md shadow-cyan-500/10'
-                          : 'border-white/10 bg-black/40 hover:border-white/20'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-bold text-xs text-zinc-100 flex items-center gap-1.5">
-                          <Compass className="w-4 h-4 text-cyan-400" /> 0.3.3 Тактическая
-                        </span>
-                        {gameVersion === '0.3.3' && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500 text-black">
-                            ВЫБРАНА
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-zinc-400 leading-snug">
-                        Точные зоны дистанций [К], [Б], [С], [Д], [О], [Я]. Скорости полета техник и баллистика в метрах.
-                      </p>
-                    </button>
-                  </div>
-                </div>
-
-                {/* 3.5. БОЛЬШАЯ КНОПКА СТАРТА */}
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={handleStartBattle}
-                    className={`w-full py-4 px-6 rounded-2xl text-sm font-black flex items-center justify-center gap-2.5 shadow-2xl transition cursor-pointer active:scale-98 ${
-                      battleMode === '1v1' && playersList.length >= 2
-                        ? 'bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-600 hover:from-emerald-500 hover:to-teal-400 text-white shadow-emerald-600/40 ring-2 ring-emerald-400/50 animate-pulse'
-                        : 'bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-400 text-white shadow-amber-600/30'
-                    }`}
-                  >
-                    <Play className="w-5 h-5 fill-current" />
-                    <span>
-                      {battleMode === '2v2' 
-                        ? 'НАЧАТЬ КОМАНДНЫЙ БОЙ 2 НА 2 (4 ШИНОБИ)' 
-                        : playersList.length >= 2
-                        ? '⚔️ ОБА ШИНОБИ В ЛОББИ! НАЧАТЬ ДУЭЛЬ'
-                        : 'НАЧАТЬ ДУЭЛЬ (ПЕРЕЙТИ НА БОЕВУЮ АРЕНУ)'}
-                    </span>
-                  </button>
-                </div>
+                <button type="button" className="dojo-launch"
+                  disabled={!isHost || !isConnected || corridorState === 'pairing'}
+                  onClick={handleStartBattle}>
+                  <Play size={17} fill="currentColor"/>
+                  {!isConnected ? 'Подключение к серверу…' : !isHost ? 'Бой начнёт хост комнаты' : corridorState === 'pairing' ?
+                    'Ждём подтверждения Antigravity' : battleMode === '2v2' ? 'Начать командный бой' : 'Начать дуэль'}
+                </button>
               </div>
             )}
 
-            {/* 4. КОНТЕНТ ВКЛАДКИ СОЛО-БОТА */}
             {activeLobbyTab === 'bot' && (
-              <div className="space-y-4 bg-gradient-to-b from-cyan-950/20 to-black/40 border border-cyan-500/30 rounded-2xl p-4 sm:p-5 shadow-xl">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-cyan-500/20 pb-3">
+              <div className="training-panel">
+                <div className="dojo-heading">
+                  <h2>Выберите соперника</h2>
+                  <span>{isCorridorActive ? 'Antigravity' : 'ИИ делает ход втайне'}</span>
+                </div>
+                <div className="dojo-roster" role="group" aria-label="Выбор соперника">
+                  {CANONICAL_BOTS.map(bot => (
+                    <button key={bot.id} type="button" aria-pressed={selectedBotId === bot.id}
+                      onClick={() => { setSelectedBotId(bot.id); audioManager.playSfx('click'); }}>
+                      <TrainingCrest id={bot.id}/>
+                      <strong>{bot.name}</strong>
+                      <small>{bot.badge}</small>
+                      {selectedBotId === bot.id && <CheckCircle2 size={16}/>}
+                    </button>
+                  ))}
+                </div>
+                <div className="dojo-opponent" aria-live="polite">
+                  <TrainingCrest id={chosenOpponent.id}/>
                   <div>
-                    <h3 className="text-sm font-bold text-cyan-300 flex items-center gap-2 uppercase tracking-wide">
-                      <Bot className="w-4 h-4 text-cyan-400" /> Соло-тренировка против Легенд Конохи
-                    </h3>
-                    <p className="text-[11px] text-zinc-400">
-                      Выберите каноничного оппонента. ИИ сам сделает за него скрытый ход в раунде.
-                    </p>
+                    <small>{chosenOpponent.title}</small>
+                    <h3>{chosenOpponent.name}</h3>
+                    <p>{chosenOpponent.desc}</p>
                   </div>
-                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-mono">
-                    АВТОНОМНЫЙ РЕЖИМ
-                  </span>
                 </div>
-
-                {/* Сетка каноничных ботов */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
-                  {CANONICAL_BOTS.map((bot) => {
-                    const isSelected = selectedBotId === bot.id;
-                    return (
-                      <button
-                        key={bot.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedBotId(bot.id);
-                          audioManager.playSfx('click');
-                        }}
-                        className={`p-3 rounded-xl border text-left transition flex flex-col justify-between cursor-pointer relative overflow-hidden group ${
-                          isSelected
-                            ? 'border-cyan-400 bg-cyan-500/20 shadow-md shadow-cyan-500/20 ring-1 ring-cyan-400/50'
-                            : 'border-white/10 bg-black/40 hover:border-white/20 hover:bg-zinc-900/60'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="text-xl group-hover:scale-110 transition-transform">{bot.avatar}</span>
-                          {isSelected && (
-                            <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400 animate-pulse" />
-                          )}
-                        </div>
-                        <div>
-                          <span className={`text-xs font-bold block truncate ${isSelected ? 'text-cyan-200' : 'text-zinc-200'}`}>
-                            {bot.name}
-                          </span>
-                          <span className="text-[10px] text-zinc-400 block truncate font-mono">
-                            {bot.title}
-                          </span>
-                        </div>
-                        <div className="mt-2 pt-1 border-t border-white/5">
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-800/80 text-amber-300 block truncate text-center">
-                            {bot.badge}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Детальная плашка выбранного противника */}
-                {(() => {
-                  const current = CANONICAL_BOTS.find(b => b.id === selectedBotId) || CANONICAL_BOTS[0];
-                  return (
-                    <div className="bg-black/60 border border-white/10 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-3">
-                        <span className="text-3xl p-2.5 rounded-xl bg-zinc-900 border border-white/10 shadow-inner">
-                          {current.avatar}
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-zinc-100 text-sm">{current.name}</span>
-                            <span className="text-zinc-500">|</span>
-                            <span className="text-amber-400 font-semibold">{current.title}</span>
-                          </div>
-                          <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                            {current.desc}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="shrink-0 self-end sm:self-center">
-                        <span className="text-[11px] font-mono text-cyan-300 bg-cyan-950/80 px-3 py-1.5 rounded-xl border border-cyan-700/50 block shadow-inner font-bold">
-                          {current.badge}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Большая кнопка старта Соло */}
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={() => handleStartBotBattle(selectedBotId)}
-                    className="w-full bg-gradient-to-r from-cyan-600 via-cyan-500 to-teal-500 hover:from-cyan-500 hover:to-teal-400 text-white font-extrabold py-3.5 px-6 rounded-xl text-sm flex items-center justify-center gap-2.5 shadow-xl shadow-cyan-600/30 transition cursor-pointer"
-                  >
-                    <Swords className="w-5 h-5" />
-                    <span>СРАЗИТЬСЯ: {CANONICAL_BOTS.find(b => b.id === selectedBotId)?.name.toUpperCase() || 'ИИ-БОТ'}</span>
-                  </button>
-                </div>
+                {(!isHost || playerCount > 1) && (
+                  <div className="dojo-private">
+                    Для тренировки нужна отдельная комната.
+                    <button type="button" onClick={() => handleCreateRoom()}><Plus size={16}/>Создать комнату</button>
+                  </div>
+                )}
+                <button type="button" className="dojo-launch" onClick={() => handleStartBotBattle(selectedBotId)}
+                  disabled={!isHost || !isConnected || corridorState === 'pairing' || playerCount > 1}>
+                  <Swords size={20}/>{!isConnected ? 'Подключение к серверу…' : corridorState === 'pairing' ? 'Ждём подтверждения Antigravity' : 'Начать тренировку'}
+                </button>
               </div>
             )}
 
-            {/* 5. МУЗЫКАЛЬНЫЙ САУНДТРЕК ШИНОБИ (С ВОКАЛОМ / BLACK CLOVER) */}
-            <div className="bg-black/50 border border-white/10 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg shrink-0">
-                  <Music className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-zinc-200">
-                      Саундтрек: {AUDIO_TRACKS.find(t => t.id === audioState.currentTrackId)?.name || 'Black Rover'}
-                    </span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/40 font-bold">
-                      С ВОКАЛОМ 🔥
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-400">
-                    Опенинги Чёрного Клевера и Наруто с вокалом играют во время сражений.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                <button
-                  type="button"
-                  onClick={toggleAudio}
-                  className={`px-3.5 py-1.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition cursor-pointer shadow-sm ${
-                    audioState.isPlaying && !audioState.isMuted
-                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/50'
-                      : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10'
-                  }`}
-                >
-                  {audioState.isPlaying && !audioState.isMuted ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-                  <span>{audioState.isPlaying && !audioState.isMuted ? 'Пауза' : 'Включить трек'}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsSettingsOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-white/10 text-xs font-semibold transition cursor-pointer"
-                >
-                  Выбрать песню
-                </button>
-              </div>
+            <div className="dojo-audio">
+              <Music size={17}/>
+              <span>{AUDIO_TRACKS.find(t => t.id === audioState.currentTrackId)?.name || 'Саундтрек'}</span>
+              <button type="button" onClick={toggleAudio}>
+                {audioState.isPlaying && !audioState.isMuted ? <><Volume2 size={16}/>Пауза</> : <><VolumeX size={16}/>Включить</>}
+              </button>
+              <button type="button" onClick={() => setIsSettingsOpen(true)}>Выбрать трек</button>
             </div>
           </div>
         ) : (
           /* ========================================================= */
           /* БОЕВАЯ АРЕНА (РЕЖИМ BATTLE / FINISHED): ЧАТ + ПОЛЕ ВВОДА */
           /* ========================================================= */
-          <div className="flex flex-col flex-1 min-h-0">
-            {/* ФАЗА ПОДГОТОВКИ К РАУНДУ 1: ВЫБОР И ПОДТВЕРЖДЕНИЕ 30 ТЕХНИК */}
-            {roomStatus === 'BATTLE' && roundNumber === 1 && (
-              <div className="bg-gradient-to-r from-amber-950/70 via-zinc-900/90 to-cyan-950/70 border-x border-b border-amber-500/40 px-4 py-2.5 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 shrink-0">
-                <div className="flex items-center gap-2.5">
-                  <span className="text-xl">🥋</span>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-black text-xs uppercase tracking-wider text-amber-300">
-                        Подготовка к Раунду 1:
-                      </span>
-                      <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                        effectiveArsenalLocked
-                          ? 'bg-emerald-950 text-emerald-300 border-emerald-500/50 shadow-sm'
-                          : 'bg-amber-950 text-amber-300 border-amber-500/50 animate-pulse'
-                      }`}>
-                        {effectiveArsenalLocked ? 'Арсенал зафиксирован 🔒' : `Выбрано: ${selectedJutsuIds.length}/30 техник ⏳`}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-zinc-300 leading-tight">
-                      {effectiveArsenalLocked
-                        ? 'Боевой арсенал утвержден. Введите ваше скрытое действие в поле ниже!'
-                        : 'Вы можете свободно выбирать и менять до 30 дзюцу до отправки первого хода!'}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 self-end sm:self-center">
-                  <button
-                    type="button"
-                    onClick={() => setIsJutsuOpen(true)}
-                    className="px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 rounded-xl text-xs font-bold border border-white/10 hover:border-amber-400/40 transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  >
-                    <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Книга 248 техник</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsArsenalOpen(true)}
-                    className="px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 rounded-xl text-xs font-bold border border-white/10 hover:border-cyan-400/40 transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  >
-                    <Swords className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Арсенал ({selectedJutsuIds.length}/30)</span>
-                  </button>
-
-                  {!effectiveArsenalLocked ? (
-                    <button
-                      type="button"
-                      onClick={handleConfirmArsenal}
-                      className="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl text-xs font-black shadow-lg shadow-emerald-600/30 transition flex items-center gap-1.5 cursor-pointer active:scale-95"
-                    >
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>Подтвердить</span>
-                    </button>
-                  ) : (
-                    canUnlockArsenal && (
-                      <button
-                        type="button"
-                        onClick={handleUnlockArsenal}
-                        className="px-2.5 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-amber-300 rounded-xl text-xs font-semibold border border-white/10 transition flex items-center gap-1 cursor-pointer"
-                        title="Изменить техники до отправки хода"
-                      >
-                        <Unlock className="w-3.5 h-3.5" />
-                        <span>Изменить</span>
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* ОКНО ЧАТА: BATTLE LOG */}
-            <div className="glass-panel border-x border-white/10 flex-1 overflow-y-auto p-5 space-y-4">
-              {messages.length === 0 && (
-                <div className="text-center py-16 text-zinc-500 text-xs space-y-2">
-                  <Sparkles className="w-6 h-6 mx-auto text-amber-500/50" />
-                  <p className="font-bold text-zinc-300">Дуэль началась. Арена сформирована.</p>
-                  <p className="text-[11px] text-zinc-500">
-                    Опишите ваше первое скрытое действие в поле внизу и нажмите «Отправить».
-                  </p>
-                </div>
-              )}
-
-              {/* Рендер сообщений */}
-              {messages.filter(m => m && typeof m === 'object').map((m, idx) => {
-                const msgKey = m.id || `msg_${idx}`;
-                if (m.type === 'system') {
-                  return (
-                    <div key={msgKey} className="flex justify-center my-2">
-                      <span className="text-[11px] px-3.5 py-1 rounded-full bg-zinc-900/80 text-zinc-400 border border-white/5 font-mono">
-                        {m.text}
-                      </span>
-                    </div>
-                  );
-                }
-                if (m.type === 'gm') {
-                  return (
-                    <div 
-                      key={msgKey} 
-                      className="rounded-2xl p-4 sm:p-5 border border-amber-500/30 shadow-2xl transition"
-                      style={{
-                        backgroundColor: 'var(--gm-bubble-bg)',
-                        color: 'var(--gm-bubble-text)'
-                      }}
-                    >
-                      <div className="flex items-center justify-between border-b border-amber-500/20 pb-2 mb-2.5">
-                        <span className="font-bold text-xs tracking-wider uppercase text-amber-400 flex items-center gap-1.5">
-                          📜 {m.authorName || 'ИИ Ведущий'}
-                        </span>
-                        <span className="text-[10px] text-zinc-400">{formatMsgLocalTime(m)}</span>
-                      </div>
-                      <div className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-serif">
-                        <NarrativeRenderer 
-                          text={m.text} 
-                          isOpening={m.isOpening} 
-                          isFighterCard={m.isFighterCard} 
-                        />
-                      </div>
-                    </div>
-                  );
-                }
-
-                const isMine = m.type === 'player';
-                return (
-                  <div key={msgKey} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
-                    <div className="text-[10px] text-zinc-400 mb-1 px-1 flex items-center gap-1.5">
-                      {m.team && (
-                        <span className={`px-1.5 py-0.2 rounded font-bold text-[9px] ${
-                          m.team === 'blue' 
-                            ? 'bg-blue-900/60 text-blue-300 border border-blue-500/30' 
-                            : 'bg-red-900/60 text-red-300 border border-red-500/30'
-                        }`}>
-                          {m.team === 'blue' ? '🔵 Синие' : '🔴 Красные'}
-                        </span>
-                      )}
-                      <span>{m.authorName || (isMine ? 'Вы' : 'Оппонент')} • {formatMsgLocalTime(m)}</span>
-                    </div>
-                    <div
-                      className="max-w-[80%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm shadow-md leading-relaxed"
-                      style={{
-                        backgroundColor: isMine ? 'var(--player-bubble-bg)' : 'var(--opponent-bubble-bg)',
-                        color: isMine ? 'var(--player-bubble-text)' : 'var(--opponent-bubble-text)'
-                      }}
-                    >
-                      {m.text}
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* БАННЕР ЗАВЕРШЕНИЯ ДУЭЛИ И ССЫЛКА НА ЛЕТОПИСЬ */}
-              {roomStatus === 'FINISHED' && (
-                <div className="bg-gradient-to-r from-amber-950/60 via-zinc-900/90 to-amber-950/60 border border-amber-500/40 rounded-2xl p-4 sm:p-5 my-4 text-center space-y-2.5 shadow-2xl backdrop-blur-md">
-                  <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 text-amber-400 text-2xl shadow-inner">
-                    🏆
-                  </div>
-                  <h4 className="text-sm sm:text-base font-black text-amber-300 uppercase tracking-wider">
-                    Сражение завершено!
-                  </h4>
-                  <p className="text-xs text-zinc-300 max-w-lg mx-auto leading-relaxed">
-                    Все скрытые действия, столкновения стихий и судейские вердикты объединены в полную литературную летопись боя.
-                  </p>
-                  <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setIsChronicleOpen(true)}
-                      className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-lg shadow-amber-600/30"
-                    >
-                      <span>📜 Открыть Летопись Боя</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleReturnToLobby}
-                      className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer border border-white/10"
-                    >
-                      <span>🏠 Выйти в Главное Меню</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              <div ref={chatEndRef} />
-            </div>
-
-            {/* ЖИВАЯ ТЕЛЕМЕТРИЯ РАЗМЫШЛЕНИЙ ИИ-ВЕДУЩЕГО (САСПЕНС) */}
-            {aiThinkingStage?.isThinking && (
-              <div className="bg-gradient-to-r from-amber-950/90 via-zinc-950 to-amber-950/90 border-x border-t border-amber-500/50 p-3.5 space-y-2 backdrop-blur-md shadow-2xl animate-fade-in">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="relative flex items-center justify-center">
-                      <span className="w-5 h-5 rounded-full bg-amber-400 animate-ping absolute opacity-60" />
-                      <span className="w-5 h-5 rounded-full bg-amber-500 border border-amber-300 relative flex items-center justify-center text-[10px] font-black text-black shadow-md">
-                        {aiThinkingStage.stage || 1}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-black uppercase text-amber-300 tracking-wider">
-                          🧠 Тактический анализ ИИ-Ведущего...
-                        </span>
-                        {isCorridorActive && (
-                          <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40">
-                            👑 Коридор Хоста (Кирилл)
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-zinc-300 font-mono">
-                        {aiThinkingStage.text}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Кнопка мгновенного вердикта */}
-                  <button
-                    type="button"
-                    onClick={() => handleChangeThinkingMode('instant')}
-                    className="px-2.5 py-1 rounded-lg bg-black/60 hover:bg-zinc-800 text-[10px] font-bold text-amber-300 border border-amber-500/30 transition cursor-pointer flex items-center gap-1 shadow-sm shrink-0"
-                    title="Переключить на мгновенный результат без задержки"
-                  >
-                    <Zap className="w-3 h-3 text-amber-400" />
-                    <span>⚡ Мгновенный результат</span>
-                  </button>
-                </div>
-
-                {/* Прогресс-бар вычислений */}
-                <div className="w-full bg-black/70 rounded-full h-1.5 overflow-hidden border border-white/10">
-                  <div 
-                    className="bg-gradient-to-r from-amber-500 via-orange-400 to-amber-300 h-full rounded-full transition-all duration-300 shadow-sm shadow-amber-400/50"
-                    style={{ width: `${aiThinkingStage.progress || 20}%` }}
-                  />
-                </div>
-              </div>
-            )}
-
-            {/* ИНДИКАТОР ОЖИДАНИЯ СКРЫТОГО ХОДА */}
-            {isActionLocked && !aiThinkingStage?.isThinking && (
-              <div className="bg-amber-950/80 border-x border-amber-500/40 py-2.5 px-4 flex items-center justify-center gap-2 text-xs text-amber-300 backdrop-blur-md">
-                <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
-                <span>Ваше действие отправлено в тайне. Ожидаем выбор соперника для резолва раунда...</span>
-              </div>
-            )}
-
-            {/* ПОЛЕ ВВОДА ДЕЙСТВИЙ (ПОЯВЛЯЕТСЯ ТОЛЬКО ПОСЛЕ СТАРТА ДУЭЛИ) */}
-            <form 
-              onSubmit={handleSendAction}
-              className="glass-panel border border-white/10 rounded-b-2xl p-3 flex items-center gap-2.5"
-            >
-              <input
-                type="text"
-                disabled={isActionLocked}
-                placeholder={
-                  isActionLocked
-                    ? "Ход отправлен в тайне. Ожидайте описания раунда..."
-                    : "Опишите ваше скрытое действие (напр.: Складываю печати Чидори и совершаю диагональный рывок)..."
-                }
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                className="flex-1 bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-amber-500/70 disabled:opacity-50 transition"
-              />
-              <button
-                type="submit"
-                disabled={!inputText.trim() || isActionLocked}
-                className="bg-amber-600 hover:bg-amber-500 disabled:bg-zinc-800 disabled:text-zinc-600 text-white font-semibold px-5 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-lg shadow-amber-600/20 transition cursor-pointer"
-              >
-                <span>Отправить</span>
-                <Send className="w-3.5 h-3.5" />
-              </button>
-            </form>
-          </div>
+          <BattleArena
+            scene={scene} socket={socket} roomId={roomId} host={isHost}
+            onReplay={()=>socket?.emit('new_game',{roomId})}
+            fighter={profile} draftRef={draftRef}
+            onDossier={()=>{if(tool)toggleTool(tool);setIsProfileOpen(v=>!v);}}
+            dead={profile?.dead} botsOnly={botsOnly}
+            onWatch={()=>socket?.emit('watch_bot_round',{roomId,round:roundNumber})}
+            round={roundNumber} finished={roomStatus === 'FINISHED'} connected={isConnected}
+            locked={isActionLocked} thinking={aiThinkingStage?.isThinking}
+            corridor={isCorridorActive} pairing={corridorState === 'pairing'}
+            count={selectedJutsuIds.length} sealed={effectiveArsenalLocked} canUnlock={canUnlockArsenal}
+            onConfirm={handleConfirmArsenal} onUnlock={handleUnlockArsenal}
+            onArsenal={()=>toggleTool('Арсенал')} onBook={()=>toggleTool('Книга техник')}
+            messages={messages} formatTime={formatMsgLocalTime} scores={scores}
+            playerId={playerId} playerName={playerName}
+            onChronicle={() => setIsChronicleOpen(true)} onLeave={handleReturnToLobby}
+            text={inputText} setText={setInputText} onSend={handleSendAction}
+          />
         )}
       </main>
 
@@ -3619,14 +2716,15 @@ export default function App() {
       />
 
       {/* МОДАЛЬНЫЕ ОКНА */}
-      <RulesModal 
+      <RulesModal docked={inCombat} 
         isOpen={isRulesOpen} 
         onClose={() => setIsRulesOpen(false)} 
         currentVersion={gameVersion}
       />
 
       <JutsuBookModal 
-        isOpen={isJutsuOpen} 
+        isOpen={isJutsuOpen}
+        allJutsu={catalog} filterCache={libraryFilters}
         onClose={() => setIsJutsuOpen(false)} 
         gameVersion={gameVersion}
         selectedJutsuIds={selectedJutsuIds}
@@ -3644,7 +2742,7 @@ export default function App() {
       />
 
       {/* 8. МОДАЛЬНОЕ ОКНО: Мой Боевой Арсенал (по центру, только когда выбран режим MODAL) */}
-      {isArsenalOpen && arsenalViewMode === 'MODAL' && (
+      {isArsenalOpen && !inCombat && arsenalViewMode === 'MODAL' && (
         <MyArsenalModal
           isOpen={true}
           viewMode="MODAL"
@@ -3652,7 +2750,7 @@ export default function App() {
           onToggleViewMode={handleToggleArsenalMode}
           onClose={() => setIsArsenalOpen(false)}
           selectedJutsuIds={selectedJutsuIds}
-          allJutsu={defaultJutsuData}
+          allJutsu={catalog} filterCache={libraryFilters}
           onRemoveJutsu={(id) => toggleSelectJutsu(id)}
           onClearArsenal={clearArsenal}
           onOpenJutsuBook={() => {
@@ -3680,12 +2778,12 @@ export default function App() {
       <CharacterCreatorModal
         isOpen={isCreatorOpen}
         onClose={() => setIsCreatorOpen(false)}
-        initialData={{ name: playerName, clan: customNinja?.clan || profile?.clan }}
+        initialData={creatorInitialData}
         onSave={handleSaveCustomNinja}
       />
 
       {/* 10. МОДАЛЬНОЕ ОКНО: Летопись боя шиноби (Чтение и экспорт фанфика) */}
-      <BattleChronicleModal
+      <BattleChronicleModal scene={scene} playerId={playerId}
         isOpen={isChronicleOpen}
         onClose={() => setIsChronicleOpen(false)}
         messages={messages}
@@ -3696,44 +2794,25 @@ export default function App() {
         playerName={playerName}
       />
 
-      {/* 11. МОДАЛЬНОЕ ОКНО: Выбор модели ИИ & Google аккаунты */}
-      <AiModelModal
-        isOpen={isAiModelOpen}
-        onClose={() => setIsAiModelOpen(false)}
-        activeModel={activeModel}
-        onSelectModel={handleSelectModel}
-        backendUrl={BACKEND_URL}
-        currentAccount={currentAccount}
-        onSelectAccount={handleSelectAccount}
-        onOpenAccountModal={handleOpenAccountModal}
-        userProfile={userProfile}
-        playerName={playerName}
-        isCorridorActive={isCorridorActive}
-        onOpenDeveloperCorridor={() => setIsDeveloperCorridorOpen(true)}
-        aiThinkingMode={aiThinkingMode}
-        onChangeThinkingMode={handleChangeThinkingMode}
-      />
-
-      {/* 11.5. МОДАЛЬНОЕ ОКНО: Коридор Разработчика (Прямой Хост-Мост Антигравити) */}
       <DeveloperCorridorModal
+        key={roomId}
         isOpen={isDeveloperCorridorOpen}
         onClose={() => setIsDeveloperCorridorOpen(false)}
         roomId={roomId}
-        isCorridorActive={isCorridorActive}
-        onToggleCorridor={handleToggleCorridor}
-        aiThinkingMode={aiThinkingMode}
-        onChangeThinkingMode={handleChangeThinkingMode}
-        activeModel={activeModel}
-        onSelectModel={handleSelectModel}
-        developerName={playerName || 'Кирилл'}
+        socket={socket}
+        isHost={isHost}
+        state={corridorState}
+        host={corridorHost}
       />
 
       {/* 12. МОДАЛЬНОЕ ОКНО: Таблица 100 рангов шиноби */}
       <ShinobiRanksModal
+        currentXp={userProfile?.currentXpInLevel}
+        requiredXp={userProfile?.xpRequiredForNextLevel || 400}
         isOpen={isRanksOpen}
         onClose={() => setIsRanksOpen(false)}
         currentLevel={userProfile?.level || 1}
-        currentRank={userProfile?.rank?.title || 'Генин'}
+        currentRank={userProfile?.rank?.title || 'Студент Академии Ниндзя'}
       />
 
       {/* 13. МОДАЛЬНОЕ ОКНО: Почтовая служба Конохи (Свиток уведомлений) */}
@@ -3762,7 +2841,7 @@ export default function App() {
       />
 
       {/* 15. МОДАЛЬНОЕ ОКНО: Штаб Друзей & Зал Славы Конохи */}
-      <FriendsModal
+      <FriendsModal initialTab={friendsTab}
         isOpen={isFriendsOpen}
         onClose={() => setIsFriendsOpen(false)}
         userProfile={userProfile}
@@ -3791,6 +2870,8 @@ export default function App() {
 
       {/* 16. МОДАЛЬНОЕ ОКНО: Личный Профиль Шиноби (Победы, Винрейт, Титулы & Облачный Аккаунт) */}
       <ShinobiProfileModal
+        onEditNinja={()=>{setIsPersonalProfileOpen(false);setIsCreatorOpen(true);}}
+        onOpenArsenal={()=>{setIsPersonalProfileOpen(false);setIsArsenalOpen(true);}}
         isOpen={isPersonalProfileOpen}
         onClose={() => setIsPersonalProfileOpen(false)}
         initialTab={profileInitialTab}
@@ -3803,6 +2884,7 @@ export default function App() {
         onSelectTitle={handleSelectTitle}
         onOpenLeaderboard={() => {
           setIsPersonalProfileOpen(false);
+          setFriendsTab('leaderboard');
           setIsFriendsOpen(true);
         }}
         onOpenRanks={() => {
@@ -3822,7 +2904,7 @@ export default function App() {
       />
 
       {/* 17. МОДАЛЬНОЕ ОКНО: Клановая Система Конохи (Кланы и Клановые Войны) */}
-      <ClanModal
+      <ClanModal key={userProfile?.email || userProfile?.name || playerName}
         isOpen={isClanOpen}
         onClose={() => setIsClanOpen(false)}
         userProfile={userProfile}
@@ -3874,8 +2956,9 @@ export default function App() {
         onClose={() => setIsDevBroadcastOpen(false)}
         socket={socket}
         backendUrl={BACKEND_URL}
-        developerEmail={currentAccount?.email || userProfile?.email || 'askarovkiril5@gmail.com'}
-        developerName={playerName || 'Кирилл'}
+        developerEmail={currentAccount?.email || userProfile?.email || ''}
+        sessionToken={getAuthSessionToken()}
+        developerName={playerName || 'Шиноби'}
       />
 
       {/* 18. ПОЛНОЭКРАННЫЙ КИНЕМАТОГРАФИЧНЫЙ ОВЕРЛЕЙ: Демонстрация Додзюцу Соперника */}
@@ -3976,7 +3059,7 @@ export default function App() {
 
       {/* 20. ПЛАВАЮЩИЙ БАННЕР-УВЕДОМЛЕНИЕ О ВЫХОДЕ ОБНОВЛЕНИЯ ИГРЫ */}
       {/* ⚡ ПЛАВАЮЩИЙ HUD-БАННЕР ОБНОВЛЕНИЯ ИГРЫ (Floating Notification Toast) */}
-      {activeUpdateNotice && (
+      {activeUpdateNotice && !isMailOpen && roomStatus !== 'BATTLE' && (
         <aside 
           role="alert"
           aria-live="polite"
@@ -4004,17 +3087,17 @@ export default function App() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-mono font-black uppercase tracking-wider text-rose-300">
-                      Воля Огня v{activeUpdateNotice.version || '1.2.0'}
+                      Обновление v{activeUpdateNotice.version}
                     </span>
                     <span className="text-[9px] font-mono font-bold px-1.5 py-0.2 rounded bg-rose-500/25 text-rose-200 border border-rose-500/50">
                       ПАТЧ
                     </span>
                     <span className="text-[10px] font-mono font-bold text-amber-400 flex items-center gap-0.5">
-                      💾 {activeUpdateNotice.sizeMb || activeUpdateNotice.size || activeUpdateNotice.fileSize || '201 MB'}
+                      {activeUpdateNotice.size}
                     </span>
                   </div>
                   <h4 className="text-xs sm:text-sm font-black text-white leading-snug mt-0.5">
-                    Доступно обновление игры! Нажмите для загрузки
+                    {activeUpdateNotice.title}
                   </h4>
                 </div>
               </div>
@@ -4051,7 +3134,7 @@ export default function App() {
                 className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-rose-600 via-orange-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-black text-xs transition flex items-center justify-center gap-2 cursor-pointer shadow-[0_0_20px_rgba(244,63,94,0.4)] active:scale-95 disabled:opacity-50"
               >
                 <ArrowDownToLine className={`w-3.5 h-3.5 ${updateDownloading ? 'animate-bounce' : ''}`} />
-                <span>{updateDownloading ? '⏳ Загрузка...' : `📥 Скачать (${activeUpdateNotice.sizeMb || activeUpdateNotice.size || '201 MB'})`}</span>
+                <span>{updateDownloading ? '⏳ Загрузка...' : `Скачать ZIP`}</span>
               </button>
 
               <button
@@ -4062,17 +3145,11 @@ export default function App() {
                 title="Открыть подробности обновления в Свитке Почты Конохи"
               >
                 <Scroll className="w-3.5 h-3.5 text-amber-400" />
-                <span>Свиток</span>
+                <span>Прочитать</span>
               </button>
             </div>
 
-            {downloadSuccessToast && (
-              <div className="p-2.5 rounded-xl bg-emerald-950/80 border border-emerald-500/50 text-emerald-300 text-[11px] font-bold flex items-center gap-2 animate-fadeIn relative z-10">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Файл обновления успешно загружен на устройство!</span>
-              </div>
-            )}
-
+            {updateError && <p role="alert" className="text-xs text-rose-200">{updateError}</p>}
           </div>
         </aside>
       )}

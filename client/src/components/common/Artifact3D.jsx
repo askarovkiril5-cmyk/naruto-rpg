@@ -1,18 +1,5 @@
-import React, { useRef, useState, useEffect } from 'react';
-
-/**
- * Artifact3D.jsx
- * Кинематографичный 3D Parallax & Tilt Engine для наградных рамок и клановых гербов
- * по высшим стандартам Mobile Legends: Bang Bang (MLBB Masterpiece 3D).
- * 
- * Особенности:
- * - Настоящая 3D-перспектива (perspective: 1000px, preserve-3d)
- * - Интерактивный наклон за курсором мыши с физической инерцией (Smooth Lerp Physics)
- * - Автономное живое парение в покое (Lissajous Idle Floating Motion)
- * - Динамический хромированный блик (Dynamic Specular Flare Sweep)
- * - Многослойная глубина (Multi-plane Z-stacking)
- * - Динамическая обратная тень (Dynamic Inverse Shadow)
- */
+import React, { useRef, useEffect } from 'react';
+import { mountRelic } from './relicRenderer';
 
 export function Artifact3DStage({
   children,
@@ -25,129 +12,99 @@ export function Artifact3DStage({
   glare = true,
   glareColor = 'rgba(255, 255, 255, 0.45)',
   themeColor = null,
+  artworkId = null,
   onClick = null,
   style = {}
 }) {
   const rootRef = useRef(null);
-  const [isHovered, setIsHovered] = useState(false);
-  
-  // Внутреннее состояние анимации
-  const stateRef = useRef({
-    curRotX: 0,
-    curRotY: 0,
-    curScale: 1,
-    tarRotX: 0,
-    tarRotY: 0,
-    tarScale: 1,
-    glareX: 50,
-    glareY: 50,
-    glareOpacity: 0,
-    tarGlareOpacity: 0,
-    time: Math.random() * 100, // случайная фаза парения
-    rafId: null
-  });
-
   useEffect(() => {
-    const s = stateRef.current;
-    const damping = 0.085;
-    const idleAmp = idleFloat ? 3.8 : 0;
-
-    const loop = () => {
-      s.time += 0.024;
-
-      if (!isHovered) {
-        if (idleFloat) {
-          // Парение по фигуре Лиссажу
-          const idleX = Math.sin(s.time * 1.4) * idleAmp;
-          const idleY = Math.cos(s.time * 0.9) * (idleAmp * 0.75);
-          s.curRotX += (idleX - s.curRotX) * 0.04;
-          s.curRotY += (idleY - s.curRotY) * 0.04;
-          // Плавное мягкое перемещение светового отблеска в покое
-          s.glareX = 50 + Math.sin(s.time * 0.8) * 30;
-          s.glareY = 50 + Math.cos(s.time * 0.7) * 30;
-          s.glareOpacity += (0.15 - s.glareOpacity) * 0.05;
-        } else {
-          s.curRotX += (0 - s.curRotX) * damping;
-          s.curRotY += (0 - s.curRotY) * damping;
-          s.glareOpacity += (0 - s.glareOpacity) * damping;
-        }
-        s.curScale += (1 - s.curScale) * damping;
-      } else {
-        // Следование за курсором с инерцией
-        s.curRotX += (s.tarRotX - s.curRotX) * damping;
-        s.curRotY += (s.tarRotY - s.curRotY) * damping;
-        s.curScale += (s.tarScale - s.curScale) * damping;
-        s.glareOpacity += (s.tarGlareOpacity - s.glareOpacity) * 0.12;
-      }
-
-      if (rootRef.current) {
-        rootRef.current.style.transform = `
-          perspective(${perspective}px)
-          rotateX(${s.curRotX.toFixed(2)}deg)
-          rotateY(${s.curRotY.toFixed(2)}deg)
-          scale3d(${s.curScale.toFixed(3)}, ${s.curScale.toFixed(3)}, 1)
-        `;
-
-        // Смещение обратной тени
-        const shadowX = (-s.curRotY * 1.8).toFixed(1);
-        const shadowY = (s.curRotX * 1.8 + 8).toFixed(1);
-        const shadowColor = themeColor ? `${themeColor}40` : 'rgba(0, 0, 0, 0.6)';
-        rootRef.current.style.filter = `drop-shadow(${shadowX}px ${shadowY}px 14px ${shadowColor})`;
-
-        // CSS переменные для блика
-        rootRef.current.style.setProperty('--glare-x', `${s.glareX.toFixed(1)}%`);
-        rootRef.current.style.setProperty('--glare-y', `${s.glareY.toFixed(1)}%`);
-        rootRef.current.style.setProperty('--glare-op', s.glareOpacity.toFixed(2));
-      }
-
-      s.rafId = requestAnimationFrame(loop);
+    const node = rootRef.current;
+    const zone = node.closest('[data-relic-zone]') || node;
+    const art = node.querySelector('img[src*="/frames/"],img[src*="/clans/"]');
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let visible = false, hover = false, x = 0, y = 0, tx = 0, ty = 0, scale = 1;
+    let raf = 0, previous = 0, relief = null;
+    const wake = () => {
+      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(loop);
     };
-
-    s.rafId = requestAnimationFrame(loop);
-
+    function loop(now) {
+      raf = 0;
+      if (!visible || document.hidden) return;
+      const active = hover && !motion.matches;
+      const floating = idleFloat && !motion.matches && !active;
+      const dt = Math.min(80,now-previous);
+      if (dt < (active ? 15 : 32)) return wake();
+      previous = now;
+      const mix = 1 - Math.exp(-dt/105);
+      const targetX = active ? tx : floating ? .16*Math.sin(now*.00084) : 0;
+      const targetY = active ? ty : floating ? .19*Math.cos(now*.00136) : 0;
+      const targetScale = active ? scaleOnHover : 1;
+      x += (targetX-x)*mix;
+      y += (targetY-y)*mix;
+      scale += (targetScale-scale)*mix;
+      const moving = Math.abs(targetX-x)+Math.abs(targetY-y)+Math.abs(targetScale-scale) > .001;
+      node.style.transform = motion.matches ? 'none' :
+        `perspective(${perspective}px) rotateX(${-y*maxTilt}deg) rotateY(${x*maxTilt}deg) scale(${scale})`;
+      if (art && art.naturalWidth && art.complete && (hover || zone !== node || art.offsetWidth >= 180)) {
+        if (!relief) relief = mountRelic(art,art,themeColor) || {dispose() {}};
+        relief.draw?.(x,y);
+      } else if (relief) {
+        relief.dispose();
+        relief = null;
+      }
+      if (glare) {
+        node.style.setProperty('--glare-x', (50+x*44)+'%');
+        node.style.setProperty('--glare-y', (50+y*44)+'%');
+        node.style.setProperty('--glare-op', relief?.draw ? '0' : active ? '.4' : '0');
+      }
+      if (floating || moving) wake();
+    }
+    function follow(event) {
+      if (!interactive) return;
+      const bounds = zone.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      hover = true;
+      tx = Math.min(1,Math.max(-1,(event.clientX-bounds.left)*2/bounds.width-1));
+      ty = Math.min(1,Math.max(-1,(event.clientY-bounds.top)*2/bounds.height-1));
+      wake();
+    }
+    function leave() { hover = false; wake(); }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (!visible) {
+        relief?.dispose();
+        relief = null;
+        hover = false;
+      }
+      wake();
+    });
+    observer.observe(node);
+    zone.addEventListener('pointerenter',follow);
+    zone.addEventListener('pointermove',follow);
+    zone.addEventListener('pointerleave',leave);
+    zone.addEventListener('pointercancel',leave);
+    motion.addEventListener('change',wake);
+    document.addEventListener('visibilitychange',wake);
+    art?.addEventListener('load',wake);
     return () => {
-      if (s.rafId) cancelAnimationFrame(s.rafId);
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      zone.removeEventListener('pointerenter',follow);
+      zone.removeEventListener('pointermove',follow);
+      zone.removeEventListener('pointerleave',leave);
+      zone.removeEventListener('pointercancel',leave);
+      motion.removeEventListener('change',wake);
+      document.removeEventListener('visibilitychange',wake);
+      art?.removeEventListener('load',wake);
+      relief?.dispose();
     };
-  }, [isHovered, idleFloat, perspective, maxTilt, themeColor]);
-
-  // Обработчики указателя мыши
-  const handlePointerEnter = () => {
-    if (!interactive) return;
-    setIsHovered(true);
-    stateRef.current.tarScale = scaleOnHover;
-    stateRef.current.tarGlareOpacity = 0.85;
-  };
-
-  const handlePointerMove = (e) => {
-    if (!interactive || !rootRef.current) return;
-    const rect = rootRef.current.getBoundingClientRect();
-    const xNorm = ((e.clientX - rect.left) / rect.width) * 2 - 1; // [-1 .. 1]
-    const yNorm = ((e.clientY - rect.top) / rect.height) * 2 - 1; // [-1 .. 1]
-
-    stateRef.current.tarRotY = Math.max(-maxTilt, Math.min(maxTilt, xNorm * maxTilt));
-    stateRef.current.tarRotX = Math.max(-maxTilt, Math.min(maxTilt, -yNorm * maxTilt));
-
-    stateRef.current.glareX = ((xNorm + 1) * 0.5) * 100;
-    stateRef.current.glareY = ((yNorm + 1) * 0.5) * 100;
-  };
-
-  const handlePointerLeave = () => {
-    if (!interactive) return;
-    setIsHovered(false);
-    stateRef.current.tarScale = 1;
-    stateRef.current.tarRotX = 0;
-    stateRef.current.tarRotY = 0;
-    stateRef.current.tarGlareOpacity = 0;
-  };
+  }, [idleFloat, interactive, maxTilt, scaleOnHover, perspective, glare, themeColor, artworkId]);
 
   return (
     <div
       ref={rootRef}
       onClick={onClick}
-      onPointerEnter={handlePointerEnter}
-      onPointerMove={handlePointerMove}
-      onPointerLeave={handlePointerLeave}
-      className={`relative select-none will-change-transform ${onClick ? 'cursor-pointer' : ''} ${className}`}
+      className={`relative select-none ${onClick ? 'cursor-pointer' : ''} ${className}`}
       style={{
         transformStyle: 'preserve-3d',
         ...style
@@ -194,6 +151,8 @@ export function Frame3D({
       idleFloat={idleFloat}
       maxTilt={maxTilt}
       scaleOnHover={1.08}
+      artworkId={frame.id}
+      glare={false}
       themeColor={frame.rarityColor}
       onClick={onClick}
       className={`inline-flex items-center justify-center shrink-0 ${className}`}
@@ -225,6 +184,7 @@ export function ClanEmblem3D({
       idleFloat={idleFloat}
       maxTilt={maxTilt}
       scaleOnHover={1.08}
+      artworkId={emblem.id}
       themeColor={emblem.themeColor}
       onClick={onClick}
       className={`inline-flex flex-col items-center justify-center shrink-0 ${className}`}

@@ -7,14 +7,28 @@
 
 export const DEFAULT_PATCH_HISTORY = [
   {
+    version: '1.4.0',
+    title: 'Коридор Мастера и почта шиноби',
+    releaseDate: '14 декабря 2026',
+    archiveName: 'Naruto_RPG_Windows.zip',
+    downloadUrl: '/api/updates/download',
+    isLatest: true,
+    summary: 'Обновили интерфейс поединков и доставку патчей.',
+    highlights: [
+      'Система определяет автора хода по игроку в комнате.',
+      'Новые письма отделены от прочитанных. Удалённые письма не возвращаются после входа.',
+      'В настольном приложении можно выбрать скачанный ZIP и применить обновление.'
+    ]
+  },
+  {
     version: '1.3.0',
     title: 'Тактический Регламент 0.3.3 & Дистанции [К]/[Б]/[С]/[Д]/[О]',
     releaseDate: '19 Октября 2026',
     size: '201 MB',
     archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
     downloadUrl: '/Naruto_RPG_Игра_для_Друзей.zip',
-    isLatest: true,
-    tag: 'АКТУАЛЬНЫЙ РЕЛИЗ',
+    isLatest: false,
+    tag: 'АРХИВ',
     tagColor: 'emerald',
     summary: 'Строгая физика 5 боевых дистанций ([К], [Б], [С], [Д], [О]), проверки блиц-скорости 7.2.а и накопительный мастер-свиток обновлений.',
     highlights: [

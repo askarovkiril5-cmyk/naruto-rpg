@@ -7,6 +7,11 @@ echo   УПАКОВКА ИГРЫ В ZIP-АРХИВ ДЛЯ ДРУЗЕЙ (PORTABLE
 echo ========================================================
 echo.
 node "%~dp0scripts\build_portable_zip.js"
+if errorlevel 1 (
+    echo [ОШИБКА] Сборка прервана. Проверьте сообщения выше.
+    pause
+    exit /b 1
+)
 echo.
 if exist "%~dp0release\Naruto_RPG_Windows.zip" (
     echo [OK] Архив успешно создан:

@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Download, Copy, Check, Scroll, BookOpen, Share2 } from 'lucide-react';
 import { generateBattleStory, downloadChronicleFile } from '../utils/chronicleGenerator';
 
 export default function BattleChronicleModal({
-  isOpen,
+  scene, playerId, isOpen,
   onClose,
   messages,
   profile,
@@ -14,9 +14,36 @@ export default function BattleChronicleModal({
 }) {
   const [copied, setCopied] = useState(false);
 
+  const [history,setHistory]=useState([]);
+  const [selected,select]=useState('');
+  const [protocol,toggle]=useState(false);
+  const key='battle-chapters:'+playerId;
+  const chapters=messages.filter(m=>m.type==='gm'&&!m.isFighterCard).map(m=>({
+    title:m.isOpening?'Пролог':'Раунд '+m.round,
+    text:String(m.text||'').split('════')[0].split('📜 Обращение')[0].replaceAll('**','').trim()
+  })).filter(m=>m.text);
+  if(chapters[0]?.title==='Пролог'&&scene?.name&&chapters[0].text.startsWith(scene.name+'\n')){
+    chapters[0].text=chapters[0].text.slice(scene.name.length).trim();
+  }
+  const current={id:scene?.matchId,name:scene?.name||'Поединок',winner:scene?.winner,chapters,roomId};
+  useEffect(()=>{
+    select('');toggle(false);
+    if(!playerId)return;
+    let prev=[];
+    try{prev=JSON.parse(localStorage.getItem(key)||'[]').filter(item=>item?.chapters?.length)}catch{}
+    if(current.id&&current.winner&&chapters.length && !prev.some(p=>p.id===current.id&&p.chapters.length>=chapters.length)){
+      prev=[current,...prev.filter(p=>p.id!==current.id)].slice(0,10);
+      try{localStorage.setItem(key,JSON.stringify(prev))}catch{}
+    }
+    setHistory(prev.filter(p=>p.roomId===roomId));
+  },[key,roomId,current.id,current.winner,chapters.length,isOpen]);
   if (!isOpen) return null;
+  const book=history.find(p=>p.id===(selected||current.id))||current;
+  const ending=book.winner?(book.winner==='Ничья'?'Ничья':'Победитель · '+book.winner):'';
+  const chapterText=[book.name,...book.chapters.map(c=>c.title+'\n\n'+c.text),ending].join('\n\n');
 
-  const chronicleText = generateBattleStory({
+
+  const chronicleText = !protocol?chapterText:generateBattleStory({
     messages,
     profile,
     battleMode,
@@ -44,7 +71,7 @@ export default function BattleChronicleModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fade-in select-text">
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-fade-in select-text">
       <div className="glass-panel border border-amber-500/40 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden bg-zinc-950/95">
         
         {/* Шапка модалки */}
@@ -75,7 +102,11 @@ export default function BattleChronicleModal({
         {/* Панель быстрых действий */}
         <div className="px-5 py-3 border-b border-white/10 bg-black/40 flex flex-wrap items-center justify-between gap-3">
           <div className="text-xs text-zinc-400 font-mono">
-            Комната: <b className="text-amber-400">{roomId}</b> • Раундов: <b className="text-zinc-200">{messages.filter(m => m?.type === 'gm').length}</b>
+            <select aria-label="Матч" className="bg-zinc-900 p-2 rounded-lg" value={selected} onChange={e=>{select(e.target.value);toggle(false)}}>
+               <option value="">Этот бой</option>
+               {history.filter(p=>p.id!==current.id).map((p,i)=><option key={p.id} value={p.id}>{i===0?"Предыдущий бой":"Боев назад · "+(i+1)} · {p.name}</option>)}
+             </select>
+             {!selected&&<button className="ml-3 text-amber-300" onClick={()=>toggle(!protocol)}>{protocol?'Читать главу':'Протокол'}</button>}
           </div>
 
           <div className="flex items-center gap-2">
@@ -105,14 +136,19 @@ export default function BattleChronicleModal({
 
         {/* Тело летописи (скроллируемый текст) */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-zinc-950/80">
-          <pre className="font-serif text-xs sm:text-sm text-zinc-200 leading-relaxed whitespace-pre-wrap bg-black/50 p-4 sm:p-5 rounded-xl border border-white/10 shadow-inner select-text">
+          {protocol?<pre className="font-serif text-xs sm:text-sm text-zinc-200 leading-relaxed whitespace-pre-wrap bg-black/50 p-4 sm:p-5 rounded-xl border border-white/10 shadow-inner select-text">
             {chronicleText}
-          </pre>
+          </pre>:<article key={book.id} style={{fontFamily:'Georgia,serif',color:'#efdcca',lineHeight:1.8,maxWidth:'60ch',margin:'auto',overflowWrap:'anywhere'}}>
+            <h2 className="text-center text-2xl text-amber-200">{book.name}</h2>
+            {book.chapters.map((c,i)=><section key={i}><h3 className="my-4 text-center text-xs uppercase tracking-widest text-amber-500">◆　{c.title}　◆</h3>
+              {c.text.split(/\n+/).map((p,j)=><p key={j} className="mb-3">{p}</p>)}</section>)}
+            <p className="text-center text-amber-300">{ending}</p>
+          </article>}
         </div>
 
         {/* Подвал */}
         <div className="p-4 border-t border-white/10 bg-black/60 flex items-center justify-between text-xs text-zinc-500">
-          <span>Свиток боевой хроники сформирован автоматически ИИ-Ведущим Конохи.</span>
+          <span>На устройстве хранится до 10 последних глав.</span>
           <button
             type="button"
             onClick={onClose}

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 810" width="1440" height="810" fill="#131923">
+  <title>Перевал на закате</title>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#112338"/><stop offset=".31" stop-color="#4a566c"/><stop offset=".54" stop-color="#b87064"/>
+      <stop offset=".68" stop-color="#ffa86e"/><stop offset="1" stop-color="#241b27"/>
+    </linearGradient>
+    <radialGradient id="haze"><stop stop-color="#ffac60" stop-opacity=".84"/><stop offset="1" stop-color="#ff8242" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rock" x2="0" y2="1"><stop stop-color="#3a3649"/><stop offset="1" stop-color="#b06458"/></linearGradient>
+    <linearGradient id="mist" x2="0" y2="1"><stop stop-color="#ff9e66" stop-opacity="0"/><stop offset="1" stop-color="#f78453" stop-opacity=".56"/></linearGradient>
+    <path id="bird" d="M0 0Q12 -3 17 3Q21 -5 34 -8Q22 -2 18 8Q12 2 0 0"/>
+    <path id="fir" d="M0 0L-2 -22L-13 -21L-25 -26L-18 -26L-25 -32L-15 -30L-7 -36L-16 -37L-9 -43L-14 -43L-5 -52L-10 -53L-2 -63L0 -77L3 -63L8 -56L5 -54L13 -46L9 -46L19 -38L10 -40L6 -36L21 -32L17 -28L26 -25L16 -22L3 -24L3 0Z"/>
+    <g id="grove"><use xlink:href="#fir" x="25"/><use xlink:href="#fir" transform="translate(9 4) scale(.54 .76)"/><use xlink:href="#fir" transform="translate(51 10) scale(.76 .82)"/><use xlink:href="#fir" transform="translate(66 10) scale(.42 .55)"/></g>
+    <g id="roof">
+      <path d="M-55 0Q-23 -4 -8 -18H8Q26 -3 55 0L48 5H-48Z" fill="#0e1620"/>
+      <path d="M-48 5H48L31 11V23H-31V11Z" fill="#26232c"/>
+      <path d="M-26 11H26V17H-26Z" fill="#f78745"/>
+      <path d="M-21 8V18M-14 8V18M-4 8V18M5 8V18M12 8V18M22 8V18" stroke="#342130" stroke-width="3"/>
+    </g>
+    <g id="pagoda">
+      <path d="M-2 -149L3 -165V-106H-2Z"/><path d="M-6 -131H6L1 -140Z"/>
+      <use xlink:href="#roof" transform="translate(0 -105) scale(.76 1.1)"/>
+      <use xlink:href="#roof" transform="translate(0 -80) scale(.8 1)"/>
+      <use xlink:href="#roof" transform="translate(0 -57) scale(.86 1)"/>
+      <use xlink:href="#roof" transform="translate(0 -33) scale(.94 1)"/>
+      <use xlink:href="#roof" transform="translate(0 -9) scale(1.08 1)"/>
+    </g>
+    <g id="gate">
+      <path d="M-67 2L-59 -198H-41L-49 2M67 2L59 -198H41L49 2" fill="#993c30"/>
+      <path d="M-67 2L-59 -198H-52L-60 2M67 2L59 -198H51L59 2" fill="#431d22"/>
+      <path d="M-85 -157H85V-147H-85ZM-7 -147V-191H7V-147Z" fill="#b64427"/>
+      <path d="M-78 -182L-89 -199H89L78 -182Z" fill="#872f20"/>
+      <path d="M-111 -216Q0 -196 111 -216L101 -199Q0 -183 -101 -199Z"/>
+      <path d="M-107 -216Q0 -196 107 -216" fill="none" stroke="#f3a05b" stroke-width="2"/>
+      <path d="M-48 -141Q-1 -103 48 -141" fill="none" stroke="#291722" stroke-width="3"/>
+      <path d="M-32 -130l3 6 -3 5 2 5m18 -8l3 6 -3 5 2 5m20 -16l3 6 -3 5 2 5m18 -24l3 6 -3 5 2 5" fill="none" stroke="#ffe6bd" stroke-width="3"/>
+      <path d="M-12 -180H12V-152H-12Z" stroke="#e39148" stroke-width="2"/>
+      <path d="M-72 4V-22H-45V4M72 4V-22H45V4"/>
+    </g>
+    <pattern id="etch" width="96" height="51" patternUnits="userSpaceOnUse">
+      <path d="M0 15L23 16L40 14L58 16L96 15M13 28H59M42 43H87M76 35H94M1 4H8" stroke="#edce97" opacity=".075" stroke-width=".8" fill="none"/>
+    </pattern>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H1440V810H0Z"/>
+  <circle fill="url(#haze)" cx="1088" cy="398" r="474"/>
+  <circle fill="#ffe3a5" cx="1088" cy="398" r="115"/>
+  <circle fill="none" stroke="#ffd998" opacity=".52" cx="1088" cy="398" r="127"/>
+  <g fill="#f6c196" opacity=".5">
+    <path d="M589 341H996L982 336L1167 330L965 327L892 315L843 319L770 309L719 324L668 326L752 331Z"/>
+    <path d="M1090 397H1440V366L1315 371L1238 380L1254 385L1135 387L1174 391Z"/>
+    <path d="M313 395H959L880 390L778 390L683 378L640 381L529 375L486 383L503 388Z"/>
+  </g>
+  <path fill="url(#rock)" d="M0 477L154 303L305 425L423 366L494 391L639 284L679 288L726 327L758 341L819 405L856 416L911 452L1010 420L1052 441L1094 437L1141 410L1195 422L1244 392L1369 361L1440 321V705H0Z"/>
+  <path fill="#f5b996" opacity=".62" d="M639 284L679 288L726 327L758 341L819 405L727 351L688 350L658 322L646 344L630 336L575 390L584 360L526 391Z"/>
+  <path fill="#443643" d="M0 441L90 334L186 411L237 428L340 494L535 457L580 476L622 470L746 505L814 492L875 502L926 494L973 506L1083 472L1129 485L1221 485L1329 393L1440 386V694H0Z"/>
+  <path fill="url(#mist)" d="M0 405H1440V607H0Z"/>
+  <path fill="#242939" d="M0 359L245 475L350 462L503 521L592 542L660 543L752 569L830 578L914 551L959 532L1011 530L1067 517L1114 524L1209 491L1440 450V810H0Z"/>
+  <use xlink:href="#pagoda" transform="translate(948 537) scale(.74)"/>
+  <use xlink:href="#pagoda" transform="translate(1032 523) scale(.46)"/>
+  <use xlink:href="#pagoda" transform="translate(845 572) scale(.36)"/>
+  <use xlink:href="#grove" transform="translate(869 559) scale(.65)"/>
+  <use xlink:href="#grove" transform="translate(973 540) scale(.54)"/>
+  <use xlink:href="#grove" transform="translate(1051 528) scale(.68)"/>
+  <use xlink:href="#bird" transform="translate(954 284) scale(.72)"/>
+  <use xlink:href="#bird" transform="translate(1002 301) scale(.44)"/>
+  <use xlink:href="#bird" transform="translate(918 308) scale(.4)"/>
+  <path fill="url(#mist)" d="M0 487H1440V657H0Z"/>
+  <use xlink:href="#gate" transform="translate(1231 574) scale(1.06)"/>
+  <path d="M0 547L238 524L520 646L648 683L752 655L812 659L898 652L1072 600L1112 599L1160 563L1344 565L1440 467V810H0Z"/>
+  <use xlink:href="#grove" transform="translate(1100 605) scale(.75 1.1)"/>
+  <use xlink:href="#grove" transform="translate(1374 550) scale(-1.25 1.44)"/>
+  <use xlink:href="#grove" transform="translate(1335 557) scale(1.65 2.12)"/>
+  <use xlink:href="#grove" transform="translate(14 599) scale(4 4)"/>
+  <use xlink:href="#grove" transform="translate(352 642) scale(-2.5 2.5)"/>
+  <path fill="#070e18" d="M0 486L430 711L547 758L835 727L994 685L1104 674L1244 636L1397 571L1440 494V810H0Z"/>
+  <path fill="url(#etch)" d="M0 0H1440V810H0Z"/>
+</svg>

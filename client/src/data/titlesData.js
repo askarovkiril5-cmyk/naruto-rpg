@@ -6,6 +6,21 @@
  * - Закрытые титулы отображаются с замочком и затемнением
  */
 
+const legendTitles = [
+  ['sakura_oath','Клятва сакуры','C','🌸','#ff97bb','Выиграй первый бой в любом режиме.','1 победа', (p,a)=>p+a>=1],
+  ['snow_hunter','След белого барса','B','🐆','#98dbff','Победи соперников под управлением ИИ десять раз.','10 побед против ИИ', (_,a)=>a>=10],
+  ['night_raven','Ворон затмения','A','🪶','#c497ff','Одержи пятнадцать побед в дуэлях с игроками.','15 побед в PvP', p=>p>=15],
+  ['golden_koi','Против течения','B','🎏','#49dfcd','Одержи по пять побед в каждом режиме.','5 побед в PvP и 5 против ИИ', (p,a)=>p>=5 && a>=5],
+  ['crimson_dragon','Глас алого дракона','Mythic','🐉','#ff7856','Одержи сотню побед в любых режимах.','100 побед', (p,a)=>p+a>=100],
+  ['war_fan','Веер полководца','S','🪭','#ffcc68','Освой оба режима и выиграй по двадцать боёв в каждом.','20 побед в PvP и 20 против ИИ', (p,a)=>p>=20 && a>=20],
+  ['time_keeper','Хранитель времени','S','⌛','#dfadff','Достигни 50-го уровня шиноби.','50-й уровень', (_,a,level)=>level>=50]
+].map(([id,name,rank,icon,color,desc,requirementText,eligible])=>({
+  id, name:'«'+name+'»', rank, rankLabel:rank==='Mythic'?'Легендарный':rank+'-ранг',
+  icon, color, desc, requirementText,
+  unlockCheck:profile=>eligible(Number(profile?.stats?.pvp?.battlesWon ?? profile?.battlesWon)||0,
+    Number(profile?.stats?.ai?.battlesWon)||0, profile?.level||1)
+}));
+
 export const TITLES_DATA = [
   {
     id: 'first_step',
@@ -83,7 +98,7 @@ export const TITLES_DATA = [
     color: '#6366f1',
     ringColor: 'from-indigo-400 to-purple-600',
     badgeBg: 'bg-indigo-950/80 border-indigo-500/40 text-indigo-300',
-    unlockCheck: (profile, ctx) => Boolean(ctx?.battleMode === '2v2' && ctx?.isWinner)
+    unlockCheck: (profile, ctx) => Boolean(ctx?.isPvp && ctx?.battleMode === '2v2' && ctx?.isWinner)
   },
   {
     id: 'will_of_fire',
@@ -109,7 +124,7 @@ export const TITLES_DATA = [
     color: '#e11d48',
     ringColor: 'from-rose-500 to-red-700',
     badgeBg: 'bg-rose-950/80 border-rose-500/40 text-rose-300',
-    unlockCheck: (profile) => (profile?.stats?.pvp?.battlesWon || 0) >= 5 && (profile?.stats?.pvp?.winrate || 0) >= 65
+    unlockCheck: (profile) => (profile?.stats?.pvp?.maxWinStreak || 0) >= 5
   },
   {
     id: 'friends_bane',
@@ -151,12 +166,20 @@ export const TITLES_DATA = [
     unlockCheck: (profile) => (profile?.stats?.pvp?.battlesWon || 0) >= 25
   },
   {
+    id:'clan_keeper',name:'«Хранитель клана»',rank:'A',rankLabel:'A-ранг',
+    desc:'Внести вклад в развитие клана второго уровня или выше.',
+    requirementText:'Заработать клановый XP на уровне клана 2+',
+    icon:'🛡️', color:'#56dfd4',
+    unlockCheck:(_,ctx)=>ctx?.clanLevel>=2
+  },
+  ...legendTitles,
+  {
     id: 'shinobi_god',
     name: '«Бог Ниндзюцу»',
     rank: 'Mythic',
     rankLabel: 'Легендарный',
-    desc: 'Достичь наивысшего 100-го уровня шиноби в честных поединках с реальными людьми. Легенда всех поколений!',
-    requirementText: 'Достичь 100 уровня в PvP',
+    desc: 'Достичь наивысшего 100-го уровня шиноби. Легенда всех поколений!',
+    requirementText: 'Достичь 100 уровня',
     icon: '👑',
     color: '#fbbf24',
     ringColor: 'from-amber-300 via-yellow-200 to-amber-500',

@@ -133,3 +133,10 @@ export const TIER_CATEGORIES = [
   { id: 'kage', title: 'Хокаге / Каге', levels: '95-99', color: '#ef4444' },
   { id: 'legend', title: 'Бог Ниндзюцу', levels: '100', color: '#fbbf24' }
 ];
+
+// Short label for headers that use the nine distinct tier crests.
+export function rankCaption(profile) {
+  const tier = SHINOBI_RANKS_DATA[(profile?.level || 1) - 1]?.tier;
+  const short = {academy:'Академия',genin:'Генин',tokubetsu:'Спец. джонин',kage:'Каге',legend:'Легенда'};
+  return short[tier] || TIER_CATEGORIES.find(t=>t.id===tier)?.title || profile?.rank?.title;
+}

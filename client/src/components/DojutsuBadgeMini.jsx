@@ -17,7 +17,23 @@ export default function DojutsuBadgeMini({
   isActive = false,
   className = ""
 }) {
-  if (!dojutsuId || dojutsuId === 'none' || dojutsuId === 'auto') {
+  const isDefaultEye = !dojutsuId || dojutsuId === 'none' || dojutsuId === 'auto';
+  const familyKey = resolveDojutsuFamily(isDefaultEye ? 'sharingan_1' : dojutsuId);
+  const meta = DOJUTSU_FAMILIES_META[familyKey] || DOJUTSU_FAMILIES_META.Sharingan;
+  const dojutsu = isDefaultEye ? null : getDojutsuById(dojutsuId);
+
+  const activePattern = pattern || (
+    dojutsuId === 'mangekyo' ? 'sasuke_ms' :
+    dojutsuId === 'rinnegan_awakened' ? 'sasuke' :
+    dojutsuId
+  );
+
+  const shaderConfig = useMemo(() => {
+    if (isDefaultEye) return null;
+    return getDojutsuShaderConfig(activePattern, familyKey, dojutsuId);
+  }, [isDefaultEye, activePattern, familyKey, dojutsuId]);
+
+  if (isDefaultEye) {
     return (
       <div 
         onClick={onClick}
@@ -28,20 +44,6 @@ export default function DojutsuBadgeMini({
       </div>
     );
   }
-
-  const familyKey = resolveDojutsuFamily(dojutsuId);
-  const meta = DOJUTSU_FAMILIES_META[familyKey] || DOJUTSU_FAMILIES_META.Sharingan;
-  const dojutsu = getDojutsuById(dojutsuId);
-
-  const activePattern = pattern || (
-    dojutsuId === 'mangekyo' ? 'sasuke_ms' :
-    dojutsuId === 'rinnegan_awakened' ? 'sasuke' :
-    dojutsuId
-  );
-
-  const shaderConfig = useMemo(() => {
-    return getDojutsuShaderConfig(activePattern, familyKey, dojutsuId);
-  }, [activePattern, familyKey, dojutsuId]);
 
   const themeColor = shaderConfig?.causticGlow || shaderConfig?.fresnelColor || meta.color;
 

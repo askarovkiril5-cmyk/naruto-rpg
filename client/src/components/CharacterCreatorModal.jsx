@@ -219,6 +219,10 @@ export default function CharacterCreatorModal({
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [previewEyeId, setPreviewEyeId] = useState(null);
 
+  const [step,setStep]=useState(0);
+  const steps=['Родословная','Стихии и стиль','Додзюцу','Особый дар','Итог'];
+  useEffect(()=>{ if(isOpen) { setStep(0);setDojutsuFilter('CLAN'); } },[isOpen]);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem('naruto_custom_ninja');
@@ -243,7 +247,7 @@ export default function CharacterCreatorModal({
           const splitEyes = String(parsed.dojutsu).split('+').map(s => s.trim()).filter(Boolean);
           setSelectedDojutsuList(splitEyes.length > 0 ? splitEyes : [parsed.dojutsu]);
         }
-        if (parsed.specialTrait) setSelectedTrait(parsed.specialTrait);
+        setSelectedTrait(parsed.specialTrait || 'none');
       } else if (initialData) {
         if (initialData.name) setNinjaName(initialData.name);
         if (initialData.clan) {
@@ -371,7 +375,7 @@ export default function CharacterCreatorModal({
       case 'Ikadzutigan':
         return isClanTenrai;
       case 'Rinnegan':
-        return isClanUchiha || (isClanUchiha && isClanSenjuOrUzumaki);
+        return isClanUchiha && isClanSenjuOrUzumaki;
       default:
         return false;
     }
@@ -384,7 +388,7 @@ export default function CharacterCreatorModal({
       case 'Kingan': return 'Кинган';
       case 'Aoigan': return 'Синкай';
       case 'Ikadzutigan': return 'Тэнрай';
-      case 'Rinnegan': return 'Учиха';
+      case 'Rinnegan': return 'Учиха + Сенджу/Узумаки';
       default: return null;
     }
   };
@@ -507,7 +511,7 @@ export default function CharacterCreatorModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-fade-in select-none">
-      <div className="glass-panel border border-amber-500/40 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden bg-zinc-950/98">
+      <div className="sn-sheet sn-maker glass-panel border border-amber-500/40 rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden bg-zinc-950/98">
         
         {/* Шапка */}
         <div className="flex items-center justify-between p-4 sm:p-5 border-b border-white/10 bg-gradient-to-r from-amber-950/40 via-zinc-900 to-amber-950/40">
@@ -516,12 +520,8 @@ export default function CharacterCreatorModal({
               🥷
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black uppercase tracking-wider text-zinc-100 flex items-center gap-2">
-                Конструктор своего шиноби
-              </h2>
-              <p className="text-xs text-zinc-400">
-                Каноничные 9 кланов и парный выбор глаз (Раздел 1 и 3 правил): 1 клан (55%), пара (40%) или тройная смесь (5%)!
-              </p>
+              <h2>Мой шиноби</h2>
+              <p>{ninjaName || 'Шиноби'} · {currentClanTitle} · {currentArchObj.name}</p>
             </div>
           </div>
           
@@ -534,19 +534,20 @@ export default function CharacterCreatorModal({
           </button>
         </div>
 
-        {/* Тело скролла */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
-          
+        <div className="sn-steps">{steps.map((label,n)=>
+          <button key={label} className="sn-btn" aria-pressed={n===step} onClick={()=>setStep(n)}>{n+1}. {label}</button>)}</div>
+        <div key={step} className="sn-content flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+          {step===0 && <>
           {/* 1. Имя бойца */}
           <div className="space-y-2 bg-black/50 p-4 rounded-xl border border-white/10">
             <label className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-              <User className="w-4 h-4" /> Имя и позывной вашего шиноби:
+              <User className="w-4 h-4" /> Имя шиноби
             </label>
             <input
               type="text"
               value={ninjaName}
               onChange={(e) => setNinjaName(e.target.value)}
-              placeholder="Введите имя (напр. Учиха Саске, Неджи, Кирилл)..."
+              placeholder="Введи имя шиноби"
               className="w-full bg-zinc-900 border border-white/15 focus:border-amber-400 px-4 py-2.5 rounded-xl text-sm font-bold text-zinc-100 placeholder-zinc-500 outline-none transition"
             />
           </div>
@@ -555,11 +556,11 @@ export default function CharacterCreatorModal({
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
-                <Shield className="w-4 h-4 text-amber-400" /> 9 Каноничных Кланов & Родословная:
+                <Shield className="w-4 h-4 text-amber-400" /> Кланы и родословная
               </label>
 
               {/* Переключатель чистоты родословной (Шаг А правил: 55% / 40% / 5%) */}
-              <div className="flex items-center gap-1.5 bg-black/60 p-1 rounded-xl border border-white/10">
+              <div className="flex flex-wrap items-center gap-1.5 bg-black/60 p-1 rounded-xl border border-white/10">
                 <button
                   type="button"
                   onClick={() => handleSetMode('pure')}
@@ -657,12 +658,13 @@ export default function CharacterCreatorModal({
               })}
             </div>
           </div>
-
+          </>}
+          {step===1 && <>
           {/* 3. Стихии чакры шиноби */}
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
-                <Flame className="w-4 h-4 text-amber-500" /> Стихии чакры (1-3 стихии):
+                <Flame className="w-4 h-4 text-amber-500" /> Стихии чакры · {selectedElements.length} / 3
               </label>
 
               {nativeClanElements.length > 0 && (
@@ -741,7 +743,8 @@ export default function CharacterCreatorModal({
               })}
             </div>
           </div>
-
+          </>}
+          {step===2 && <>
           {/* 5. Додзюцу (Глаза шиноби): Свободный выбор глаз своих кланов */}
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1014,7 +1017,8 @@ export default function CharacterCreatorModal({
               })}
             </div>
           </div>
-
+          </>}
+          {step===3 && <>
           {/* 6. Особый дар / Кеккей Генкай */}
           <div className="space-y-3">
             <label className="text-xs font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
@@ -1055,37 +1059,25 @@ export default function CharacterCreatorModal({
               })}
             </div>
           </div>
-
-          {/* 7. Итоговая сводка билда */}
-          <div className="bg-gradient-to-r from-amber-950/30 via-black to-cyan-950/30 border border-white/15 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="text-xs font-bold text-zinc-200 flex items-center gap-2 flex-wrap">
-                <span>🥷 Итоговый билд:</span>
-                <span className="text-amber-400 font-black">{ninjaName || 'Шиноби'}</span>
-                <span className="text-zinc-500">|</span>
-                <span className="text-cyan-300">{currentClanTitle}</span>
-              </div>
-              <div className="text-[11px] text-zinc-400 font-mono">
-                Стихии: <b className="text-zinc-200">{selectedElements.join(', ')}</b> • Архетип: <b className="text-amber-300">{currentArchObj.name}</b> • Глаза: <b className="text-cyan-300">{currentDojutsuTitle}</b> • Дар: <b className="text-purple-300">{currentTraitObj.name}</b>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 self-end sm:self-center">
-              <button
-                type="button"
-                onClick={handleSave}
-                className={`px-5 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-2 cursor-pointer shadow-lg ${
-                  savedSuccess
-                    ? 'bg-emerald-600 text-white shadow-emerald-600/30'
-                    : 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/30'
-                }`}
-              >
-                {savedSuccess ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-                <span>{savedSuccess ? 'Досье сохранено! ✅' : 'Сохранить досье шиноби'}</span>
-              </button>
-            </div>
-          </div>
-
+          </>}
+          {step===4 && <div className="sn-review">
+            <h3>{ninjaName.trim() || 'Шиноби'}</h3>
+            {[
+              ['Кланы',currentClanTitle,0],['Стихии',selectedElements.join(' · '),1],
+              ['Архетип',currentArchObj.name,1],['Додзюцу',currentDojutsuTitle,2],['Дар',currentTraitObj.name,3]
+            ].map(([label,value,n])=><button key={label} onClick={()=>setStep(n)}>
+              <small>{label}</small><strong>{value}</strong><span>Изменить</span>
+            </button>)}
+            {selectedDojutsuList.includes("auto") ? <p>Характеристики додзюцу определятся при генерации.</p> : <p>Предвидение +{effectivePredvidenie}% · Скорость +{combinedSpeedBonus}% · Расход {combinedUpkeep.toLocaleString('ru')} чакры за ход</p>}
+          </div>}
+        </div>
+        <div className="sn-foot">
+          <button className="sn-btn" disabled={!step} onClick={()=>setStep(step-1)}>Назад</button>
+          <small>{step+1} / {steps.length}</small>
+          {step<4 ? <button className="sn-btn sn-primary" onClick={()=>setStep(step+1)}>Далее</button> :
+            <button className="sn-btn sn-primary" disabled={savedSuccess} onClick={handleSave}>
+              {savedSuccess ? 'Сохранено' : 'Сохранить досье'}
+            </button>}
         </div>
 
       </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Scroll, Zap, Shield, Swords, Sparkles, Scale, Heart, Compass } from 'lucide-react';
+import { Shield, Swords, Scale, Compass } from 'lucide-react';
 
 /**
  * Парсер и компонент для красивого рендеринга сообщений ИИ-Ведущего:
@@ -7,6 +7,11 @@ import { Scroll, Zap, Shield, Swords, Sparkles, Scale, Heart, Compass } from 'lu
  * - Блок статуса раунда («════ ТЕКУЩИЙ СТАТУС БОЙЦОВ ПОСЛЕ РАУНДА ════»)
  * - Обычный кинематографичный сюжет
  */
+
+function prose(text) {
+  return text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g).map((part,i) =>
+    i % 2 === 0 ? part : part.startsWith('**') ? <strong key={i}>{part.slice(2,-2)}</strong> : <em key={i}>{part.slice(1,-1)}</em>);
+}
 
 export default function NarrativeRenderer({ text, isOpening = false, isFighterCard = false }) {
   if (!text || typeof text !== 'string') return null;
@@ -28,7 +33,7 @@ export default function NarrativeRenderer({ text, isOpening = false, isFighterCa
       <div className="space-y-4">
         {narrativePart && (
           <div className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-serif text-zinc-200">
-            {narrativePart}
+            {prose(narrativePart)}
           </div>
         )}
         <RoundStatusRenderer statusText={statusPart} />
@@ -38,8 +43,8 @@ export default function NarrativeRenderer({ text, isOpening = false, isFighterCa
 
   // 3. Обычный кинематографичный текст
   return (
-    <div className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-serif text-zinc-200">
-      {text}
+    <div data-opening={isOpening||undefined} className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-serif text-zinc-200">
+      {prose(text)}
     </div>
   );
 }
@@ -49,7 +54,7 @@ export default function NarrativeRenderer({ text, isOpening = false, isFighterCa
  */
 function FighterCardRenderer({ text }) {
   const isBlue = text.includes('🔵') || text.toLowerCase().includes('синие');
-  const accentColor = isBlue ? 'blue' : 'rose';
+
 
   // Извлекаем имя бойца
   const titleMatch = text.match(/КАРТОЧКА:\s*([^\n\r#]+)/i);
@@ -66,7 +71,7 @@ function FighterCardRenderer({ text }) {
     if (trimmed.includes('Врождённые техники') || trimmed.includes('| Техника |')) {
       isTechSection = true;
     }
-    if (trimmed.startsWith('|') && trimmed.endsWith('|') && !trimmed.includes(':---') && !trimmed.includes('| Параметр |')) {
+    if (trimmed.startsWith('|') && trimmed.endsWith('|') && !trimmed.includes(':---') && !trimmed.includes('| Параметр |') && !trimmed.includes('| Техника |')) {
       const parts = trimmed.split('|').map(p => p.trim()).filter(Boolean);
       if (parts.length >= 2) {
         if (!isTechSection) {
@@ -79,19 +84,19 @@ function FighterCardRenderer({ text }) {
   }
 
   return (
-    <div className={`my-2 rounded-2xl border ${isBlue ? 'border-blue-500/40 bg-zinc-950/95' : 'border-rose-500/40 bg-zinc-950/95'} p-4 sm:p-5 shadow-2xl space-y-4 backdrop-blur-md relative overflow-hidden`}>
+    <div className={`duel-fighter rounded-2xl border ${isBlue ? 'border-blue-500/40 bg-zinc-950/95' : 'border-rose-500/40 bg-zinc-950/95'} p-4 sm:p-5 shadow-2xl space-y-4 backdrop-blur-md relative overflow-hidden`}>
       {/* Декоративный клановый фон */}
       <div className="absolute top-2 right-3 text-6xl opacity-5 select-none pointer-events-none">
-        🍥
+        <Shield size={72} />
       </div>
 
       {/* Заголовок свитка */}
       <div className={`flex items-center justify-between border-b ${isBlue ? 'border-blue-500/30' : 'border-rose-500/30'} pb-3`}>
         <div className="flex items-center gap-2.5">
-          <span className="text-2xl">{isBlue ? '🔵' : '🔴'}</span>
+          <Shield className={isBlue ? 'text-blue-300' : 'text-rose-300'} size={26}/>
           <div>
             <span className={`text-[10px] font-mono font-bold tracking-widest uppercase block ${isBlue ? 'text-blue-400' : 'text-rose-400'}`}>
-              📜 СВИТОК ПЕРСОНАЖА
+              Боец
             </span>
             <h4 className="text-sm sm:text-base font-black text-zinc-100 uppercase tracking-wide">
               {fighterName}
@@ -184,45 +189,46 @@ function RoundStatusRenderer({ statusText }) {
   const whySoText = whySoIndex !== -1 ? statusText.slice(whySoIndex).trim() : null;
 
   return (
-    <div className="rounded-2xl border border-amber-500/40 bg-black/60 p-4 sm:p-5 shadow-2xl space-y-4 backdrop-blur-md">
-      {/* Шапка блока */}
-      <div className="flex items-center gap-2 border-b border-amber-500/30 pb-2.5">
-        <span className="text-lg">📊</span>
+    <div className="duel-summary rounded-xl border border-white/10 bg-slate-950/80 p-3 space-y-3">
+      <details className="war-stats">
+      <summary className="flex items-center gap-2">
+        <Swords size={18} className="text-amber-300"/>
         <h4 className="text-xs font-black uppercase tracking-wider text-amber-300 font-mono">
-          ТЕКУЩИЙ СТАТУС БОЙЦОВ ПОСЛЕ РАУНДА
+          Состояние бойцов
         </h4>
-      </div>
+      </summary>
 
       {/* Список бойцов */}
-      <div className="space-y-3 font-sans">
+      <div className="duel-combatants font-sans">
         {fighterLines.map((line, idx) => (
-          <div key={idx} className="p-3 rounded-xl bg-zinc-900/80 border border-white/5 space-y-1.5 text-xs text-zinc-200">
+          <div key={idx} className="p-3 rounded-xl bg-slate-800/80 border border-white/10 text-xs text-zinc-200">
             <div className="font-bold text-zinc-100 flex items-center gap-1.5">
-              <span>{line}</span>
+              <span>{line.replace(/^🥋\s*/, '')}</span>
             </div>
           </div>
         ))}
       </div>
 
+      </details>
       {/* Дистанция */}
       {distanceLine && (
         <div className="flex items-center gap-2 text-xs font-mono text-cyan-300 bg-cyan-950/30 p-2.5 rounded-xl border border-cyan-500/20">
           <Compass className="w-4 h-4 text-cyan-400 shrink-0" />
-          <span>{distanceLine}</span>
+          <span>{distanceLine.replace(/^📏\s*/, '')}</span>
         </div>
       )}
 
       {/* Блок «⚖ Почему так» */}
       {whySoText && (
-        <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-500/30 text-xs text-amber-200/90 space-y-1 leading-relaxed">
-          <div className="flex items-center gap-1.5 font-bold text-amber-300 text-xs">
+        <details className="war-stats text-sm text-amber-100 leading-relaxed">
+          <summary className="flex items-center gap-1.5 font-bold text-amber-300 text-xs">
             <Scale className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>Судейский расчет раунда:</span>
-          </div>
-          <p className="font-serif italic pl-1">
-            {whySoText}
+            <span>Почему так</span>
+          </summary>
+          <p className="whitespace-pre-line pl-1">
+            {whySoText.replace(/^⚖ Почему так\s*:?\s*/, '')}
           </p>
-        </div>
+        </details>
       )}
     </div>
   );

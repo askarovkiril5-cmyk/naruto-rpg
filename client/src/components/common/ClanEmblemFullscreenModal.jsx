@@ -132,7 +132,8 @@ export default function ClanEmblemFullscreenModal({
 
   return (
     <div 
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 backdrop-blur-2xl select-none animate-fadeIn overflow-hidden"
+      role="dialog" aria-modal="true" aria-label="Гербы кланов"
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/95 backdrop-blur-2xl select-none animate-fadeIn overflow-y-auto overflow-x-hidden overscroll-contain"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -146,7 +147,7 @@ export default function ClanEmblemFullscreenModal({
       />
 
       {/* ВЕРХНЯЯ ПАНЕЛЬ УПРАВЛЕНИЯ */}
-      <div className="absolute top-0 inset-x-0 p-4 sm:p-6 flex items-center justify-between z-20 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
+      <div className="fixed top-0 inset-x-0 p-3 sm:p-5 flex items-center justify-between z-20 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
         <div className="flex items-center gap-3">
           <div 
             className="w-10 h-10 rounded-2xl flex items-center justify-center border shadow-lg"
@@ -226,7 +227,7 @@ export default function ClanEmblemFullscreenModal({
         tabIndex={-1}
         onClick={handlePrev}
         onPointerDown={(e) => e.stopPropagation()}
-        className="absolute left-3 sm:left-8 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-3xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-2xl backdrop-blur-md hover:scale-110 group outline-none"
+        className="fixed left-1 sm:left-8 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-3xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-2xl backdrop-blur-md hover:scale-110 group outline-none"
         title="Предыдущий герб (←)"
       >
         <ChevronLeft className="w-6 h-6 sm:w-8 sm:h-8 group-hover:-translate-x-1 transition-transform pointer-events-none" />
@@ -237,18 +238,18 @@ export default function ClanEmblemFullscreenModal({
         tabIndex={-1}
         onClick={handleNext}
         onPointerDown={(e) => e.stopPropagation()}
-        className="absolute right-3 sm:right-8 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-3xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-2xl backdrop-blur-md hover:scale-110 group outline-none"
+        className="fixed right-1 sm:right-8 top-1/2 -translate-y-1/2 z-20 p-3 sm:p-4 rounded-3xl bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/10 hover:border-amber-400/50 transition-all duration-200 cursor-pointer shadow-2xl backdrop-blur-md hover:scale-110 group outline-none"
         title="Следующий герб (→)"
       >
         <ChevronRight className="w-6 h-6 sm:w-8 sm:h-8 group-hover:translate-x-1 transition-transform pointer-events-none" />
       </button>
 
       {/* ЦЕНТРАЛЬНАЯ ОБЛАСТЬ: 3D CGI РЕНДЕР МЕДАЛЬОНА НА ВЕСЬ ЭКРАН */}
-      <div className="relative flex flex-col items-center justify-center max-w-4xl w-full px-6 py-20 z-10">
+      <div className="relative flex flex-col items-center justify-center max-w-4xl w-full px-6 pt-32 sm:pt-28 pb-10 my-auto z-10">
         
         {/* Интерактивная 3D Сцена с динамическим наклоном за мышью */}
         <div 
-          className="relative flex items-center justify-center transition-transform duration-200"
+          className="relative z-10 flex items-center justify-center transition-transform duration-200 motion-reduce:transition-none"
           style={{ transform: `scale(${zoomLevel})` }}
         >
           <Artifact3DStage
@@ -256,6 +257,7 @@ export default function ClanEmblemFullscreenModal({
             idleFloat={true}
             maxTilt={20}
             scaleOnHover={1.04}
+            artworkId={currentEmblem.id}
             themeColor={currentEmblem.themeColor}
             className="flex items-center justify-center cursor-grab active:cursor-grabbing"
           >
@@ -270,7 +272,7 @@ export default function ClanEmblemFullscreenModal({
 
             {/* Корпус 3D-медальона сверхвысокого разрешения */}
             <div 
-              className="relative w-64 h-64 sm:w-80 sm:h-80 md:w-96 md:h-96 flex items-center justify-center select-none"
+              className="relative w-[min(68vw,46vh,26rem)] aspect-square flex items-center justify-center select-none"
               style={{ transform: 'translateZ(25px)' }}
             >
               {currentEmblem.imageSrc ? (
@@ -339,7 +341,7 @@ export default function ClanEmblemFullscreenModal({
             </div>
           )}
 
-          <div className="mt-3 text-[10px] text-zinc-500 font-mono flex items-center justify-center gap-4">
+          <div className="mt-3 text-[10px] text-zinc-400 font-mono hidden sm:flex items-center justify-center gap-4">
             <span>🖱️ Водите мышью для 3D наклона</span>
             <span>•</span>
             <span>⌨️ Стрелки ← / → для переключения</span>

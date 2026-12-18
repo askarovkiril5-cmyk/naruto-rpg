@@ -883,6 +883,14 @@ export function getDojutsuShaderConfig(pattern = '', family = '', stageId = '') 
     return DOJUTSU_REGISTRY.rinne_sharingan;
   }
 
+  // Character creation passes a stage without a selected pattern.
+  // Resolve these aliases before the default Mangekyo colour can win.
+  if (s === 'byakugan_1') return DOJUTSU_REGISTRY.byakugan_clarity;
+  if (s === 'byakugan_2') return DOJUTSU_REGISTRY.byakugan_tenketsu;
+  if (s === 'byakugan_3') return DOJUTSU_REGISTRY.byakugan_bagua;
+  if (s === 'byakugan_awakened') return DOJUTSU_REGISTRY.tenseigan;
+  if (s === 'rinnegan_awakened') return DOJUTSU_REGISTRY.rinnegan_sasuke;
+
   // Direct ID check
   if (DOJUTSU_REGISTRY[s]) return DOJUTSU_REGISTRY[s];
   if (DOJUTSU_REGISTRY[p]) return DOJUTSU_REGISTRY[p];

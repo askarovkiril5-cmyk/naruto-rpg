@@ -1,57 +1,62 @@
-# ========================================================
-# Скрипт создания ярлыка Naruto RPG на Рабочем столе Windows
-# и в Меню «Пуск» с кастомной иконкой шиноби (.ico)
-# ========================================================
+﻿$ErrorActionPreference = 'Stop'
 
-$ErrorActionPreference = 'Stop'
-$root = (Split-Path -Parent $PSScriptRoot)
-$launcherPath = Join-Path $root "start_desktop_app.cmd"
-$iconPath = Join-Path $root "client\electron\app_icon.ico"
-if (-not (Test-Path $iconPath)) {
-    $iconPath = Join-Path $root "client\electron\icon.ico"
+$rootDir = Split-Path -Parent $PSScriptRoot
+$clientDir = Join-Path $rootDir 'client'
+$desktopDir = [Environment]::GetFolderPath('Desktop')
+$localAppData = $env:LOCALAPPDATA
+$icoCacheDir = Join-Path $localAppData 'NarutoRPG'
+$icoSource = Join-Path $rootDir 'client\electron\naruto_app.ico'
+$icoTarget = Join-Path $icoCacheDir 'naruto_app.ico'
+$electronExe = Join-Path $rootDir 'client\node_modules\electron\dist\electron.exe'
+$fallbackCmd = Join-Path $rootDir 'start_desktop_app.cmd'
+$shortcutPath = Join-Path $desktopDir 'Naruto RPG.lnk'
+
+# 1. Убираем кастомную иконку с папки проекта (остаётся обычная жёлтая папка Windows)
+$folderDesktopIni = Join-Path $rootDir 'desktop.ini'
+if (Test-Path -LiteralPath $folderDesktopIni) {
+    attrib -h -s -r $folderDesktopIni 2>$null
+    Remove-Item -LiteralPath $folderDesktopIni -Force
 }
+attrib -r -s $rootDir 2>$null
 
-$WshShell = New-Object -ComObject WScript.Shell
+# 2. Копируем каноничный ICO-файл игры в AppData\Local\NarutoRPG
+if (-not (Test-Path -LiteralPath $icoSource)) {
+    throw "Не найден файл иконки: $icoSource"
+}
+if (-not (Test-Path -LiteralPath $icoCacheDir)) {
+    New-Item -ItemType Directory -Path $icoCacheDir -Force | Out-Null
+}
+Copy-Item -LiteralPath $icoSource -Destination $icoTarget -Force
 
-$electronExe = Join-Path $root "client\node_modules\electron\dist\electron.exe"
-$clientDir = Join-Path $root "client"
-
-# 1. Создание ярлыка на Рабочем столе
-$desktopDir = [System.Environment]::GetFolderPath('Desktop')
-Get-ChildItem -Path $desktopDir -Filter "*Naruto RPG*.lnk" | Remove-Item -Force -ErrorAction SilentlyContinue
-
-$desktopShortcutPath = Join-Path $desktopDir "Naruto RPG.lnk"
-$shortcut = $WshShell.CreateShortcut($desktopShortcutPath)
-if (Test-Path $electronExe) {
+# 3. Создаём ярлык игры на Рабочем столе: запуск отдельного окна Electron-приложения
+$wshShell = New-Object -ComObject WScript.Shell
+$shortcut = $wshShell.CreateShortcut($shortcutPath)
+if (Test-Path -LiteralPath $electronExe) {
     $shortcut.TargetPath = $electronExe
-    $shortcut.Arguments = "."
+    $shortcut.Arguments = '.'
     $shortcut.WorkingDirectory = $clientDir
+    $shortcut.WindowStyle = 1
 } else {
-    $shortcut.TargetPath = $launcherPath
-    $shortcut.WorkingDirectory = $root
+    $shortcut.TargetPath = $fallbackCmd
+    $shortcut.Arguments = ''
+    $shortcut.WorkingDirectory = $rootDir
+    $shortcut.WindowStyle = 7
 }
-$shortcut.IconLocation = "$iconPath,0"
-$shortcut.Description = "Naruto RPG (Shippuden Era) - AI Game Master"
+$shortcut.IconLocation = "$icoTarget,0"
+$shortcut.Description = 'Naruto RPG — Боевая Арена Шиноби'
 $shortcut.Save()
 
-Write-Host "Shortcut created: $desktopShortcutPath"
-
-# 2. Создание ярлыка в Меню «Пуск»
-$startMenuDir = [System.Environment]::GetFolderPath('Programs')
-Get-ChildItem -Path $startMenuDir -Filter "*Naruto RPG*.lnk" | Remove-Item -Force -ErrorAction SilentlyContinue
-
-$startShortcutPath = Join-Path $startMenuDir "Naruto RPG.lnk"
-$shortcutStart = $WshShell.CreateShortcut($startShortcutPath)
-if (Test-Path $electronExe) {
-    $shortcutStart.TargetPath = $electronExe
-    $shortcutStart.Arguments = "."
-    $shortcutStart.WorkingDirectory = $clientDir
-} else {
-    $shortcutStart.TargetPath = $launcherPath
-    $shortcutStart.WorkingDirectory = $root
+# 4. Обновляем кэш значков проводника
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class ShellRefresh {
+    [DllImport("shell32.dll", CharSet = CharSet.Auto)]
+    public static extern void SHChangeNotify(uint wEventId, uint uFlags, string dwItem1, string dwItem2);
 }
-$shortcutStart.IconLocation = "$iconPath,0"
-$shortcutStart.Description = "Naruto RPG (Shippuden Era) - AI Game Master"
-$shortcutStart.Save()
+"@
+[ShellRefresh]::SHChangeNotify(0x00002000, 0x0005, $rootDir, $null)
+[ShellRefresh]::SHChangeNotify(0x08000000, 0x0000, $null, $null)
 
-Write-Host "Start Menu shortcut created: $startShortcutPath"
+Write-Host "[OK] Иконка убрана с папки проекта: $rootDir"
+Write-Host "[OK] Ярлык приложения создан: $shortcutPath -> $($shortcut.TargetPath)"

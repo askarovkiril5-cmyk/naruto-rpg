@@ -1,3 +1,4 @@
+import {RankInsignia} from './TitleMedal';
 import React, { useState, useEffect } from 'react';
 import { 
   X, ShieldAlert, Zap, Activity, EyeOff, Shield, Eye, 
@@ -321,7 +322,7 @@ export default function SecretProfileDrawer({
 
   // Шапка профиля
   const renderHeader = (isModal) => (
-    <div className="p-4 sm:p-5 border-b border-white/10 shrink-0 bg-gradient-to-r from-amber-950/30 via-zinc-900 to-amber-950/30">
+    <div className="dossier-head p-4 sm:p-5 border-b border-white/10 shrink-0 bg-gradient-to-r from-amber-950/30 via-zinc-900 to-amber-950/30">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400">
@@ -329,7 +330,7 @@ export default function SecretProfileDrawer({
           </div>
           <div>
             <h3 className="font-bold text-amber-400 text-xs tracking-wider uppercase flex items-center gap-2">
-              Секретный профиль шиноби
+              Досье бойца
               <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-red-950/80 text-red-300 border border-red-800/40 font-bold">
                 TOP SECRET
               </span>
@@ -384,7 +385,7 @@ export default function SecretProfileDrawer({
             type="button"
             onClick={onClose} 
             className="p-2 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white transition cursor-pointer"
-            title="Закрыть профиль"
+            aria-label="Закрыть профиль" title="Закрыть профиль"
           >
             <X className="w-5 h-5" />
           </button>
@@ -419,9 +420,7 @@ export default function SecretProfileDrawer({
       <div className="bg-gradient-to-r from-amber-950/40 via-orange-950/30 to-zinc-900 border border-amber-500/40 rounded-2xl p-4 shadow-xl space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-3">
-            <span className="text-3xl p-2 rounded-xl bg-amber-500/20 border border-amber-500/40 shadow-md">
-              {userProfile?.rank?.icon || '🥋'}
-            </span>
+            <RankInsignia level={userProfile?.level}/>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-xs font-black uppercase tracking-wide text-amber-300">
@@ -802,7 +801,9 @@ export default function SecretProfileDrawer({
                   onClick={() => {
                     onDemonstrateToOpponent({
                       dojutsuId: eyeObj?.id || 'mangekyo',
-                      dojutsuName: eyeName
+                      dojutsuName: eyeName,
+                      pattern: eyeObj?.pattern || eyeObj?.id || 'sasuke_ms',
+                      family: eyeObj?.family || null
                     });
                     setEyeOverlayState({ isOpen: true, dojutsuId: eyeObj?.id || 'mangekyo' });
                   }}
@@ -825,7 +826,9 @@ export default function SecretProfileDrawer({
                     if (alwaysShow && onDemonstrateToOpponent) {
                       onDemonstrateToOpponent({
                         dojutsuId: eyeObj?.id || 'mangekyo',
-                        dojutsuName: eyeName
+                        dojutsuName: eyeName,
+                        pattern: eyeObj?.pattern || eyeObj?.id || 'sasuke_ms',
+                        family: eyeObj?.family || null
                       });
                     }
                   }
@@ -1101,7 +1104,7 @@ export default function SecretProfileDrawer({
       <div className="rounded-xl bg-amber-950/30 border border-amber-500/20 p-2.5 text-[11px] text-amber-300 flex items-start gap-2.5">
         <EyeOff className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
         <p className="leading-snug">
-          <b>Абсолютная тайна шиноби:</b> Ваши клановые пассивки, отдельные додзюцу и точный остаток чакры скрыты от оппонента и известны только вам и ИИ Ведущему!
+          <b>Досье боя.</b> Статусы и расход чакры видны в итогах раунда. Скрытые действия раскрываются после решения мастера.
         </p>
       </div>
     </div>
@@ -1133,7 +1136,7 @@ export default function SecretProfileDrawer({
   // 2. РЕЖИМ БОКОВОЙ ПАНЕЛИ (DRAWER / СБОКУ)
   return (
     <>
-      <aside className="relative z-20 w-full md:w-[380px] xl:w-[420px] shrink-0 h-full max-md:fixed max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:z-50 bg-zinc-950/98 border-l border-white/10 shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-300 backdrop-blur-2xl text-zinc-100 select-none">
+      <aside className="fighter-dossier relative z-20 w-full md:w-[380px] xl:w-[420px] shrink-0 h-full max-md:fixed max-md:right-0 max-md:top-0 max-md:bottom-0 max-md:z-50 bg-zinc-950/98 border-l border-white/10 shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-300 backdrop-blur-2xl text-zinc-100 select-none">
         {renderHeader(false)}
         {renderBody(false)}
         {renderFooter()}

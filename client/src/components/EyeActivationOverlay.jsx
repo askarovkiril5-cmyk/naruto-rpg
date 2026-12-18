@@ -38,9 +38,9 @@ export const DOJUTSU_FAMILIES_META = {
     bgAura: 'rgba(147, 197, 253, 0.65)',
     desc: 'Священное всевидящее око клана Хьюга. Круговой обзор 360°, видение 361 узла Тэнкэцу и поле Багуа 64 ладоней.',
     stages: [
-      { id: 'byakugan_1', label: '1 этап (Базовый)', stageNum: 1, badge: 'Обзор 360°', desc: '1 фокусное кольцо. Первичные пульсирующие узлы, круговой обзор 360°.' },
-      { id: 'byakugan_2', label: '2 этап (Тэнкецу)', stageNum: 2, badge: '361 узел чакры', desc: '2 кольца глубины. Проявление сияющих узлов Тэнкэцу и нитей кейракукей.' },
-      { id: 'byakugan_3', label: '3 этап (Багуа 360°)', stageNum: 3, badge: '64 ладони Багуа', desc: 'Ровно 3 кольца Багуа! 8 Триграмм И-Цзин, символ Тайцзи Инь-Ян и поле 64 ладоней.' },
+      { id: 'byakugan_1', label: '1 этап (Базовый)', stageNum: 1, badge: 'Обзор 360°', desc: 'Светлая радужка с едва заметным контуром. Круговой обзор.' },
+      { id: 'byakugan_2', label: '2 этап (Тэнкецу)', stageNum: 2, badge: '361 узел чакры', desc: 'Контур радужки становится чётче. Видны узлы Тэнкэцу и каналы чакры.' },
+      { id: 'byakugan_3', label: '3 этап (Багуа 360°)', stageNum: 3, badge: '64 ладони Багуа', desc: 'Усиленный Бьякуган с выраженными прожилками. Открывает поле Багуа и технику 64 ладоней.' },
       { id: 'byakugan_awakened', label: 'Всеведущий взор', stageNum: 'awakened', badge: 'Тэнсэйган / Небесный', desc: 'Пробуждённая божественная форма. 8-лепестковый цветок чакры Хамуры, сенсорика всей арены.' }
     ]
   },
@@ -70,8 +70,8 @@ export const DOJUTSU_FAMILIES_META = {
     stages: [
       { id: 'kingan_1', label: '1 кольцо', stageNum: 1, badge: 'Калибровка', desc: '1 золотое кольцо. Калибровка оптического фокуса на чакре врага.' },
       { id: 'kingan_2', label: '2 кольца', stageNum: 2, badge: 'Анализ швов', desc: '2 концентрических золотых кольца. Видение слабых мест в чужих дзюцу.' },
-      { id: 'kingan_3', label: '3 кольца', stageNum: 3, badge: 'Рассечение', desc: 'Ровно 3 золотых кольца с клинописными рунами печатей. Моментальный разрыв связок.' },
-      { id: 'kingan_awakened', label: 'Печать разрушения', stageNum: 'awakened', badge: 'Золотой Суверен', desc: 'Пробуждённая октагональная призма. 4 перекрестных лазера полного уничтожения техник.' }
+      { id: 'kingan_3', label: '3 кольца', stageNum: 3, badge: 'Рассечение', desc: 'Три золотых кольца с тонкими насечками. Моментальный разрыв связок.' },
+      { id: 'kingan_awakened', label: 'Печать разрушения', stageNum: 'awakened', badge: 'Золотой Суверен', desc: 'Восемь золотых граней сходятся в печать, разрушающую техники противника.' }
     ]
   },
   Aoigan: {
@@ -131,7 +131,7 @@ export default function EyeActivationOverlay({
   autoDismissMs = 0
 }) {
   const [currentEyeId, setCurrentEyeId] = useState(dojutsuId);
-  // Для ВМШ: 8 каноничных узоров персонажей
+  const [pinned,setPinned]=useState(null);
   const [selectedPattern, setSelectedPattern] = useState(
     initialPattern && MANGEKYO_LIST.some(m => m.id === initialPattern) ? initialPattern : 'sasuke_ms'
   );
@@ -151,6 +151,7 @@ export default function EyeActivationOverlay({
   const containerRef = useRef(null);
   const spinTimerRef = useRef(null);
   const surgeTimerRef = useRef(null);
+  const noticeTimerRef = useRef(null);
   const phaseTimersRef = useRef([]);
 
   const familyKey = resolveDojutsuFamily(currentEyeId);
@@ -170,6 +171,10 @@ export default function EyeActivationOverlay({
     }
     return currentEyeId;
   }, [currentEyeId, familyKey, selectedPattern, selectedRinnePattern]);
+
+  const shaderCfg = useMemo(() => {
+    return getDojutsuShaderConfig(activePatternProp, familyKey, currentEyeId);
+  }, [activePatternProp, familyKey, currentEyeId]);
 
   // Звук и 3D импульс при смене формы или узора (5-Phase Cinematic Sequence)
   const triggerActivation = (eyeIdToPlay, subPat = null, customFamKey = null) => {
@@ -191,6 +196,12 @@ export default function EyeActivationOverlay({
           : (targetFamKey === 'Sharingan' && eyeIdToPlay === 'mangekyo' ? selectedPattern : eyeIdToPlay));
 
     audioManager.playEyeSound(eyeIdToPlay, targetFamKey, activePat);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setActivationPhase(4);
+      setIsSpinning(false);
+      setIsSurging(false);
+      return;
+    }
 
     // Phase 1: Ignition (350ms)
     phaseTimersRef.current.push(setTimeout(() => setActivationPhase(1), 350));
@@ -221,6 +232,9 @@ export default function EyeActivationOverlay({
     return () => {
       if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
       if (surgeTimerRef.current) clearTimeout(surgeTimerRef.current);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      phaseTimersRef.current.forEach(t => clearTimeout(t));
+      phaseTimersRef.current = [];
     };
   }, [isOpen, dojutsuId, initialPattern]);
 
@@ -231,6 +245,18 @@ export default function EyeActivationOverlay({
     }, autoDismissMs);
     return () => clearTimeout(dismissTimer);
   }, [isOpen, autoDismissMs, onClose]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const dismiss = event => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose?.();
+      }
+    };
+    window.addEventListener('keydown', dismiss, true);
+    return () => window.removeEventListener('keydown', dismiss, true);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -274,17 +300,14 @@ export default function EyeActivationOverlay({
         family: selectedRinnePattern === 'kaguya' && currentEyeId === 'rinnegan_awakened' ? 'Rinne_Sharingan' : familyKey
       });
       setShowDemonstrateNotice(true);
-      setTimeout(() => setShowDemonstrateNotice(false), 2600);
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = setTimeout(() => setShowDemonstrateNotice(false), 2600);
     }
   };
 
   const isAwakened = currentEyeId.includes('awakened') || currentEyeId === 'mangekyo';
   const activeMangekyo = MANGEKYO_LIST.find(m => m.id === selectedPattern) || MANGEKYO_LIST[0];
   const isKaguyaRinne = currentEyeId === 'rinnegan_awakened' && selectedRinnePattern === 'kaguya';
-  
-  const shaderCfg = useMemo(() => {
-    return getDojutsuShaderConfig(activePatternProp, familyKey, currentEyeId);
-  }, [activePatternProp, familyKey, currentEyeId]);
 
   const activeThemeColor = isKaguyaRinne ? '#ef4444' : (shaderCfg?.causticGlow || shaderCfg?.fresnelColor || familyMeta.color);
   const activeBgAura = isKaguyaRinne ? 'rgba(239, 68, 68, 0.55)' : (shaderCfg?.bgAura || familyMeta.bgAura);
@@ -293,13 +316,22 @@ export default function EyeActivationOverlay({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 overflow-hidden select-none animate-in fade-in duration-300"
+      role="dialog" aria-modal="true" aria-label="Просмотр додзюцу"
+      className="eye-inspector fixed inset-0 z-[110] flex items-start justify-center p-2 sm:p-4 overflow-y-auto overflow-x-hidden overscroll-contain select-none animate-in fade-in duration-300"
       style={{ 
         background: `radial-gradient(circle at center, ${activeBgAura} 0%, rgba(6,7,10,0.97) 50%, #020305 100%)` 
       }}
     >
       {/* CSS-стили кинематографичного 3D-парения и органических эффектов */}
       <style>{`
+        .eye-inspector .eye-view {
+          width: clamp(180px, min(70vw, 37vh), 300px) !important;
+          height: clamp(180px, min(70vw, 37vh), 300px) !important;
+        }
+        .eye-inspector .eye-view > svg { width:100%; height:100% }
+        @media (prefers-reduced-motion: reduce) {
+          .eye-inspector, .eye-inspector * { animation:none !important; transition:none !important }
+        }
         @keyframes eyeFloat3D {
           0%, 100% {
             transform: translateZ(0px) rotateX(2deg) rotateY(-1.5deg);
@@ -409,13 +441,13 @@ export default function EyeActivationOverlay({
             className="px-4 py-1.5 rounded-full bg-black/90 border text-xs sm:text-sm font-mono font-black uppercase tracking-wider text-amber-300 shadow-2xl"
             style={{ borderColor: activeThemeColor, boxShadow: `0 0 25px ${activeThemeColor}80` }}
           >
-            ⚡ ПРЕДВИДЕНИЕ +{dojutsuData.predvidenie || 45}% • УСИЛЕНИЕ +{dojutsuData.techniqueAmp || 30}%
+            ⚡ ПРЕДВИДЕНИЕ +{dojutsuData.predvidenie ?? 0}% • УСИЛЕНИЕ +{dojutsuData.techniqueAmp ?? 0}%
           </div>
         </div>
       )}
 
       {/* Верхняя шапка: Заголовок и кнопка закрытия */}
-      <div className="absolute top-3 inset-x-3 sm:inset-x-6 flex items-center justify-between z-30">
+      <div className="fixed top-3 inset-x-3 sm:inset-x-6 flex gap-2 items-center justify-between z-30 pointer-events-none">
         <div className="flex items-center gap-2">
           <span className="px-3.5 py-1.5 rounded-full bg-black/80 border border-white/20 text-xs font-mono font-bold text-zinc-100 backdrop-blur-md flex items-center gap-2.5 shadow-2xl">
             <span className="w-2.5 h-2.5 rounded-full animate-ping" style={{ backgroundColor: activeThemeColor }} />
@@ -441,7 +473,7 @@ export default function EyeActivationOverlay({
         <button
           type="button"
           onClick={onClose}
-          className="p-2.5 rounded-full bg-black/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/20 transition cursor-pointer backdrop-blur-md shadow-xl hover:scale-105 active:scale-95"
+          className="pointer-events-auto p-2.5 rounded-full bg-black/80 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-white/20 transition cursor-pointer backdrop-blur-md shadow-xl hover:scale-105 active:scale-95"
           title="Закрыть демонстрацию"
         >
           <X className="w-5 h-5 sm:w-6 sm:h-6" />
@@ -451,7 +483,7 @@ export default function EyeActivationOverlay({
       {/* ГЛАВНЫЙ 3D КОНТЕЙНЕР (Чистый мистический зрачок-артефакт) */}
       <div 
         ref={containerRef}
-        className="relative flex flex-col items-center max-w-2xl w-full z-20 text-center px-2 py-3"
+        className="sn-eye relative flex flex-col items-center max-w-2xl w-full z-20 text-center px-2 pt-24 sm:pt-16 pb-6 my-auto"
         style={{ perspective: '1200px', transformStyle: 'preserve-3d' }}
       >
         
@@ -467,7 +499,7 @@ export default function EyeActivationOverlay({
         </div>
 
         {/* ВЫБОР СЕМЕЙСТВА ДОДЗЮЦУ (6 ВЕЛИКИХ СЕМЕЙСТВ ГЛАЗ) */}
-        <div className="relative z-30 mb-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-black/90 p-1.5 sm:p-2 rounded-2xl border border-white/20 backdrop-blur-md shadow-2xl max-w-full">
+        <div className="sn-families relative z-30 mb-2 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 bg-black/90 p-1.5 sm:p-2 rounded-2xl border border-white/20 backdrop-blur-md shadow-2xl max-w-full">
           {Object.entries(DOJUTSU_FAMILIES_META).map(([fKey, fData]) => {
             const isFamActive = familyKey === fKey;
             return (
@@ -494,12 +526,13 @@ export default function EyeActivationOverlay({
         </div>
 
         {/* ПЕРЕКЛЮЧАТЕЛЬ СТУПЕНЕЙ ГЛАЗА (1, 2, 3 и Пробуждённая) */}
-        <div className="relative z-30 mb-3 flex flex-wrap items-center justify-center gap-1.5 bg-black/80 p-1.5 rounded-2xl border border-white/15 backdrop-blur-md shadow-2xl max-w-full">
+        <div className="stage-picker relative z-30 mb-3 flex flex-wrap items-center justify-center gap-1.5 bg-black/80 p-1.5 rounded-2xl border border-white/15 backdrop-blur-md shadow-2xl max-w-full">
           {familyMeta.stages.map(st => {
             const isSelected = currentEyeId === st.id;
             return (
               <button
                 key={st.id}
+                  aria-pressed={isSelected}
                 type="button"
                 onClick={() => handleSelectStage(st.id)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -512,7 +545,10 @@ export default function EyeActivationOverlay({
                   borderColor: isSelected ? activeThemeColor : 'rgba(255,255,255,0.1)'
                 }}
               >
-                <span>{st.stageNum === 'awakened' ? '✨' : `${st.stageNum} ст.`}</span>
+                <span aria-hidden="true" className="pointer-events-none">
+                    <GlassSharinganOrb family={familyKey} stageId={st.id} size={34} interactive={false}
+                      pattern={st.id==='mangekyo' ? selectedPattern : st.id==='rinnegan_awakened' ? selectedRinnePattern : st.id}/>
+                  </span>
                 <span>{st.label}</span>
               </button>
             );
@@ -521,7 +557,7 @@ export default function EyeActivationOverlay({
 
         {/* 3D СФЕРА ЗРАЧКА С АВТОНОМНЫМ КИНЕМАТОГРАФИЧНЫМ ПАРЕНИЕМ */}
         <div 
-          className="relative my-2 sm:my-3 flex items-center justify-center"
+          className="sn-orb relative my-2 sm:my-3 flex items-center justify-center"
           style={{
             transformStyle: 'preserve-3d',
             transform: isSurging ? 'translateZ(55px) scale(1.14)' : 'translateZ(0px) scale(1)',
@@ -557,12 +593,13 @@ export default function EyeActivationOverlay({
           />
 
           {/* СВЕРХДЕТАЛИЗИРОВАННЫЙ 3D СТЕКЛЯННЫЙ КРИСТАЛЛИЧЕСКИЙ ШАР (GLASS MARBLE ORB ПО ЭТАЛОНУ) */}
-          <div className="w-64 h-64 sm:w-80 sm:h-80 relative flex items-center justify-center rounded-full shadow-[0_0_120px_rgba(0,0,0,0.98)]">
+          <div className="relative flex items-center justify-center rounded-full shadow-[0_0_120px_rgba(0,0,0,0.98)]">
             <GlassSharinganOrb
               key={`${familyKey}_${currentEyeId}_${activePatternProp}`}
               pattern={activePatternProp}
               family={familyKey}
               stageId={currentEyeId}
+              className="eye-view"
               size={300}
               rotation={0}
               isSpinning={isSpinning}
@@ -574,26 +611,28 @@ export default function EyeActivationOverlay({
 
         {/* ПЕРЕКЛЮЧАТЕЛЬ ОФИЦИАЛЬНОЙ ТОП-5 ЭЛИТЫ МАНГЁКЁ (ПО АНИМЕ) */}
         {currentEyeId === 'mangekyo' && (
-          <div className="relative z-30 mb-2 flex flex-wrap items-center justify-center gap-1.5 bg-black/90 p-2.5 rounded-2xl border border-red-500/40 backdrop-blur-md shadow-2xl max-w-xl">
+          <div className="sn-patterns relative z-30 mb-2 flex flex-wrap items-center justify-center gap-1.5 bg-black/90 p-2.5 rounded-2xl border border-red-500/40 backdrop-blur-md shadow-2xl max-w-xl">
             <span className="text-[10px] font-black text-red-400 w-full mb-1 uppercase tracking-wider flex items-center justify-center gap-1.5 sticky top-0 bg-black/90 py-0.5 z-10">
               <Flame className="w-3.5 h-3.5 text-red-500 animate-pulse" />
-              Официальный Мангёкё Шаринган (Канон Аниме):
+              Узор Мангёкё Шарингана
             </span>
             {MANGEKYO_LIST.map(p => (
               <button
                 key={p.id}
+                aria-pressed={selectedPattern === p.id}
                 type="button"
                 onClick={() => {
                   setSelectedPattern(p.id);
                   triggerActivation('mangekyo', p.id);
                 }}
-                className={`px-2.5 py-1 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                className={`px-2.5 py-1 inline-flex items-center gap-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
                   selectedPattern === p.id 
                     ? 'bg-gradient-to-r from-red-600 via-rose-600 to-red-700 text-white shadow-lg shadow-red-600/60 scale-105 border border-red-300/40' 
                     : 'bg-zinc-900/90 text-zinc-400 hover:text-white hover:bg-zinc-800 border border-white/5'
                 }`}
                 title={p.desc}
               >
+                <span aria-hidden="true" className="pointer-events-none"><GlassSharinganOrb family="Sharingan" stageId="mangekyo" pattern={p.id} size={32} interactive={false}/></span>
                 {p.name}
               </button>
             ))}
@@ -602,10 +641,10 @@ export default function EyeActivationOverlay({
         
         {/* ПЕРЕКЛЮЧАТЕЛЬ ДЛЯ ПРОБУЖДЁННОГО РИННЕГАНА: САСКЕ (6 ТОМОЭ) ИЛИ КАГУЯ (9 ТОМОЭ) */}
         {currentEyeId === 'rinnegan_awakened' && (
-          <div className="relative z-30 mb-2 flex items-center justify-center gap-1.5 bg-black/85 px-3.5 py-1.5 rounded-2xl border border-purple-500/40 backdrop-blur-md shadow-xl">
+          <div className="sn-patterns relative z-30 mb-2 flex flex-wrap items-center justify-center gap-1.5 bg-black/85 px-3.5 py-1.5 rounded-2xl border border-purple-500/40 backdrop-blur-md shadow-xl">
             <span className="text-[10px] font-black text-purple-400 mr-1 uppercase tracking-wider flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-              Форма Пробуждения:
+              Форма пробуждения
             </span>
             {[
               { id: 'sasuke', label: 'Риннеган Саске (6 томоэ)' },
@@ -613,12 +652,13 @@ export default function EyeActivationOverlay({
             ].map(p => (
               <button
                 key={p.id}
+                aria-pressed={selectedRinnePattern === p.id}
                 type="button"
                 onClick={() => {
                   setSelectedRinnePattern(p.id);
                   triggerActivation('rinnegan_awakened', p.id);
                 }}
-                className={`px-3 py-1 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                className={`px-3 py-1 inline-flex items-center gap-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
                   selectedRinnePattern === p.id 
                     ? (p.id === 'kaguya'
                         ? 'bg-gradient-to-r from-red-600 via-rose-600 to-red-700 text-white shadow-md shadow-red-600/50 scale-105 border border-red-400/40'
@@ -626,6 +666,7 @@ export default function EyeActivationOverlay({
                     : 'bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-800'
                 }`}
               >
+                <span aria-hidden="true" className="pointer-events-none"><GlassSharinganOrb family="Rinnegan" stageId="rinnegan_awakened" pattern={p.id} size={32} interactive={false}/></span>
                 {p.label}
               </button>
             ))}
@@ -633,7 +674,7 @@ export default function EyeActivationOverlay({
         )}
 
         {/* ИНФО-КАРТОЧКА СТАДИИ (ХАРАКТЕРИСТИКИ, ПРЕДВИДЕНИЕ, УСИЛЕНИЕ) */}
-        <div className="relative z-20 w-full max-w-lg bg-black/85 p-3 sm:p-4 rounded-2xl border border-white/15 backdrop-blur-md shadow-2xl text-left mt-1">
+        <div className="sn-vision relative z-20 w-full max-w-lg bg-black/85 p-3 sm:p-4 rounded-2xl border border-white/15 backdrop-blur-md shadow-2xl text-left mt-1">
           <div className="flex items-center justify-between mb-2 pb-2 border-b border-white/10">
             <div>
               <h3 className="text-base sm:text-lg font-black text-zinc-100 flex items-center gap-2">
@@ -663,28 +704,31 @@ export default function EyeActivationOverlay({
               title="Повторить звук и 3D анимацию"
             >
               <Volume2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>Звук 🎵</span>
+              <span>Повторить</span>
             </button>
           </div>
 
-          {/* 4 Боевых характеристики глаза */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs mb-2">
-            <div className="p-2 rounded-xl bg-white/5 border border-white/10">
-              <span className="text-[10px] text-zinc-400 block font-mono">ПРЕДВИДЕНИЕ</span>
-              <span className="text-sm font-black text-cyan-300">+{dojutsuData.predvidenie || 0}%</span>
-            </div>
-            <div className="p-2 rounded-xl bg-white/5 border border-white/10">
-              <span className="text-[10px] text-zinc-400 block font-mono">ТОЧНОСТЬ</span>
-              <span className="text-sm font-black text-emerald-300">+{dojutsuData.accuracy || 0}%</span>
-            </div>
-            <div className="p-2 rounded-xl bg-white/5 border border-white/10">
-              <span className="text-[10px] text-zinc-400 block font-mono">УСИЛЕНИЕ</span>
-              <span className="text-sm font-black text-amber-300">+{dojutsuData.techniqueAmp || 0}%</span>
-            </div>
-            <div className="p-2 rounded-xl bg-white/5 border border-white/10">
-              <span className="text-[10px] text-zinc-400 block font-mono">РАСХОД</span>
-              <span className="text-sm font-black text-rose-300">{(dojutsuData.upkeepNumber || 0).toLocaleString()} ед./ход</span>
-            </div>
+          <div className="sn-line mb-3">
+            <strong>{dojutsuData.stageName || familyMeta.name}</strong>
+            {!opponentName && <button className="sn-btn" aria-pressed={!!pinned} onClick={()=>setPinned(pinned?null:dojutsuData)}>
+              {pinned?'Снять сравнение':'Сравнить'}
+            </button>}
+          </div>
+          {pinned && <p className="mb-2 text-xs text-zinc-300">
+            {pinned.id===dojutsuData.id?'Выбери другую ступень или семейство.':'Изменения относительно варианта «'+pinned.name+'»'}
+          </p>}
+          <div className="sn-metrics">
+            {[
+              ['Предвидение','predvidenie'],['Точность','accuracy'],['Усиление','techniqueAmp'],
+              ['Скорость','speedBonusPercent'],['Чакра за ход','upkeepNumber']
+            ].map(([label,k])=>{
+              const amount=Number(dojutsuData[k] || 0);
+              const delta=amount-Number(pinned?.[k] || 0);
+              const cost=k==='upkeepNumber';
+              return <div key={k}><small>{label}</small><strong>{amount.toLocaleString('ru')}{!cost && '%'}</strong>
+                {pinned && <span data-gain={cost?delta<0:delta>0}>{!delta?'=':(delta>0?'+':'')+delta.toLocaleString('ru')+(cost?'':' п.п.')}</span>}
+              </div>;
+            })}
           </div>
 
           <p className="text-xs text-zinc-300 leading-relaxed mb-3">

@@ -1,0 +1,55 @@
+.field-sheet {
+ margin:auto; width:min(92vw,740px); max-height:91dvh; color:#e6edf5; background:radial-gradient(ellipse at 20% 20%,#20344c,transparent 60%),#091421; border-radius:20px; border:1px solid #576377; overflow:auto; padding:0; font:15px/1.5 "Segoe UI",sans-serif; color-scheme:dark;
+}
+.field-sheet.wide {width:min(96vw,1050px)}
+.field-sheet::backdrop {background:#030812dc;backdrop-filter:blur(7px)}
+.field-sheet>header {display:flex;align-items:center;justify-content:space-between;padding:14px 20px; background:#112238; border-bottom:1px solid #ffffff25;position:sticky;top:0;z-index:3}
+.field-sheet h2,.field-sheet h3 {font:700 21px/1.25 Georgia,serif;color:#ffdda1}
+.field-sheet h3 {font-size:17px;margin-block:10px}
+.field-sheet button,.field-sheet select {border-radius:10px;padding:8px 10px;cursor:pointer;background:#213449;color:white;border:1px solid #ffffff28}
+.field-sheet button:hover {border-color:#fcd393}
+.field-sheet button.gold-action {background:linear-gradient(125deg,#ffe1a2,#eca466);color:#271409;font-weight:700;width:100%;margin-top:12px}
+.look-grid {padding:22px;display:grid;grid-template-columns:1fr 1.1fr;gap:20px;align-items:center}
+.look-grid svg {width:100%;max-height:54dvh;overflow:visible}
+.look-grid p,.field-sheet .plot {font-size:14px;color:#bfd2e1;line-height:1.65;margin:10px 0}
+.look-grid label {display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #d5eaf21f;padding:6px 0;gap:8px}
+.look-grid input[type=color]{width:68px;height:34px;border-radius:6px;cursor:pointer;background:none}
+.look-grid select {max-width:100%}
+.look-grid progress {width:100%;height:7px;accent-color:#76e3d3}
+.field-sheet .plot {margin:12px 22px 22px;white-space:pre-line;text-align:left}
+.film {display:block;width:100%;max-height:62dvh;background:black}
+.film-controls {display:flex;gap:12px;padding:10px 16px;align-items:center}
+.film-controls input {flex:1;accent-color:#f9bd74;min-width:0}
+.duel-deck .field-sheet svg.film,.duel-deck .look-grid>svg {width:100%;height:auto}
+.field-map {position:relative;display:flex;align-items:center;justify-content:space-around;min-height:230px;gap:8px;padding:12px;isolation:isolate}
+.field-map>svg,.arena-scenery,.arena-scenery svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+.field-map>svg {opacity:.55;object-fit:cover}
+.field-map b,.field-map strong {display:block;background:#0a1426e6;color:#9fe6ff;border-radius:12px;padding:8px;margin:5px 0;overflow-wrap:anywhere}
+.field-map strong {white-space:nowrap;color:white}
+.field-map div:last-child b {color:#ffba9a}
+.duel-history {isolation:isolate;overflow:hidden}
+.arena-scenery {background:#071221;overflow:hidden}
+.arena-scenery svg {opacity:.36}
+.arena-scenery:after {content:"";position:absolute;inset:0;background:linear-gradient(90deg,#05102129,#08112382 25%,#08112382 75%,#05102129)}
+.arena-scenery[data-land=rain]:before,.arena-scenery[data-land=snow]:before,.arena-scenery[data-land=forest]:before,.arena-scenery[data-land=desert]:before {content:"";position:absolute;inset:0;animation:weather-fall 10s linear infinite;background:radial-gradient(ellipse at 23px 17px,#fff9 1px,transparent 2px) 0 0/131px 101px,radial-gradient(ellipse at 60px 41px,#fff6 2px,transparent 3px) 0 0/187px 202px}
+.arena-scenery[data-land=rain]:before {background:repeating-linear-gradient(108deg,transparent 0 16px,#87c5ff38 17px,transparent 18px 32px);mask-image:repeating-linear-gradient(0deg,black,transparent 45px);animation-duration:1s}
+.arena-scenery[data-land=forest]:before,.arena-scenery[data-land=desert]:before {filter:sepia(1);opacity:.6}
+@keyframes weather-fall {to{background-position:0 202px,0 202px}}
+@media(prefers-reduced-motion:reduce){.arena-scenery:before{animation:none!important}}
+.duel-tools .health-btn,.duel-tools .map-btn {flex:none;padding:7px 10px;white-space:nowrap;color:#92ead6}
+.duel-tools .map-btn {color:#b4dbff}
+.forecast {font:12px/1.5 "Segoe UI",sans-serif;display:grid;color:#abdad5;margin:0 2px 6px;max-height:68px;overflow:auto}
+.forecast strong {color:#ffb788}
+@container arena (max-width:650px){
+ .duel-tools {flex-wrap:wrap;gap:5px}
+ .duel-tools .war-vitals {max-width:100%;flex:1 0 100%;justify-content:space-between;padding-inline:12px}
+ .duel-tools .map-btn,.duel-tools .health-btn {min-height:32px}
+ .duel-tools .duel-buttons:empty {display:none}
+}
+@media(max-width:590px){
+ .look-grid {grid-template-columns:1fr;padding:12px 18px;gap:4px}
+ .look-grid>svg {max-height:29dvh}
+ .field-sheet>header {padding:10px 14px}
+ .field-sheet h2 {font-size:18px}
+ .field-map {font-size:12px}
+}

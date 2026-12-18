@@ -1,3 +1,4 @@
+const battleState=require('./battleState');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -9,9 +10,9 @@ require('dotenv').config();
 const aiController = require('./aiController');
 const rulesManager = require('./rulesManager');
 const storageManager = require('./storageManager');
-const geminiService = require('./geminiService');
+const corridor = require('./corridor');
 const { formatCanonicalMarkdownCard } = require('./fighterCardFormatter');
-const { validateArsenalPrerequisites } = require('./tacticalCombatEngine');
+const { validateArsenalPrerequisites,previewAction } = require('./tacticalCombatEngine');
 
 const app = express();
 app.use(cors());
@@ -93,7 +94,7 @@ if (fs.existsSync(clientPublicAudio)) {
   app.use('/audio', express.static(clientPublicAudio));
 }
 
-// Статическая раздача 3D CGI рамок профиля
+// Статическая раздача 3D CGI рамок профиля и клановых гербов
 const clientPublicFrames = path.join(__dirname, '..', 'client', 'public', 'frames');
 if (fs.existsSync(clientPublicFrames)) {
   app.use('/frames', express.static(clientPublicFrames));
@@ -101,6 +102,14 @@ if (fs.existsSync(clientPublicFrames)) {
 const clientDistFrames = path.join(__dirname, '..', 'client', 'dist', 'frames');
 if (fs.existsSync(clientDistFrames)) {
   app.use('/frames', express.static(clientDistFrames));
+}
+const clientPublicClans = path.join(__dirname, '..', 'client', 'public', 'clans');
+if (fs.existsSync(clientPublicClans)) {
+  app.use('/clans', express.static(clientPublicClans));
+}
+const clientDistClans = path.join(__dirname, '..', 'client', 'dist', 'clans');
+if (fs.existsSync(clientDistClans)) {
+  app.use('/clans', express.static(clientDistClans));
 }
 
 // Статическая раздача собранного клиента (для деплоя на Render / Docker)
@@ -124,23 +133,38 @@ const UPDATE_ARCHIVE_NAME = 'Naruto_RPG_Игра_для_Друзей.zip';
 const ENCODED_ARCHIVE_NAME = encodeURIComponent(UPDATE_ARCHIVE_NAME);
 const DISPOSITION_HEADER = `attachment; filename="Naruto_RPG_Windows.zip"; filename*=UTF-8''${ENCODED_ARCHIVE_NAME}`;
 
-function getUpdateArchivePath() {
-  if (process.env.UPDATE_ARCHIVE_PATH && fs.existsSync(process.env.UPDATE_ARCHIVE_PATH)) {
-    return process.env.UPDATE_ARCHIVE_PATH;
+function isValidZipArchive(filePath) {
+  try {
+    if (!fs.existsSync(filePath)) return false;
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile() || stat.size < 1024) return false;
+    const fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(4);
+    try {
+      const read = fs.readSync(fd, buf, 0, 4, 0);
+      if (read < 4) return false;
+      // ZIP local file header magic bytes: PK\x03\x04
+      return buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04;
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return false;
   }
-  const candidates = [
-    path.resolve('C:/Users/Acer/Desktop', UPDATE_ARCHIVE_NAME),
-    path.join(__dirname, '..', UPDATE_ARCHIVE_NAME),
-    path.join(__dirname, '..', 'release', UPDATE_ARCHIVE_NAME),
-    path.join(__dirname, '..', 'release', 'Naruto_RPG_Windows.zip'),
-    path.join(__dirname, '..', 'Naruto_RPG_Windows.zip'),
-    path.join(__dirname, 'public', UPDATE_ARCHIVE_NAME),
-    path.join(__dirname, '..', 'client', 'dist', UPDATE_ARCHIVE_NAME)
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) return candidate;
-  }
-  return candidates[0];
+}
+
+// Публикуются только явно подготовленные сборки с метаданными того же размера.
+// Рабочий стол и пользовательские папки никогда не служат источником загрузок.
+function readUpdatePackage() {
+  const archivePath = process.env.UPDATE_ARCHIVE_PATH ||
+    path.join(__dirname, '..', 'release', 'Naruto_RPG_Windows.zip');
+  try {
+    if (!isValidZipArchive(archivePath)) return null;
+    const stat = fs.statSync(archivePath);
+    const info = JSON.parse(fs.readFileSync(archivePath + '.json', 'utf8'));
+    if (!/^\d+\.\d+\.\d+$/.test(info.version) || info.sizeBytes !== stat.size) return null;
+    return { archivePath, stat, info };
+  } catch { return null; }
 }
 
 function extractFromVersion(input) {
@@ -166,23 +190,27 @@ function extractFromVersion(input) {
 }
 
 function getLatestUpdatePayload(fromVersion = null) {
-  const archivePath = getUpdateArchivePath();
-  let sizeBytes = 210834797;
-  let mtime = new Date().toISOString();
-  if (fs.existsSync(archivePath)) {
-    try {
-      const stats = fs.statSync(archivePath);
-      sizeBytes = stats.size;
-      mtime = stats.mtime.toISOString();
-    } catch {}
-  }
-  const sizeMb = (sizeBytes / (1024 * 1024)).toFixed(2) + ' МБ';
-
+  const bundle = readUpdatePackage();
   const cleanFrom = extractFromVersion(fromVersion);
+  if (bundle) {
+    const { info, stat } = bundle;
+    if (storageManager.compareVersions(info.version, storageManager.getLatestRelease().version) > 0) {
+      storageManager.saveRelease({
+        version: info.version, versionName: info.versionName || 'Обновление игры',
+        releaseDate: stat.mtime.toISOString().slice(0, 10),
+        archiveName: UPDATE_ARCHIVE_NAME, critical: false,
+        changelog: Array.isArray(info.changelog) ? info.changelog.filter(line => typeof line === 'string') : []
+      });
+    }
+  }
   const rollup = storageManager.getCumulativeUpdates(cleanFrom);
-  const latestRelease = rollup.latestRelease || storageManager.getLatestRelease();
+  const latestRelease = rollup.latestRelease;
+  const available = !!bundle && latestRelease.version === bundle.info.version;
+  const sizeBytes = available ? bundle.stat.size : 0;
+  const sizeMb = available ? (sizeBytes / (1024 * 1024)).toFixed(2) + ' МБ' : null;
 
   return {
+    available,
     version: latestRelease.version,
     versionName: latestRelease.versionName,
     releaseDate: latestRelease.releaseDate,
@@ -199,24 +227,18 @@ function getLatestUpdatePayload(fromVersion = null) {
     missedVersions: rollup.missedVersions,
     cumulativeChangelog: rollup.cumulativeChangelog,
     cumulativeUpdates: rollup.cumulativeUpdates,
-    hasUpdate: rollup.hasUpdate
+    hasUpdate: available && rollup.hasUpdate
   };
 }
 
 function serveUpdateArchive(req, res) {
-  const archivePath = getUpdateArchivePath();
-  if (!fs.existsSync(archivePath)) {
-    return res.status(404).json({ error: 'Файл обновления не найден на сервере' });
+  const bundle = readUpdatePackage();
+  if (!bundle) return res.status(404).json({ error: 'Пакет обновления пока недоступен' });
+  const { archivePath, stat, info } = bundle;
+  if ((req.query.version && req.query.version !== info.version) ||
+      storageManager.compareVersions(info.version, storageManager.getLatestRelease().version) < 0) {
+    return res.status(409).json({ error: 'Версия пакета изменилась' });
   }
-
-  let stat;
-  try {
-    stat = fs.statSync(archivePath);
-  } catch (err) {
-    console.error('[Update Server] Ошибка чтения метаданных архива:', err.message);
-    return res.status(404).json({ error: 'Файл обновления не найден на сервере' });
-  }
-
   const totalSize = stat.size;
 
   res.setHeader('Content-Type', 'application/zip');
@@ -341,7 +363,7 @@ function serveUpdateArchive(req, res) {
 
 // REST эндпоинты обновления
 app.get('/api/updates/latest', (req, res) => {
-  const fromVersion = req.query.fromVersion || req.query.clientVersion || extractFromVersion(req.url);
+  const fromVersion = req.query.fromVersion || req.query.clientVersion || null;
   res.json(getLatestUpdatePayload(fromVersion));
 });
 
@@ -350,25 +372,33 @@ app.get(['/api/updates/releases', '/api/updates/history'], (req, res) => {
   res.json(storageManager.getAllReleases());
 });
 
-// REST эндпоинт для принудительного броадкаста обновления создателем/хостом
+function isPublisher(data) {
+  const email = data?.senderEmail || data?.email;
+  return storageManager.isDeveloper(email) &&
+    storageManager.verifySession({ email, sessionToken: data.sessionToken }).success;
+}
+
+function deliverUpdate(target, payload) {
+  target.emit('latest_update_info', payload);
+  if (payload.hasUpdate) target.emit('game_update_available', payload);
+  target.emit('update_badge_notification', {
+    hasUpdate: payload.hasUpdate, version: payload.version,
+    archiveName: payload.archiveName, downloadUrl: payload.downloadUrl,
+    sizeBytes: payload.sizeBytes, title: payload.versionName, missedCount: payload.missedCount
+  });
+}
+
+function broadcastUpdate(data) {
+  if (!isPublisher(data)) return { error: 'Войдите в аккаунт создателя на сервере.' };
+  const update = getLatestUpdatePayload();
+  if (!update.available) return { error: 'Пакет обновления пока недоступен.' };
+  deliverUpdate(io, update);
+  return { success: true, update, clientsNotified: io.engine?.clientsCount || 0 };
+}
+
 app.post('/api/updates/broadcast', (req, res) => {
-  try {
-    const payload = getLatestUpdatePayload();
-    io.emit('game_update_available', payload);
-    io.emit('latest_update_info', payload);
-    io.emit('update_badge_notification', {
-      hasUpdate: true,
-      version: payload.version,
-      archiveName: payload.archiveName,
-      downloadUrl: payload.downloadUrl,
-      sizeBytes: payload.sizeBytes,
-      title: payload.versionName || `Обновление v${payload.version}`
-    });
-    console.log(`[Update API Broadcast] Разослано обновление v${payload.version} всем сокетам (${io.engine?.clientsCount || 0} подключений)`);
-    res.json({ success: true, update: payload, clientsNotified: io.engine?.clientsCount || 0 });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  const result = broadcastUpdate(req.body);
+  res.status(result.error ? 403 : 200).json(result);
 });
 
 // Прямая и гарантированная раздача архива обновления
@@ -386,28 +416,6 @@ UPDATE_DOWNLOAD_ROUTES.forEach(route => {
   app.get(route, serveUpdateArchive);
   app.head(route, serveUpdateArchive);
   app.options(route, serveUpdateArchive);
-});
-
-// Универсальный перехватчик запросов на скачивание архива игры
-app.use((req, res, next) => {
-  if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS') return next();
-  let decodedPath = '';
-  try {
-    decodedPath = decodeURIComponent(req.path);
-  } catch {
-    decodedPath = req.path;
-  }
-
-  if (
-    decodedPath.endsWith('/Naruto_RPG_Игра_для_Друзей.zip') ||
-    decodedPath.endsWith('/Naruto_RPG_Windows.zip') ||
-    req.path.includes('Naruto_RPG_%D0%98%D0%B3%D1%80%D0%B0_%D0%B4%D0%BB%D1%8F_%D0%94%D1%80%D1%83%D0%B7%D0%B5%D0%B9.zip') ||
-    req.path.startsWith('/download/Naruto_RPG') ||
-    req.path.endsWith('.zip')
-  ) {
-    return serveUpdateArchive(req, res);
-  }
-  next();
 });
 
 // Загрузка базы дзюцу
@@ -437,54 +445,45 @@ app.get('/api/rules/versions', (req, res) => {
 // REST эндпоинт для загрузки Markdown правил игры
 app.get('/api/rules/:version', (req, res) => {
   const version = req.params.version;
-  const content = rulesManager.getRulesContent(version);
-  res.json({ version, content });
+  try { res.json({version, content: rulesManager.getRulesContent(version)}); }
+  catch { res.status(404).json({error:'Правила этой версии недоступны'}); }
 });
 
-// REST эндпоинт для загрузки нового файла правил
 app.post('/api/rules/upload', (req, res) => {
-  const { fileName, content } = req.body;
-  if (!fileName || !content) {
-    return res.status(400).json({ error: 'fileName и content обязательны' });
-  }
-  const info = rulesManager.saveNewRuleFile(fileName, content);
-  res.json({ success: true, info });
-});
-
-// REST эндпоинт для запроса списка моделей Gemini (ListModels)
-app.post('/api/gemini/models', async (req, res) => {
+  if (!process.env.RULES_ADMIN_TOKEN || req.get('Authorization') !== 'Bearer ' + process.env.RULES_ADMIN_TOKEN)
+    return res.status(403).json({error:'Загрузка доступна администратору сервера'});
   try {
-    const { apiKey } = req.body || {};
-    const models = await geminiService.fetchGeminiModels(apiKey);
-    res.json({ models });
-  } catch (err) {
-    res.status(500).json({ error: err.message, models: geminiService.getFallbackModels() });
-  }
+    const { fileName, content } = req.body || {};
+    res.json({success:true,info:rulesManager.saveNewRuleFile(fileName, content)});
+  } catch (error) { res.status(400).json({error:error.message}); }
 });
 
-// REST эндпоинт статуса Коридора Разработчика (Прямой Хост-Мост Антигравити)
-app.get('/api/corridor/status', (req, res) => {
-  res.json({
-    status: 'ONLINE',
-    developer: 'Кирилл',
-    bridgeActive: true,
-    localHost: 'http://localhost:4000',
-    supportedModels: ['gemini-3.8-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'offline-tactical']
-  });
-});
+corridor.install(app);
 
-// REST эндпоинт для Google OAuth 2.0 (валидация ID токена)
-app.post('/api/auth/google', (req, res) => {
+// REST эндпоинт для Google OAuth 2.0 (криптографическая верификация ID токена через Google)
+app.post('/api/auth/google', async (req, res) => {
   try {
-    const { credential } = req.body;
-    if (!credential) {
+    const { credential } = req.body || {};
+    if (!credential || typeof credential !== 'string') {
       return res.status(400).json({ error: 'credential обязателен' });
     }
     const parts = credential.split('.');
-    if (parts.length < 2) {
-      return res.status(400).json({ error: 'Неверный формат JWT' });
+    if (parts.length !== 3 || !parts[2]) {
+      return res.status(400).json({ error: 'Неверный формат подписанного JWT' });
     }
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf-8'));
+    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, {
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!verifyRes.ok) {
+      return res.status(401).json({ error: 'Google OAuth токен отклонён или просрочен' });
+    }
+    const payload = await verifyRes.json();
+    if (!payload || !payload.email || payload.email_verified !== 'true') {
+      return res.status(401).json({ error: 'Неподтверждённый Google аккаунт' });
+    }
+    if (process.env.GOOGLE_CLIENT_ID && payload.aud !== process.env.GOOGLE_CLIENT_ID) {
+      return res.status(401).json({ error: 'Несовпадение Client ID токена Google' });
+    }
     const user = storageManager.saveUser({
       sub: payload.sub,
       email: payload.email,
@@ -514,12 +513,22 @@ app.get('/api/user/profile/:identifier', (req, res) => {
 });
 
 app.post('/api/user/profile', (req, res) => {
+  const { email, name, sessionToken } = req.body || {};
+  const identifier = email || name;
+  if (!storageManager.verifyWriteAccess(identifier, sessionToken)) {
+    return res.status(401).json({ success: false, error: 'Требуется действующая сессия для изменения защищённого профиля.' });
+  }
   const profile = storageManager.saveUser(req.body);
   res.json({ success: true, profile });
 });
 
 // Синхронизация всех данных аккаунта по почте
 app.post('/api/user/sync', (req, res) => {
+  const { email, name, sessionToken } = req.body || {};
+  const identifier = email || name;
+  if (!storageManager.verifyWriteAccess(identifier, sessionToken)) {
+    return res.status(401).json({ success: false, error: 'Требуется действующая сессия для синхронизации профиля.' });
+  }
   const profile = storageManager.saveUser(req.body);
   res.json({ success: true, profile });
 });
@@ -568,28 +577,27 @@ app.get('/api/system/announcements', (req, res) => {
   res.json(storageManager.getSystemAnnouncements());
 });
 
-app.post('/api/system/announcement', (req, res) => {
-  const result = storageManager.saveSystemAnnouncement(req.body || {});
-  if (result.error) {
-    return res.status(403).json(result);
+function publishAnnouncement(data) {
+  if (!isPublisher(data)) return { error: 'Войдите в аккаунт создателя на сервере.' };
+  const update = data.hasUpdate || data.updateData ? getLatestUpdatePayload() : null;
+  if (update && (!update.available || (data.updateData?.version && data.updateData.version !== update.version))) {
+    return { error: 'Архив недоступен или изменился. Проверьте версию перед отправкой.' };
   }
-  // Мгновенный сокет-броадкаст всем онлайн-игрокам
+  const result = storageManager.saveSystemAnnouncement({
+    ...data, hasUpdate: !!update, updateData: update && {
+      version: update.version, size: update.sizeMb, archiveName: update.archiveName,
+      downloadUrl: '/api/updates/download'
+    }
+  });
+  if (result.error || result.deduplicated) return result;
   io.emit('system_announcement', result.announcement);
-  if (req.body?.hasUpdate || result.announcement?.hasUpdate || req.body?.updateData) {
-    const latestUpdate = getLatestUpdatePayload();
-    io.emit('game_update_available', latestUpdate);
-    io.emit('latest_update_info', latestUpdate);
-    io.emit('update_badge_notification', {
-      hasUpdate: true,
-      version: latestUpdate.version,
-      archiveName: latestUpdate.archiveName,
-      downloadUrl: latestUpdate.downloadUrl,
-      sizeBytes: latestUpdate.sizeBytes,
-      title: latestUpdate.versionName || `Обновление v${latestUpdate.version}`
-    });
-    console.log(`[System Announcement API] Оповещение с пакетом обновления v${latestUpdate.version} разослано всем сокетам`);
-  }
-  res.json(result);
+  if (update) deliverUpdate(io, update);
+  return result;
+}
+
+app.post('/api/system/announcement', (req, res) => {
+  const result = publishAnnouncement(req.body);
+  res.status(result.error ? 403 : 200).json(result);
 });
 
 // REST эндпоинты для истории боев и летописей (постоянное хранилище)
@@ -722,7 +730,7 @@ app.post('/api/clans/:clanId/messages', (req, res) => {
 });
 
 // REST эндпоинт для списка каноничных ботов (Саске, Итачи, Минато, Наруто, Какаши)
-const { BOTS, getBot, getRandomBot, getAllBotsList } = require('./botCharacters');
+const { BOTS, getBot, getRandomBot, getAllBotsList, cloneBotCharacter } = require('./botCharacters');
 app.get('/api/bots', (req, res) => {
   res.json(getAllBotsList());
 });
@@ -772,6 +780,7 @@ function cleanupRoomIfEmpty(roomId) {
   // В ЛОББИ: если нет ни одного живого человека — сборка мусора
   if (room.status === 'LOBBY' && humanPlayers.length === 0) {
     clearRoomTimers(room);
+    corridor.close(room);
     rooms.delete(roomId);
     console.log(`[Room GC] Пустая комната лобби [${roomId}] удалена из памяти. Всего активных комнат: ${rooms.size}`);
     return true;
@@ -780,6 +789,7 @@ function cleanupRoomIfEmpty(roomId) {
   // В БОЮ: если комната полностью покинута всеми людьми (все вышли)
   if (humanPlayers.length === 0) {
     clearRoomTimers(room);
+    corridor.close(room);
     rooms.delete(roomId);
     console.log(`[Room GC] Заброшенная комната боя [${roomId}] удалена из памяти. Всего активных комнат: ${rooms.size}`);
     return true;
@@ -850,6 +860,17 @@ function getConnectedHumanCount(room) {
   return count;
 }
 
+function distinguishNames(room) {
+  const taken = new Set();
+  for (const p of room.players.values()) {
+    const base = String(p.name).replace(/[\r\n\t]/g,' ').trim().slice(0,48) || 'Шиноби';
+    let name = base, i = 1;
+    while (taken.has(name.toLowerCase())) name = base + ' · ' + (++i);
+    p.name = name;
+    taken.add(name.toLowerCase());
+  }
+}
+
 function buildRoomState(room) {
   const max = room.battleMode === '2v2' ? 4 : 2;
   const connectedHumans = getConnectedHumanCount(room);
@@ -874,14 +895,14 @@ function buildRoomState(room) {
     hostSocketId: room.hostId,
     gameVersion: room.gameVersion,
     battleMode: room.battleMode || '1v1',
-    activeModel: room.activeModel || 'gemini-3.8-flash',
+    isResolving: room.isResolving,
+    scene: room.status==='LOBBY'?null:room.ending||battleState.frame(room),
     playerCount: activeCount,
     maxPlayers: max,
     status: room.status,
     isBotBattle: !!room.isBotBattle,
-    isCorridorActive: Boolean(room.isCorridorActive),
-    corridorHost: room.corridorHost || null,
-    aiThinkingMode: room.aiThinkingMode || 'deep',
+    ...corridor.status(room),
+
     playersList
   };
 }
@@ -890,18 +911,14 @@ function getOrCreateRoom(roomId) {
   if (!rooms.has(roomId)) {
     const defaultVersion = '0.3.3';
     const initialTerrain = aiController.getRandomTerrain();
-    const isCorridorDefault = String(roomId).toLowerCase().includes('corridor') || String(roomId).toLowerCase().includes('bridge');
     rooms.set(roomId, {
       roomId,
       hostId: null,
       hostPlayerId: null,
       gameVersion: defaultVersion,
       battleMode: '1v1', // '1v1' | '2v2'
-      activeModel: 'gemini-3.8-flash',
-      isCorridorActive: isCorridorDefault,
-      corridorHost: isCorridorDefault ? 'Кирилл' : null,
-      aiThinkingMode: 'deep', // 'deep' (глубокий анализ с саспенсом) | 'instant' (мгновенная логика)
-      customApiKey: null,
+      isCorridorActive: false,
+      corridorHost: null,
       systemPrompt: aiController.loadPromptForVersion(defaultVersion), // Предзагрузка правил
       status: 'LOBBY',
       players: new Map(),
@@ -927,17 +944,7 @@ io.on('connection', (socket) => {
   try {
     const handshakeFromVersion = extractFromVersion(socket.handshake?.query);
     const latestUpdate = getLatestUpdatePayload(handshakeFromVersion);
-    socket.emit('latest_update_info', latestUpdate);
-    socket.emit('game_update_available', latestUpdate);
-    socket.emit('update_badge_notification', {
-      hasUpdate: latestUpdate.hasUpdate ?? true,
-      version: latestUpdate.version,
-      archiveName: latestUpdate.archiveName,
-      downloadUrl: latestUpdate.downloadUrl,
-      sizeBytes: latestUpdate.sizeBytes,
-      title: latestUpdate.versionName || `Обновление v${latestUpdate.version}`,
-      missedCount: latestUpdate.missedCount || 0
-    });
+    deliverUpdate(socket, latestUpdate);
   } catch (err) {
     console.warn('[Socket.io] Ошибка отправки update_info:', err.message);
   }
@@ -968,46 +975,16 @@ io.on('connection', (socket) => {
 
   // Броадкаст обновления от Хоста или Создателя
   socket.on('broadcast_game_update', (data, callback) => {
-    try {
-      const fromVer = extractFromVersion(data);
-      const payload = getLatestUpdatePayload(fromVer);
-      io.emit('game_update_available', payload);
-      io.emit('latest_update_info', payload);
-      io.emit('update_badge_notification', {
-        hasUpdate: true,
-        version: payload.version,
-        archiveName: payload.archiveName,
-        downloadUrl: payload.downloadUrl,
-        sizeBytes: payload.sizeBytes,
-        title: payload.versionName || `Обновление v${payload.version}`,
-        missedCount: payload.missedCount || 0
-      });
-      console.log(`[Socket Broadcast] Игрок ${socket.id} разослал game_update_available v${payload.version}`);
-      if (typeof callback === 'function') callback({ success: true, update: payload });
-    } catch (err) {
-      console.error('[Socket Broadcast Error]:', err);
-      if (typeof callback === 'function') callback({ error: err.message });
-    }
+    const result = broadcastUpdate(data);
+    if (typeof callback === 'function') callback(result);
   });
 
   // Запрос проверки наличия обновлений
   socket.on('check_game_update', (clientVersion, callback) => {
     const fromVer = extractFromVersion(clientVersion);
     const payload = getLatestUpdatePayload(fromVer);
-    const hasUpdate = Boolean(!fromVer || payload.missedCount > 0 || fromVer !== payload.version);
-    socket.emit('latest_update_info', payload);
-    if (hasUpdate) {
-      socket.emit('game_update_available', payload);
-      socket.emit('update_badge_notification', {
-        hasUpdate: true,
-        version: payload.version,
-        archiveName: payload.archiveName,
-        downloadUrl: payload.downloadUrl,
-        sizeBytes: payload.sizeBytes,
-        title: payload.versionName || `Обновление v${payload.version}`,
-        missedCount: payload.missedCount || 0
-      });
-    }
+    const hasUpdate = payload.hasUpdate;
+    deliverUpdate(socket, payload);
     if (typeof callback === 'function') {
       callback({
         hasUpdate,
@@ -1032,27 +1009,8 @@ io.on('connection', (socket) => {
 
   // Системное оповещение от Создателя игры (Кирилла)
   socket.on('broadcast_system_announcement', (payload, callback) => {
-    const result = storageManager.saveSystemAnnouncement(payload || {});
-    if (result.error) {
-      if (typeof callback === 'function') callback({ error: result.error });
-      return;
-    }
-    // Транслируем всем онлайн-игрокам
-    io.emit('system_announcement', result.announcement);
-    // Если оповещение связано с обновлением — броадкастим пакет обновления
-    const latestUpdate = getLatestUpdatePayload();
-    io.emit('game_update_available', latestUpdate);
-    io.emit('latest_update_info', latestUpdate);
-    io.emit('update_badge_notification', {
-      hasUpdate: true,
-      version: latestUpdate.version,
-      archiveName: latestUpdate.archiveName,
-      downloadUrl: latestUpdate.downloadUrl,
-      sizeBytes: latestUpdate.sizeBytes,
-      title: latestUpdate.versionName || `Обновление v${latestUpdate.version}`
-    });
-    console.log(`[Announcement] Создатель (${payload?.senderEmail}) разослал оповещение: ${result.announcement.title}`);
-    if (typeof callback === 'function') callback({ success: true, announcement: result.announcement, updatePayload: latestUpdate });
+    const result = publishAnnouncement(payload);
+    if (typeof callback === 'function') callback(result);
   });
 
   // Отправка личного сообщения другу
@@ -1099,13 +1057,14 @@ io.on('connection', (socket) => {
   // ==========================================
   // ДЕМОНСТРАЦИЯ ДОДЗЮЦУ СОПЕРНИКУ В БОЮ
   // ==========================================
-  socket.on('show_dojutsu_to_opponent', ({ roomId, dojutsuId, dojutsuName, pattern, senderName }) => {
+  socket.on('show_dojutsu_to_opponent', ({ roomId, dojutsuId, dojutsuName, pattern, family, senderName }) => {
     if (roomId) {
       socket.to(roomId).emit('opponent_dojutsu_shown', {
         senderName: senderName || 'Оппонент',
         dojutsuId: dojutsuId || 'mangekyo',
         dojutsuName: dojutsuName || 'Додзюцу',
-        pattern: pattern || 'itachi'
+        pattern: pattern || 'itachi',
+        family: family || ''
       });
       console.log(`[Dojutsu] Демонстрация ока ${dojutsuName} от ${senderName} отправлена в комнату ${roomId}`);
     }
@@ -1124,91 +1083,77 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Смена модели ИИ-ведущего (на лету в любой момент игры)
-  socket.on('change_ai_model', ({ roomId, modelId, apiKey }) => {
-    const room = rooms.get(roomId);
-    if (!room) return;
-    if (modelId) room.activeModel = modelId;
-    if (apiKey) room.customApiKey = apiKey;
-    io.to(roomId).emit('ai_model_updated', {
-      activeModel: room.activeModel
-    });
-    io.to(roomId).emit('room_state_update', buildRoomState(room));
-    io.to(roomId).emit('system_message', {
-      text: `⚡ ИИ-Ведущий переключен на модель: ${room.activeModel}`
-    });
-    console.log(`[Room ${roomId}] Модель ИИ переключена на: ${room.activeModel}`);
+  // Подключение выделенного чата ведущего
+  corridor.register(socket, io, rooms);
+
+  function participant(room) {
+    return Array.from(room.players.values()).find(p => !p.isBot && p.isConnected && p.socketId === socket.id);
+  }
+
+  socket.on('fighter_look',({roomId,look}={})=>{
+    const room=rooms.get(roomId),p=room && participant(room);
+    if(p && room.status==='LOBBY')p.look=battleState.appearance(look);
+  });
+  socket.on('preview_action',({roomId,text}={},ack)=>{
+    const room=rooms.get(roomId),p=room && participant(room);
+    if(typeof ack!=='function'||!p?.character||p.character.dead||room.status!=='BATTLE'||typeof text!=='string'||text.length>1500)return;
+    if(Date.now()-(p.lastPreview||0)<100)return ack(null);
+    p.lastPreview=Date.now();
+    try{ack(previewAction(p,text,room.terrain));}catch{ack(null);}
   });
 
-  // Переключение режима мышления ИИ: 'deep' (глубокий анализ с саспенсом) | 'instant' (мгновенная логика)
-  socket.on('set_ai_thinking_mode', ({ roomId, mode }) => {
-    const room = rooms.get(roomId);
-    if (!room) return;
-    room.aiThinkingMode = mode === 'instant' ? 'instant' : 'deep';
-    io.to(roomId).emit('ai_thinking_mode_updated', {
-      mode: room.aiThinkingMode
-    });
-    io.to(roomId).emit('room_state_update', buildRoomState(room));
-    io.to(roomId).emit('system_message', {
-      text: room.aiThinkingMode === 'deep'
-        ? '🧠 Включен режим «Глубокое мышление ИИ» (пошаговый тактический анализ с саспенсом).'
-        : '⚡ Включен режим «Мгновенная логика» (вердикты генерируются мгновенно).'
-    });
-    console.log(`[Room ${roomId}] Режим мышления ИИ: ${room.aiThinkingMode}`);
-  });
+  function selectRules(room, version) {
+    try {
+      if (!['0.3.2','0.3.3'].includes(version)) throw Error('Версия не поддерживается');
+      room.systemPrompt = aiController.loadPromptForVersion(version);
+      room.gameVersion = version;
+      return true;
+    } catch (error) {
+      socket.emit('system_message', {text:'Правила не загружены. ' + error.message});
+      return false;
+    }
+  }
 
-  // Включение/выключение Коридора Разработчика (Хост-мост Антигравити)
-  socket.on('toggle_developer_corridor', ({ roomId, enabled, developerName }) => {
-    const room = rooms.get(roomId);
-    if (!room) return;
-    room.isCorridorActive = Boolean(enabled);
-    room.corridorHost = room.isCorridorActive ? (developerName || 'Кирилл') : null;
-
-    io.to(roomId).emit('corridor_status_updated', {
-      isCorridorActive: room.isCorridorActive,
-      corridorHost: room.corridorHost
-    });
-    io.to(roomId).emit('room_state_update', buildRoomState(room));
-    io.to(roomId).emit('system_message', {
-      text: room.isCorridorActive
-        ? `👑 [КОРИДОР РАЗРАБОТЧИКА]: ${room.corridorHost} активировал прямой мост Антигравити! Все шиноби в комнате подключены к единому хост-ядру без ключей.`
-        : `⚡ [КОРИДОР РАЗРАБОТЧИКА]: Мост деактивирован. Комната перешла в стандартный режим.`
-    });
-    console.log(`[Room ${roomId}] Коридор разработчика: ${room.isCorridorActive ? 'АКТИВЕН (' + room.corridorHost + ')' : 'ВЫКЛЮЧЕН'}`);
-  });
-
-  // Обновление имени игрока в комнате / лобби
-  socket.on('update_player_name', ({ roomId, playerId, newName }) => {
-    if (!roomId || !newName) return;
-    const room = rooms.get(roomId);
-    if (!room) return;
-    const effectivePlayerId = playerId || socket.id;
-    let player = room.players.get(effectivePlayerId);
-    if (!player) {
-      for (const p of room.players.values()) {
-        if (p.socketId === socket.id) {
-          player = p;
-          break;
-        }
+  async function openArena(room) {
+    const generation = room.generation = Symbol();
+    room.isResolving = true;
+    io.to(room.roomId).emit('ai_thinking_stage',{isThinking:true});
+    try {
+      const scene = await aiController.generateOpeningScene(room);
+      return generation === room.generation ? scene : null;
+    } catch (error) {
+      if (generation !== room.generation) return null;
+      io.to(room.roomId).emit('system_message',{text:'Нет вступления. ' + error.message + '. Можно переподключить чат до хода.'});
+      return room.terrain.description;
+    } finally {
+      if (generation === room.generation) {
+        room.isResolving = false;
+        io.to(room.roomId).emit('ai_thinking_stage',{isThinking:false});
       }
     }
-    if (player) {
-      const oldName = player.name;
-      player.name = newName;
-      io.to(roomId).emit('room_state_update', buildRoomState(room));
-      io.to(roomId).emit('system_message', {
-        text: `📜 Шиноби ${oldName} теперь известен как ${newName}!`
-      });
-    }
-  });
+  }
 
   // Подключение к комнате
   socket.on('join_battle', ({ roomId, playerName, playerId, team, customNinja, accountEmail, avatar, frameId }) => {
+    if (typeof roomId !== 'string' || !roomId.trim() || roomId.length > 100) return;
     const effectivePlayerId = playerId || socket.id;
+    if (typeof effectivePlayerId !== 'string' || effectivePlayerId.startsWith('bot_')) return;
+    const existing = rooms.get(roomId)?.players.get(effectivePlayerId);
+    if (existing && existing.socketId !== socket.id &&
+        (existing.isConnected || (existing.rejoinKey && existing.rejoinKey !== socket.handshake.auth?.rejoinKey))) {
+      socket.emit('system_message',{text:'Этот игрок уже подключён. Закройте другую вкладку или войдите с другого профиля.'});
+      return;
+    }
 
     // Выходим из предыдущих комнат, если игрок переключается
     for (const [rId, r] of rooms.entries()) {
-      if (rId !== roomId && (r.players.has(effectivePlayerId) || (socket.rooms && socket.rooms.has(rId)))) {
+      if (rId !== roomId && socket.rooms.has(rId)) {
+        if (r.players.get(effectivePlayerId)?.socketId !== socket.id) { socket.leave(rId); continue; }
+        if (r.hostId === socket.id) corridor.close(r);
+        if (r.disconnectTimers && r.disconnectTimers.has(effectivePlayerId)) {
+          clearTimeout(r.disconnectTimers.get(effectivePlayerId));
+          r.disconnectTimers.delete(effectivePlayerId);
+        }
         r.players.delete(effectivePlayerId);
         r.pendingActions.delete(effectivePlayerId);
         r.pendingActions.delete(socket.id);
@@ -1259,10 +1204,10 @@ io.on('connection', (socket) => {
       // Игрок вернулся (F5 / переподключение)
       player.socketId = socket.id;
       player.isConnected = true;
-      if (playerName && playerName.trim()) {
+      if (room.status === "LOBBY" && typeof playerName === "string" && playerName.trim()) {
         player.name = playerName.trim();
       }
-      if (team && (team === 'blue' || team === 'red')) {
+      if (room.status === "LOBBY" && team && (team === 'blue' || team === 'red')) {
         player.team = team;
       }
       if (customNinja) {
@@ -1281,7 +1226,7 @@ io.on('connection', (socket) => {
 
       // Восстанавливаем привязку скрытого хода к новому socket.id и сообщаем клиенту
       if (room.pendingActions.has(player.id)) {
-        room.pendingActions.set(socket.id, room.pendingActions.get(player.id));
+
         socket.emit('action_locked');
       }
 
@@ -1299,11 +1244,11 @@ io.on('connection', (socket) => {
         socket.emit('private_character_assigned', player.character);
       }
     } else {
-      // Новый игрок. Ограничиваем комнату лимитом слотов
+      // Новый игрок. Ограничиваем комнату лимитом слотов (не выгоняем активных живых игроков)
       if (room.players.size >= maxSlots) {
         let disconnectedKey = null;
         for (const [pKey, pVal] of room.players.entries()) {
-          if (!pVal.isConnected || pVal.isBot) {
+          if (room.status === 'LOBBY' && (!pVal.isConnected || pVal.isBot)) {
             disconnectedKey = pKey;
             break;
           }
@@ -1311,10 +1256,24 @@ io.on('connection', (socket) => {
         if (disconnectedKey) {
           room.players.delete(disconnectedKey);
         } else {
-          const keys = Array.from(room.players.keys());
-          if (keys.length >= maxSlots) {
-            room.players.delete(keys[keys.length - 1]);
-          }
+          const fullState = buildRoomState(room);
+          socket.emit('joined_room_info', {
+            full: true,
+            spectator: true,
+            isHost: false,
+            team: null,
+            gameVersion: room.gameVersion,
+            battleMode: room.battleMode,
+            status: room.status,
+            roundNumber: room.roundNumber,
+            playerCount: fullState.playerCount,
+            maxPlayers: maxSlots,
+            playersList: fullState.playersList
+          });
+          socket.emit('system_message', {
+            text: `👁️ Комната ${roomId} заполнена (${fullState.playerCount}/${maxSlots}). Вы вошли в режиме наблюдателя.`
+          });
+          return;
         }
       }
 
@@ -1327,7 +1286,7 @@ io.on('connection', (socket) => {
 
       // Выбор команды
       let assignedTeam = team;
-      if (!assignedTeam || (assignedTeam !== 'blue' && assignedTeam !== 'red')) {
+      if (!assignedTeam || (assignedTeam !== 'blue' && assignedTeam !== 'red') || activeHumans.filter(p=>p.team===assignedTeam).length >= maxSlots/2) {
         const blueCount = Array.from(room.players.values()).filter(p => p.team === 'blue').length;
         const redCount = Array.from(room.players.values()).filter(p => p.team === 'red').length;
         assignedTeam = blueCount <= redCount ? 'blue' : 'red';
@@ -1337,7 +1296,8 @@ io.on('connection', (socket) => {
       player = {
         id: effectivePlayerId,
         socketId: socket.id,
-        name: (playerName && playerName.trim()) ? playerName.trim() : defaultName,
+        rejoinKey: socket.handshake.auth?.rejoinKey,
+        name: String(playerName || defaultName).trim().slice(0,48) || defaultName,
         team: assignedTeam,
         isHost,
         isBot: false,
@@ -1360,6 +1320,7 @@ io.on('connection', (socket) => {
     }
 
     const roomState = buildRoomState(room);
+    socket.emit('action_state',{locked:room.pendingActions.has(player.id),botsOnly:botsOnly(room)});
 
     socket.emit('joined_room_info', {
       isHost: player.isHost,
@@ -1396,29 +1357,8 @@ io.on('connection', (socket) => {
     const room = rooms.get(roomId);
     if (!room || room.status === 'LOBBY') return;
 
-    let player = playerId ? room.players.get(playerId) : null;
-    if (!player) {
-      for (const p of room.players.values()) {
-        if (p.socketId === socket.id) {
-          player = p;
-          break;
-        }
-      }
-    }
-
-    if (!player) {
-      const isHost = room.players.size === 0;
-      player = {
-        id: playerId || socket.id,
-        socketId: socket.id,
-        name: isHost ? 'Игрок 1' : 'Игрок 2',
-        isHost,
-        isBot: false,
-        isConnected: true,
-        character: null
-      };
-      room.players.set(player.id, player);
-    }
+    const player = participant(room);
+    if (!player) return;
 
     if (!player.character) {
       player.character = generateCharacter(player.name, player.customNinja);
@@ -1428,49 +1368,37 @@ io.on('connection', (socket) => {
   });
 
   // ПОДТВЕРЖДЕНИЕ И ФИКСАЦИЯ АРСЕНАЛА ТЕХНИК
-  socket.on('confirm_arsenal', ({ roomId, playerId, selectedJutsuIds, jutsuCount }) => {
+  socket.on('confirm_arsenal', ({roomId, selectedJutsuIds, fill = false} = {}) => {
     const room = rooms.get(roomId);
-    if (!room) return;
-
-    let player = playerId ? room.players.get(playerId) : null;
-    if (!player) {
-      for (const p of room.players.values()) {
-        if (p.socketId === socket.id) { player = p; break; }
+    const player = room && participant(room);
+    if (!player || room.pendingActions.has(player.id) || !Array.isArray(selectedJutsuIds) ||
+        (room.status !== 'LOBBY' && room.roundNumber !== 1)) return;
+    const ids = selectedJutsuIds.slice(0,30).filter(n => Number.isInteger(n) && n >= 1 && n <= 251);
+    const { validIds, rejected } = validateArsenalPrerequisites(player.character, ids);
+    if (fill === true) {
+      const pool = Array.from({length:251}, (_, i) => i+1);
+      while (pool.length && validIds.length < 30) {
+        const [id] = pool.splice(Math.floor(Math.random()*pool.length),1);
+        if (validateArsenalPrerequisites(player.character, [...validIds,id]).validIds.length > validIds.length)
+          validIds.push(id);
       }
     }
-
-    let validIds = selectedJutsuIds || [];
-    let rejectedDetails = [];
-    if (player && Array.isArray(selectedJutsuIds)) {
-      const valRes = validateArsenalPrerequisites(player.character, selectedJutsuIds);
-      player.selectedJutsuIds = valRes.validIds;
-      validIds = valRes.validIds;
-      rejectedDetails = valRes.rejected;
+    const valid = validIds.length === 30 && (fill || selectedJutsuIds.length === 30);
+    player.selectedJutsuIds = valid ? validIds : [];
+    socket.emit('arsenal_checked',{ids:validIds, valid, fill});
+    if (!valid) {
+      socket.emit('system_message',{text:'Нужно ровно 30 разных совместимых техник с номерами 1–248 или дополнениями 250–251, без автоматики 177–182 и 249. Подходит ' +
+        validIds.length + '. ' + rejected.map(r=>'№'+r.id+' — '+r.reason).join(', ')});
+    } else {
+      io.to(roomId).emit('system_message',{text:player.name + ' • Арсенал 30/30 — ' + validIds.join(', ')});
     }
-
-    const name = player ? player.name : 'Шиноби';
-    const count = validIds.length;
-
-    if (rejectedDetails.length > 0) {
-      socket.emit('system_message', {
-        text: `⚠️ Внимание, ${name}! Из вашего арсенала исключены техники, не соответствующие требованиям:\n` +
-          rejectedDetails.map(r => `• Техника #${r.id}: ${r.reason}`).join('\n')
-      });
-    }
-
-    io.to(roomId).emit('system_message', {
-      text: `🔒 Шиноби ${name} зафиксировал свой боевой арсенал (${count}/30 техник)! Изменение техник во время дуэли заблокировано.`
-    });
   });
 
   // 1. ВЫБОР ВЕРСИИ ИГРЫ В ЛОББИ (ХОСТ ИЛИ ИГРОК)
   socket.on('set_game_version', ({ roomId, version }) => {
     const room = rooms.get(roomId);
     if (!room) return;
-
-    room.gameVersion = version;
-    room.systemPrompt = aiController.loadPromptForVersion(version);
-
+    if (room.hostId !== socket.id || room.status !== 'LOBBY' || !selectRules(room, version)) return;
     console.log(`[Room ${roomId}] Версия переключена на: ${version}`);
 
     io.to(roomId).emit('version_changed', { version });
@@ -1480,23 +1408,16 @@ io.on('connection', (socket) => {
   });
 
   // ОБНОВЛЕНИЕ ИМЕНИ БОЙЦА
-  socket.on('update_player_name', ({ roomId, playerName, playerId }) => {
+  socket.on('update_player_name', ({ roomId, playerName, newName, playerId }) => {
     try {
       const room = rooms.get(roomId);
       if (!room) return;
 
-      let player = playerId ? room.players.get(playerId) : null;
-      if (!player) {
-        for (const p of room.players.values()) {
-          if (p.socketId === socket.id) {
-            player = p;
-            break;
-          }
-        }
-      }
-
-      if (player && playerName && playerName.trim()) {
-        const trimmed = playerName.trim();
+      const incomingName = playerName || newName;
+      const player = participant(room);
+      if (room.status !== 'LOBBY') return;
+      if (player && incomingName && String(incomingName).trim()) {
+        const trimmed = String(incomingName).trim().slice(0,48);
         if (player.name === trimmed) return;
         const oldName = player.name;
         player.name = trimmed;
@@ -1518,12 +1439,7 @@ io.on('connection', (socket) => {
     try {
       const room = rooms.get(roomId);
       if (!room) return;
-      let player = playerId ? room.players.get(playerId) : null;
-      if (!player) {
-        for (const p of room.players.values()) {
-          if (p.socketId === socket.id) { player = p; break; }
-        }
-      }
+      const player = participant(room);
       if (player) {
         if (avatar) player.avatar = avatar;
         if (frameId) player.frameId = frameId;
@@ -1538,13 +1454,7 @@ io.on('connection', (socket) => {
   socket.on('update_custom_ninja', ({ roomId, playerId, customNinja }) => {
     const room = rooms.get(roomId);
     if (!room) return;
-    const effectivePlayerId = playerId || socket.id;
-    let player = room.players.get(effectivePlayerId);
-    if (!player) {
-      for (const p of room.players.values()) {
-        if (p.socketId === socket.id) { player = p; break; }
-      }
-    }
+    const player = participant(room);
     if (player && customNinja) {
       player.customNinja = customNinja;
       console.log(`[Room ${roomId}] Шиноби ${player.name} утвердил досье: Клан ${customNinja.clan}, Архетип: ${customNinja.archetype}`);
@@ -1560,6 +1470,7 @@ io.on('connection', (socket) => {
   socket.on('set_battle_mode', ({ roomId, mode }) => {
     const room = rooms.get(roomId);
     if (!room || room.status === 'BATTLE') return;
+    if (room.hostId !== socket.id || (mode !== '2v2' && getConnectedHumanCount(room) > 2)) return;
     room.battleMode = (mode === '2v2') ? '2v2' : '1v1';
     console.log(`[Room ${roomId}] Формат боя изменен на: ${room.battleMode}`);
     io.to(roomId).emit('room_state_update', buildRoomState(room));
@@ -1572,14 +1483,9 @@ io.on('connection', (socket) => {
   socket.on('switch_team', ({ roomId, playerId, team }) => {
     const room = rooms.get(roomId);
     if (!room || room.status === 'BATTLE') return;
-    const effectivePlayerId = playerId || socket.id;
-    let player = room.players.get(effectivePlayerId);
-    if (!player) {
-      for (const p of room.players.values()) {
-        if (p.socketId === socket.id) { player = p; break; }
-      }
-    }
+    const player = participant(room);
     if (player && (team === 'blue' || team === 'red')) {
+      if (Array.from(room.players.values()).filter(p=>p.team===team && p !== player).length >= (room.battleMode === '2v2' ? 2 : 1)) return io.to(roomId).emit('room_state_update',buildRoomState(room));
       player.team = team;
       console.log(`[Room ${roomId}] Игрок ${player.name} сменил команду на: ${team}`);
       io.to(roomId).emit('room_state_update', buildRoomState(room));
@@ -1590,10 +1496,26 @@ io.on('connection', (socket) => {
   });
 
   // СТАРТ ИГРЫ И ГЕНЕРАЦИЯ ПЕРСОНАЖЕЙ (ФАЗА 1)
-  socket.on('start_battle', async ({ roomId, autoFillBots = true } = {}) => {
+  socket.on('start_battle', startBattle);
+  async function startBattle({ roomId, autoFillBots = true } = {}) {
     try {
       const room = rooms.get(roomId);
       if (!room) return;
+      if (room.hostId !== socket.id || room.status !== 'LOBBY' || !selectRules(room, room.gameVersion)) return;
+      if (room.bridge && !room.isCorridorActive) return socket.emit('system_message',{text:'Сначала подтвердите подключение в Antigravity.'});
+      const humans = [...room.players.values()].filter(p=>!p.isBot);
+      if (!autoFillBots && humans.length < (room.battleMode === '2v2' ? 4 : 2))
+        return socket.emit('system_message',{text:'Дождитесь игроков или включите заполнение ботами.'});
+      // A default team preference must never put both opponents on one side.
+      if (room.battleMode === '1v1') {
+        humans[0].team = 'blue';
+        if (humans[1]) humans[1].team = 'red';
+      } else {
+        for (const team of ['blue','red']) {
+          humans.filter(p=>p.team === team).slice(2).forEach(p=>{p.team=team==='blue'?'red':'blue';});
+        }
+      }
+      room.isBotBattle = false;
 
       if (room.battleMode === '2v2') {
         // 2v2 РЕЖИМ
@@ -1621,7 +1543,7 @@ io.on('connection', (socket) => {
         while (blueHumans.length < 2 && (autoFillBots || room.players.size < 4)) {
           const botKey = botPool[bIdx % botPool.length];
           const botObj = getBot(botKey) || getRandomBot();
-          const bId = `bot_blue_${botKey}_${Date.now()}`;
+          const bId = `bot_blue_${botKey}_${Date.now()}_${bIdx}`;
           const bPlayer = {
             id: bId,
             socketId: bId,
@@ -1630,7 +1552,7 @@ io.on('connection', (socket) => {
             isHost: false,
             isBot: true,
             isConnected: true,
-            character: botObj.characterCard,
+            character: cloneBotCharacter(botObj),
             botKey: botObj.id
           };
           room.players.set(bId, bPlayer);
@@ -1641,7 +1563,7 @@ io.on('connection', (socket) => {
         while (redHumans.length < 2 && (autoFillBots || room.players.size < 4)) {
           const botKey = botPool[(bIdx + 1) % botPool.length];
           const botObj = getBot(botKey) || getRandomBot();
-          const bId = `bot_red_${botKey}_${Date.now()}`;
+          const bId = `bot_red_${botKey}_${Date.now()}_${bIdx}`;
           const bPlayer = {
             id: bId,
             socketId: bId,
@@ -1650,7 +1572,7 @@ io.on('connection', (socket) => {
             isHost: false,
             isBot: true,
             isConnected: true,
-            character: botObj.characterCard,
+            character: cloneBotCharacter(botObj),
             botKey: botObj.id
           };
           room.players.set(bId, bPlayer);
@@ -1676,12 +1598,13 @@ io.on('connection', (socket) => {
             isHost: false,
             isBot: true,
             isConnected: true,
-            character: botObj.characterCard,
+            character: cloneBotCharacter(botObj),
             botKey: botObj.id
           });
         }
       }
 
+      battleState.begin(room);
       room.terrain = aiController.getRandomTerrain();
       room.status = 'BATTLE';
       room.roundNumber = 1;
@@ -1691,6 +1614,7 @@ io.on('connection', (socket) => {
 
       // Генерируем карточки для участников
       const playerList = Array.from(room.players.values());
+      distinguishNames(room);
       for (const player of playerList) {
         if (!player.isBot) {
           player.character = generateCharacter(player.name, player.customNinja);
@@ -1702,6 +1626,20 @@ io.on('connection', (socket) => {
       // Если дуэль 1v1 (2 бойца) — применяем молчаливый Балансировщик силы по Разделу 1.5
       if (playerList.length === 2 && playerList[0].character && playerList[1].character) {
         balanceCharacters(playerList[0].character, playerList[1].character);
+      }
+
+      // Повторно валидируем уже выбранный арсенал относительно сгенерированной карточки
+      for (const player of playerList) {
+        if (!player.isBot && Array.isArray(player.selectedJutsuIds) && player.selectedJutsuIds.length > 0 && player.character) {
+          const valRes = validateArsenalPrerequisites(player.character, player.selectedJutsuIds);
+          player.selectedJutsuIds = valRes.validIds;
+          if (valRes.rejected.length > 0 && player.socketId) {
+            io.to(player.socketId).emit('system_message', {
+              text: `⚠️ После генерации карточки (${player.character.clan}) из арсенала исключены несовместимые техники:\n` +
+                valRes.rejected.map(r => `• Техника #${r.id}: ${r.reason}`).join('\n')
+            });
+          }
+        }
       }
 
       // Отправляем карточки живым игрокам
@@ -1720,6 +1658,7 @@ io.on('connection', (socket) => {
       }));
 
       io.to(roomId).emit('battle_started', {
+        scene:battleState.frame(room),
         gameVersion: room.gameVersion,
         battleMode: room.battleMode,
         roundNumber: room.roundNumber,
@@ -1731,7 +1670,7 @@ io.on('connection', (socket) => {
 
       // Каноничные открытые карточки бойцов в общий чат по Разделу 2 правил
       for (const p of playerList) {
-        const cardMarkdown = formatCanonicalMarkdownCard(p, p.team || 'blue');
+        const cardMarkdown = formatCanonicalMarkdownCard(p, p.team || 'blue', room.gameVersion);
         io.to(roomId).emit('gm_round_narrative', {
           roundNumber: 0,
           isFighterCard: true,
@@ -1742,7 +1681,8 @@ io.on('connection', (socket) => {
       }
 
       // Генерация описания арены
-      const openingSceneText = await aiController.generateOpeningScene(room);
+      const openingSceneText = await openArena(room);
+      if (!openingSceneText) return;
 
       io.to(roomId).emit('gm_round_narrative', {
         roundNumber: 1,
@@ -1759,45 +1699,31 @@ io.on('connection', (socket) => {
         text: `⚠️ Ошибка при запуске дуэли: ${err.message}`
       });
     }
-  });
+  }
 
   // СТАРТ ТРЕНИРОВОЧНОЙ ДУЭЛИ С КАНОНИЧНЫМ ИИ-БОТОМ (САСКЕ, ИТАЧИ, МИНАТО, НАРУТО, КАКАШИ)
-  socket.on('start_bot_battle', async (payload = {}) => {
+  socket.on('start_bot_battle', startBot);
+  async function startBot(payload = {}) {
     try {
       const { roomId, botId, playerName, playerId, gameVersion, customNinja } = payload;
-      const room = getOrCreateRoom(roomId);
-      if (gameVersion) {
-        room.gameVersion = gameVersion;
-        room.systemPrompt = aiController.loadPromptForVersion(gameVersion);
-      }
-
-      const effectivePlayerId = playerId || socket.id;
-      let humanPlayer = room.players.get(effectivePlayerId);
-      if (!humanPlayer) {
-        for (const p of room.players.values()) {
-          if (p.socketId === socket.id) { humanPlayer = p; break; }
-        }
-      }
-
+      if (!roomId) return;
+      const room = rooms.get(roomId);
+      if (!room || room.hostId !== socket.id || room.status !== 'LOBBY') return;
+      if (getConnectedHumanCount(room) > 1)
+        return socket.emit('system_message',{text:'Создайте отдельную комнату для тренировки с ботом.'});
+      if (room.bridge && !room.isCorridorActive) return socket.emit('system_message',{text:'Сначала подтвердите подключение в Antigravity.'});
+      if (!selectRules(room, gameVersion || room.gameVersion)) return;
+      room.battleMode = '1v1';
+      const humanPlayer = participant(room);
+      if (!humanPlayer) return;
       const displayName = (playerName && playerName.trim()) ? playerName.trim() : 'Шиноби';
       const activeCustomNinja = (typeof customNinja !== 'undefined' && customNinja) ? customNinja : (humanPlayer ? humanPlayer.customNinja : null);
-      if (!humanPlayer) {
-        humanPlayer = {
-          id: effectivePlayerId,
-          socketId: socket.id,
-          name: displayName,
-          isHost: true,
-          isBot: false,
-          isConnected: true,
-          customNinja: activeCustomNinja,
-          character: generateCharacter(displayName, activeCustomNinja)
-        };
-        room.players.set(effectivePlayerId, humanPlayer);
-      } else {
-        humanPlayer.name = displayName;
-        if (activeCustomNinja) humanPlayer.customNinja = activeCustomNinja;
-        humanPlayer.character = generateCharacter(displayName, humanPlayer.customNinja);
-      }
+      humanPlayer.name = displayName;
+      humanPlayer.team = 'blue';
+      if (activeCustomNinja) humanPlayer.customNinja = activeCustomNinja;
+      humanPlayer.character = generateCharacter(displayName, humanPlayer.customNinja);
+      room.hostPlayerId = humanPlayer.id;
+      room.hostId = socket.id;
 
       // Удаляем предыдущих ботов и неактивных участников
       for (const [pId, p] of room.players.entries()) {
@@ -1815,14 +1741,28 @@ io.on('connection', (socket) => {
         id: botPlayerId,
         socketId: botPlayerId,
         name: finalBot.name,
+        team: 'red',
         isHost: false,
         isBot: true,
         isConnected: true,
-        character: finalBot.characterCard,
+        character: cloneBotCharacter(finalBot),
         botKey: finalBot.id
       };
       room.players.set(botPlayerId, botPlayer);
+      distinguishNames(room);
 
+      if (Array.isArray(humanPlayer.selectedJutsuIds) && humanPlayer.selectedJutsuIds.length > 0) {
+        const valRes = validateArsenalPrerequisites(humanPlayer.character, humanPlayer.selectedJutsuIds);
+        humanPlayer.selectedJutsuIds = valRes.validIds;
+        if (valRes.rejected.length > 0) {
+          socket.emit('system_message', {
+            text: `⚠️ После генерации карточки из арсенала исключены несовместимые техники:\n` +
+              valRes.rejected.map(r => `• Техника #${r.id}: ${r.reason}`).join('\n')
+          });
+        }
+      }
+
+      battleState.begin(room);
       room.terrain = aiController.getRandomTerrain();
       room.status = 'BATTLE';
       room.roundNumber = 1;
@@ -1836,20 +1776,20 @@ io.on('connection', (socket) => {
       socket.emit('private_character_assigned', humanPlayer.character);
 
       io.to(roomId).emit('battle_started', {
+        scene:battleState.frame(room),
         gameVersion: room.gameVersion,
+        battleMode: room.battleMode,
         roundNumber: room.roundNumber,
         distance: room.distance,
         isBotBattle: true,
         botName: finalBot.name,
         botTitle: finalBot.title,
         botAvatar: finalBot.avatar,
-        botCharacter: finalBot.characterCard
+        botCharacter: botPlayer.character
       });
 
       io.to(roomId).emit('room_state_update', {
-        gameVersion: room.gameVersion,
-        playerCount: 2,
-        status: 'BATTLE',
+        ...buildRoomState(room),
         isBotBattle: true
       });
 
@@ -1860,7 +1800,7 @@ io.on('connection', (socket) => {
       // Каноничные открытые карточки бойцов в чат
       const botP = room.players.get(botPlayerId);
       for (const p of [humanPlayer, botP].filter(Boolean)) {
-        const cardMarkdown = formatCanonicalMarkdownCard(p, p.team || (p.isBot ? 'red' : 'blue'));
+        const cardMarkdown = formatCanonicalMarkdownCard(p, p.team || (p.isBot ? 'red' : 'blue'), room.gameVersion);
         io.to(roomId).emit('gm_round_narrative', {
           roundNumber: 0,
           isFighterCard: true,
@@ -1871,7 +1811,8 @@ io.on('connection', (socket) => {
       }
 
       // Стартовое описание арены
-      const openingSceneText = await aiController.generateOpeningScene(room);
+      const openingSceneText = await openArena(room);
+      if (!openingSceneText) return;
       io.to(roomId).emit('gm_round_narrative', {
         roundNumber: 1,
         isOpening: true,
@@ -1883,30 +1824,26 @@ io.on('connection', (socket) => {
         text: `⚠️ Ошибка при запуске дуэли с ботом: ${err.message}`
       });
     }
-  });
+  }
 
   // ФАЗА 2: СКРЫТЫЙ ВВОД ДЕЙСТВИЙ (SIMULTANEOUS TURNS)
-  socket.on('submit_hidden_action', async ({ roomId, playerId, actionText }) => {
+  socket.on('submit_hidden_action', async ({ roomId, actionText } = {}) => {
     const room = rooms.get(roomId);
     if (!room || room.status !== 'BATTLE' || room.isResolving) return;
 
-    let player = playerId ? room.players.get(playerId) : null;
-    if (!player) {
-      for (const p of room.players.values()) {
-        if (p.socketId === socket.id) {
-          player = p;
-          break;
-        }
-      }
-    }
-    if (!player) return;
+    const player = participant(room);
+    if (!player || player.character?.dead || room.pendingActions.has(player.id) || room.bridge?.state === 'pairing') return;
 
+    if (player.selectedJutsuIds?.length !== 30) {
+      socket.emit('arsenal_checked',{valid:false, ids:player.selectedJutsuIds || []});
+      return socket.emit('system_message',{text:'Сначала выберите 30 техник. Можно воспользоваться автоподбором.'});
+    }
     const sanitizedAction = String(actionText || '').trim().slice(0, 1500);
     if (!sanitizedAction) return;
 
-    // Сохраняем действие в памяти и по ID, и по socketId
+    // Автор определён сервером по соединению.
     room.pendingActions.set(player.id, sanitizedAction);
-    room.pendingActions.set(socket.id, sanitizedAction);
+
 
     // В чате пишем только статус готовности
     io.to(roomId).emit('system_message', {
@@ -1915,9 +1852,26 @@ io.on('connection', (socket) => {
 
     socket.emit('action_locked');
 
+    await resolveWhenReady(room);
+  });
+
+  function botsOnly(room) {
+    const living = [...room.players.values()].filter(p=>!p.character?.dead);
+    return living.length >= 2 && living.every(p=>p.isBot);
+  }
+
+  socket.on('watch_bot_round', async ({roomId,round}={})=>{
+    const room=rooms.get(roomId);
+    if (!room || room.status!=='BATTLE' || room.isResolving || room.roundNumber!==round ||
+        !participant(room)?.character?.dead || !botsOnly(room) || room.bridge?.state==='pairing') return;
+    await resolveWhenReady(room);
+  });
+
+  async function resolveWhenReady(room) {
+    const {roomId}=room;
     // Если в комнате есть бот-соперник, он делает каноничный ответный ход
     for (const [pId, pData] of room.players.entries()) {
-      if (pData.isBot && !room.pendingActions.has(pId)) {
+      if (pData.isBot && !pData.character?.dead && !room.pendingActions.has(pId)) {
         const botObj = getBot(pData.botKey) || getRandomBot();
         const botMove = botObj.generateAction(room.roundNumber, room.distance);
         room.pendingActions.set(pId, botMove);
@@ -1930,50 +1884,26 @@ io.on('connection', (socket) => {
 
     // Проверяем: сделали ли ход ВСЕ участники (и в 1v1, и в 2v2)?
     const allPlayers = Array.from(room.players.values());
-    const allReady = allPlayers.length >= 2 && allPlayers.every(p => 
+    const allReady = allPlayers.length >= 2 && allPlayers.every(p => p.character?.dead ||
       room.pendingActions.has(p.id) || room.pendingActions.has(p.socketId)
     );
 
     if (allReady) {
       await executeRoundResolution(room);
     }
-  });
+  }
 
   // ФАЗА 3: РЕЗОЛВ РАУНДА ЧЕРЕЗ AI CONTROLLER
   async function executeRoundResolution(room) {
     room.isResolving = true;
-    io.to(room.roomId).emit('system_message', {
-      text: '⚔️ Все шиноби совершили ход! Запущен тактический анализ раунда...'
-    });
-
-    const isInstant = room.aiThinkingMode === 'instant';
-
-    // 1. Если включён режим глубокого анализа — воспроизводим пошаговую телеметрию размышлений ИИ
-    if (!isInstant) {
-      const terrainName = room.terrain?.name || 'Долина Завершения';
-      const stages = [
-        { stage: 1, text: `🔍 [1/5] Сканирование арены [${terrainName}] и дистанции (${room.distance || 35}м)...`, progress: 20 },
-        { stage: 2, text: '⚡ [2/5] Сравнение скорости нервной реакции шиноби (мс) и таймингов дзюцу...', progress: 45 },
-        { stage: 3, text: '📐 [3/5] Векторная баллистика, столкновение стихий и математика чакры...', progress: 70 },
-        { stage: 4, text: '⚖ [4/5] Симуляция автоматических реакций [Р], [М] и проверка ранений...', progress: 90 },
-        { stage: 5, text: '🎬 [5/5] Синтез кинематографичного исхода по регламенту правил v0.3.3...', progress: 100 }
-      ];
-
-      for (const st of stages) {
-        if (room.aiThinkingMode === 'instant') break;
-        io.to(room.roomId).emit('ai_thinking_stage', {
-          isThinking: true,
-          stage: st.stage,
-          text: st.text,
-          progress: st.progress
-        });
-        await new Promise(r => setTimeout(r, 450));
-      }
-    }
+    const generation = room.generation;
+    io.to(room.roomId).emit('ai_thinking_stage', {isThinking:true});
 
     try {
       // Вызываем контроллер ИИ с подстановкой правил и статусов
+      const priorDead=new Set([...room.players.values()].filter(p=>p.character?.dead).map(p=>p.id));
       const result = await aiController.resolveRound(room);
+      if (generation !== room.generation) return;
 
       // Завершаем фазу мышления
       io.to(room.roomId).emit('ai_thinking_stage', {
@@ -1989,12 +1919,12 @@ io.on('connection', (socket) => {
       });
 
       // 2. Отправляем в чат литературный сюжет и блок "Почему так"
-      let headerPrefix = '';
-      if (room.isCorridorActive) {
-        headerPrefix = `👑 [КОРИДОР РАЗРАБОТЧИКА: МОСТ ХОСТА КИРИЛЛА • ${String(room.activeModel).toUpperCase()}]\n\n`;
-      }
-      const fullNarrative = `${headerPrefix}${result.narrative}\n\n${result.whySo}\n\n📏 Дистанция до цели: ${result.distance}м.`;
+      const fullNarrative = [result.narrative, result.whySo, 'Дистанция до цели — ' + result.distance + ' м.'].filter(Boolean).join('\n\n');
+      const scene=battleState.frame(room,result.narrative.split('════')[0]);
+      scene.fighters.forEach(f=>{f.earlier=priorDead.has(f.id)});
+      if(result.isFinished)room.ending={...scene,winner:result.winner||'Ничья',story:result.narrative.split('════')[0].trim()};
       io.to(room.roomId).emit('gm_round_narrative', {
+        scene,
         roundNumber: room.roundNumber,
         narrative: fullNarrative
       });
@@ -2015,6 +1945,7 @@ io.on('connection', (socket) => {
       if (!room.battleHistory) room.battleHistory = [];
       room.battleHistory.push({
         roundNumber: room.roundNumber,
+        scene,
         narrative: fullNarrative,
         revealed: result.revealedActions,
         whySo: result.whySo || '',
@@ -2022,7 +1953,7 @@ io.on('connection', (socket) => {
       });
 
       storageManager.saveBattleRecord({
-        id: `battle_${room.roomId}`,
+        id: `battle_${room.matchId||room.roomId}`,
         roomId: room.roomId,
         gameVersion: room.gameVersion,
         battleMode: room.battleMode,
@@ -2033,6 +1964,8 @@ io.on('connection', (socket) => {
           name: p.name,
           team: p.team,
           clan: p.character?.clan || 'Шиноби',
+          wounds:p.character?.wounds,chakraSpent:p.character?.totalChakraSpent,eye:p.character?.eye?.name,
+          dead: !!p.character?.dead,
           chakra: p.character?.chakra || 0
         })),
         history: room.battleHistory
@@ -2041,6 +1974,7 @@ io.on('connection', (socket) => {
       // 5. Проверка завершения битвы и начисление статистики (PvP vs ИИ)
       if (result.isFinished) {
         room.status = 'FINISHED';
+        room.isResolving = false;
 
         const humanPlayers = Array.from(room.players.values()).filter(p => !p.isBot);
         const hasBots = Array.from(room.players.values()).some(p => p.isBot);
@@ -2048,57 +1982,20 @@ io.on('connection', (socket) => {
         const isPvp = humanPlayers.length >= 2 && !hasBots;
 
         const battleReports = [];
-        for (const p of room.players.values()) {
-          if (!p.isBot) {
-            const isWinner = Boolean(
-              result.winner && 
-              (result.winner.includes(p.name) || (p.team && result.winner.toLowerCase().includes(p.team === 'blue' ? 'синие' : 'красные')))
-            );
-
-            const usedDojutsu = Boolean(
-              p.character?.eye || 
-              (p.character?.selectedJutsu || []).some(j => (j?.tags || []).includes('[Г]') || (j?.category || '').includes('ГЕНДЗЮЦУ'))
-            );
-            const usedKyuubi = Boolean(
-              p.character?.bijuuMode || 
-              p.character?.kyuubiCloak || 
-              (p.character?.activeBuffs || []).some(b => (b?.name || '').includes('Кьюби') || (b?.name || '').includes('Покров'))
-            );
-
-            const battleRes = storageManager.awardBattleResult(p.accountEmail || p.name, {
-              isPvp,
-              isWinner,
-              rounds: room.roundNumber,
-              opponentName: result.winner,
-              wounds: p.character?.wounds || (isWinner ? 'Без повреждений' : 'Тяжёлое ранение'),
-              usedDojutsu,
-              usedKyuubi
-            });
-
-            if (battleRes) {
-              battleReports.push({
-                name: p.name,
-                isPvp,
-                isWinner,
-                xpGain: battleRes.xpGain || 0,
-                totalXp: battleRes.totalXp,
-                level: battleRes.newLevel,
-                rank: battleRes.newRank,
-                leveledUp: battleRes.leveledUp,
-                rankPromoted: battleRes.rankPromoted,
-                profile: battleRes.profile
-              });
-
-              if (p.socketId) {
-                io.to(p.socketId).emit('account_battle_awarded', battleRes);
-              }
-            }
-          }
+        const results = storageManager.settleBattle([...room.players.values()],room.battleMode,result.winner,room.roundNumber);
+        for(const {p,report} of results){
+          const {profile,...score}=report;
+          battleReports.push({name:p.name,playerId:p.id,...score});
+          if(p.socketId)io.to(p.socketId).emit('account_battle_awarded',report);
+        }
+        for(const id of new Set(results.filter(e=>e.report.clanXp).map(e=>e.member.id))){
+          io.to('clan_'+id).emit('clan_updated',storageManager.getClan(id));
         }
 
         io.to(room.roomId).emit('battle_finished', {
-          winner: result.winner,
-          text: `🏆 Сражение завершено! Победитель: ${result.winner}!`,
+          ending:room.ending,
+          winner: result.winner || 'Ничья',
+          text: results[0]?.isDraw ? 'Ничья' : 'Победа · '+result.winner,
           isPvp,
           reports: battleReports
         });
@@ -2107,10 +2004,16 @@ io.on('connection', (socket) => {
         room.roundNumber += 1;
         room.pendingActions.clear();
         room.isResolving = false;
-        io.to(room.roomId).emit('next_round_ready', { roundNumber: room.roundNumber });
+        io.to(room.roomId).emit('next_round_ready', { roundNumber: room.roundNumber, botsOnly:botsOnly(room) });
       }
 
     } catch (error) {
+      if (generation !== room.generation) return;
+      io.to(room.roomId).emit('ai_thinking_stage',{isThinking:false});
+      for (const p of room.players.values()) {
+        if (!p.isBot) io.to(p.socketId).emit('action_state',{locked:false, draft:room.pendingActions.get(p.id)});
+      }
+      room.pendingActions.clear();
       console.error('[Room] Ошибка при резолве раунда:', error);
       io.to(room.roomId).emit('system_message', {
         text: `⚠️ Ошибка связи с ИИ Ведущим: ${error.message}. Повторите ввод.`
@@ -2120,10 +2023,26 @@ io.on('connection', (socket) => {
   }
 
   // ВОЗВРАТ В ЛОББИ / ЗАВЕРШЕНИЕ ДУЭЛИ
-  socket.on('reset_to_lobby', ({ roomId }) => {
+  socket.on('new_game',({roomId}={})=>{
+    const room=rooms.get(roomId);
+    if(!room||room.status!=='FINISHED'||room.hostId!==socket.id||!participant(room))return;
+    const bot=room.isBotBattle && room.activeBot;
+    const name=participant(room).name;
+    if(!resetRoom({roomId}))return;
+    if(bot)return startBot({roomId,playerName:name,botId:bot.id,gameVersion:room.gameVersion});
+    return startBattle({roomId,autoFillBots:true});
+  });
+  socket.on('reset_to_lobby',resetRoom);
+  function resetRoom({roomId}={}) {
     const room = rooms.get(roomId);
     if (!room) return;
 
+    if (!participant(room)) return;
+    room.generation = null;
+    room.gmMemory = null;
+    if (room.isResolving) corridor.close(room);
+    if (room.bridge) room.bridge.read = null;
+    io.to(roomId).emit('ai_thinking_stage',{isThinking:false});
     // 1. Очищаем все таймеры переподключения
     clearRoomTimers(room);
 
@@ -2136,6 +2055,7 @@ io.on('connection', (socket) => {
     room.isBotBattle = false;
     room.activeBot = null;
     room.battleHistory = [];
+    room.field=[];room.ending=null;room.matchId=null;
 
     // 3. Удаляем ВСЕХ ботов из прошлых раундов и отсеиваем отключенных фантомных игроков
     for (const [pId, p] of room.players.entries()) {
@@ -2162,7 +2082,8 @@ io.on('connection', (socket) => {
     io.to(roomId).emit('system_message', {
       text: '🏠 Комната возвращена в режим лобби. Боты и прошлые действия очищены. Выберите соперника или формат боя!'
     });
-  });
+    return true;
+  }
 
   socket.on('disconnect', () => {
     // 1. Очистка списка онлайн-пользователей
@@ -2178,6 +2099,7 @@ io.on('connection', (socket) => {
     for (const [roomId, room] of rooms.entries()) {
       for (const [pId, player] of room.players.entries()) {
         if (player.socketId === socket.id) {
+          if (room.hostId === socket.id) corridor.close(room);
           player.isConnected = false;
 
           if (room.status === 'LOBBY') {
@@ -2239,13 +2161,14 @@ io.on('connection', (socket) => {
                     if (remainingActive.length === 0) {
                       // Все люди вышли из комнаты — удаляем заброшенную комнату
                       clearRoomTimers(room);
-                      rooms.delete(roomId);
+                      corridor.close(room);
+    rooms.delete(roomId);
                       console.log(`[Room GC] Заброшенная комната боя [${roomId}] удалена по таймауту.`);
                       return;
                     }
 
                     // Если бой продолжается и игрок не успел сделать ход — ставим дефолтную глухую защиту, чтобы ход не застрял навечно
-                    if (!room.pendingActions.has(targetP.id) && !room.pendingActions.has(targetP.socketId)) {
+                    if (!targetP.character?.dead && !room.pendingActions.has(targetP.id) && !room.pendingActions.has(targetP.socketId)) {
                       const fallbackAction = `${targetP.name} потерял концентрацию чакры из-за потери связи. Автоматическая глухая защита!`;
                       room.pendingActions.set(targetP.id, fallbackAction);
                       room.pendingActions.set(targetP.socketId, fallbackAction);
@@ -2254,13 +2177,7 @@ io.on('connection', (socket) => {
                         text: `⏱️ Время ожидания шиноби ${targetP.name} истекло. Назначено автоматическое защитное действие.`
                       });
 
-                      const allPlayers = Array.from(room.players.values());
-                      const allReady = allPlayers.length >= 2 && allPlayers.every(p => 
-                        room.pendingActions.has(p.id) || room.pendingActions.has(p.socketId)
-                      );
-                      if (allReady && !room.isResolving) {
-                        executeRoundResolution(room);
-                      }
+                      if (!room.isResolving) resolveWhenReady(room);
                     }
                   } else {
                     // Если бой уже завершен (FINISHED) или в лобби
@@ -2289,12 +2206,21 @@ io.on('connection', (socket) => {
 
 // SPA fallback: отдаем index.html для любых не-API запросов (при монолитном деплое в Docker/Render)
 if (fs.existsSync(clientDistPath)) {
-  app.get('*', (req, res) => {
-    if (!req.path.startsWith('/api') && !req.path.startsWith('/audio') && !req.path.startsWith('/socket.io') && !req.path.includes('.zip')) {
+  app.get('*', (req, res, next) => {
+    if (
+      !req.path.startsWith('/api') &&
+      !req.path.startsWith('/audio') &&
+      !req.path.startsWith('/frames') &&
+      !req.path.startsWith('/clans') &&
+      !req.path.startsWith('/socket.io') &&
+      !req.path.includes('.zip')
+    ) {
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
       res.sendFile(path.join(clientDistPath, 'index.html'));
+    } else {
+      return next();
     }
   });
 }

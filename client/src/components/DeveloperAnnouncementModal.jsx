@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, Send, Megaphone, Crown, AlertCircle, CheckCircle2, ShieldAlert, Sparkles, Radio,
   ArrowDownToLine, Package, HardDrive, RefreshCw
@@ -10,7 +10,7 @@ export default function DeveloperAnnouncementModal({
   isOpen,
   onClose,
   backendUrl,
-  socket,
+  sessionToken,
   userProfile,
   developerEmail,
   developerName,
@@ -19,13 +19,25 @@ export default function DeveloperAnnouncementModal({
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('village'); // 'village' | 'hokage' | 'battle'
   const [content, setContent] = useState('');
-  const [includeUpdatePackage, setIncludeUpdatePackage] = useState(true);
-  const [updateVersion, setUpdateVersion] = useState('1.2.0');
+  const [includeUpdatePackage, setIncludeUpdatePackage] = useState(false);
+  const [release, setRelease] = useState(null);
   const [isSending, setIsSending] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const controller = new AbortController();
+    setRelease(null);
+    setIncludeUpdatePackage(false);
+    fetch(backendUrl + '/api/updates/latest', {signal: controller.signal, cache: 'no-store'})
+      .then(res => res.json())
+      .then(data => { if (data.available && !controller.signal.aborted) setRelease(data); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [backendUrl, isOpen]);
 
   if (!isOpen) return null;
 
@@ -37,15 +49,14 @@ export default function DeveloperAnnouncementModal({
       setIsDownloading(true);
       audioManager.playSfx('click');
       await downloadGameArchive({
-        downloadUrl: '/Naruto_RPG_Игра_для_Друзей.zip',
-        archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
+        version: release.version,
         backendUrl
       });
       audioManager.playSfx('notification');
       setDownloadSuccess(true);
       setTimeout(() => setDownloadSuccess(false), 4000);
     } catch (e) {
-      console.error('[DeveloperAnnouncementModal] Download failed:', e);
+      setStatusMessage(e.message);
     } finally {
       setIsDownloading(false);
     }
@@ -74,13 +85,7 @@ export default function DeveloperAnnouncementModal({
       setIsSending(true);
       audioManager.playSfx('notification');
 
-      const updateData = includeUpdatePackage ? {
-        version: updateVersion || '1.2.0',
-        archiveName: 'Naruto_RPG_Игра_для_Друзей.zip',
-        downloadUrl: '/Naruto_RPG_Игра_для_Друзей.zip',
-        size: '201 MB',
-        fileSize: '201 MB'
-      } : null;
+      const updateData = includeUpdatePackage ? { version: release.version } : null;
 
       const payload = {
         title: title.trim(),
@@ -88,19 +93,12 @@ export default function DeveloperAnnouncementModal({
         content: content.trim(),
         senderName: '👑 Создатель игры (Кирилл)',
         senderEmail: userEmail,
+        sessionToken,
         hasUpdate: includeUpdatePackage,
         updateData
       };
 
-      // 1. Отправляем через сокет для мгновенного броадкаста онлайн-шиноби
-      if (socket && socket.connected) {
-        socket.emit('broadcast_system_announcement', payload);
-        if (includeUpdatePackage && updateData) {
-          socket.emit('broadcast_game_update', updateData);
-        }
-      }
-
-      // 2. Отправляем через REST API для атомарного сохранения и единого сокет-броадкаста всем игрокам
+      // Отправляем через REST API для атомарного сохранения и единого сокет-броадкаста всем игрокам
       const res = await fetch(`${backendUrl}/api/system/announcement`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -115,7 +113,7 @@ export default function DeveloperAnnouncementModal({
       }
 
       setIsSuccess(true);
-      setStatusMessage('✅ Системное оповещение успешно доставлено всем шиноби Конохи в их «Почту Конохи»!');
+      setStatusMessage('Оповещение опубликовано. Игроки вне сети получат его при подключении.');
       setTitle('');
       setContent('');
 
@@ -259,82 +257,25 @@ export default function DeveloperAnnouncementModal({
                 />
               </div>
 
-              {/* ПРИКРЕПЛЕНИЕ ПАКЕТА ОБНОВЛЕНИЯ ИГРЫ (ZIP) */}
-              <div className="p-4 rounded-2xl bg-gradient-to-br from-rose-950/70 via-zinc-950 to-zinc-900 border-2 border-rose-500/50 shadow-[0_0_30px_rgba(244,63,94,0.25)] space-y-3 relative overflow-hidden">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={includeUpdatePackage}
-                      onChange={(e) => setIncludeUpdatePackage(e.target.checked)}
-                      className="w-4 h-4 rounded text-rose-600 bg-zinc-900 border-rose-500/50 focus:ring-rose-500 cursor-pointer"
-                    />
-                    <span className="text-xs font-black text-rose-300 uppercase tracking-wide flex items-center gap-1.5">
-                      <span>📦 Прикрепить пакет обновления игры (ZIP-архив)</span>
-                    </span>
-                  </label>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/50">
-                    201 MB
-                  </span>
-                </div>
-
-                {includeUpdatePackage && (
-                  <div className="space-y-3 pt-2 border-t border-rose-500/20">
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[10px] text-zinc-400 font-mono block mb-1">Версия обновления:</label>
-                        <input
-                          type="text"
-                          value={updateVersion}
-                          onChange={(e) => setUpdateVersion(e.target.value)}
-                          placeholder="1.2.0"
-                          className="w-full px-3 py-1.5 rounded-xl bg-zinc-900 border border-rose-500/30 text-xs text-white font-mono focus:outline-none focus:border-rose-400"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-[10px] text-zinc-400 font-mono block mb-1">Имя ZIP-архива:</label>
-                        <div className="px-3 py-1.5 rounded-xl bg-zinc-900/60 border border-white/5 text-[11px] text-zinc-300 font-mono truncate">
-                          Naruto_RPG_Игра_для_Друзей.zip
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Чистая светящаяся карточка "📥 Скачать обновление (ZIP)" */}
-                    <div className="p-3.5 rounded-2xl bg-black/70 border border-rose-500/40 shadow-inner flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="text-xl">💾</span>
-                        <div>
-                          <div className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
-                            <span>Naruto_RPG_Игра_для_Друзей.zip</span>
-                            <span className="text-[10px] font-mono text-amber-400 font-bold px-1.5 py-0.2 rounded bg-amber-500/20">201 MB</span>
-                          </div>
-                          <div className="text-[10px] text-zinc-400 font-mono mt-0.5">
-                            Direct link / Native Blob • Совместимо с Браузером и Electron
-                          </div>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        disabled={isDownloading}
-                        onClick={handleTestDownload}
-                        className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-600 to-orange-500 hover:from-rose-500 hover:to-orange-400 text-white font-black text-xs transition flex items-center gap-2 cursor-pointer shadow-lg shadow-rose-600/30 active:scale-95 disabled:opacity-50"
-                        title="Проверить загрузку архива обновления"
-                      >
-                        <ArrowDownToLine className={`w-3.5 h-3.5 ${isDownloading ? 'animate-bounce' : ''}`} />
-                        <span>{isDownloading ? 'Загрузка...' : '📥 Скачать обновление (ZIP)'}</span>
-                      </button>
-                    </div>
-
-                    {downloadSuccess && (
-                      <div className="p-2.5 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-300 text-xs flex items-center gap-2 font-bold animate-fadeIn">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>Тестовая загрузка архива успешно инициирована!</span>
-                      </div>
-                    )}
+              <section className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-3 text-sm">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" disabled={!release} checked={includeUpdatePackage}
+                    onChange={e => setIncludeUpdatePackage(e.target.checked)}/>
+                  Прикрепить обновление для Windows
+                </label>
+                {release ? (
+                  <div className="flex items-center justify-between gap-4 flex-wrap">
+                    <span>v{release.version} · {release.sizeMb}</span>
+                    <button type="button" disabled={isDownloading} onClick={handleTestDownload}
+                      className="rounded-xl px-3 py-2 bg-amber-300 text-black font-semibold text-xs">
+                      {downloadSuccess ? 'Загрузка запрошена' : 'Проверить загрузку ZIP'}
+                    </button>
                   </div>
+                ) : (
+                  <p className="text-zinc-400 text-xs">Для рассылки обновления поместите ZIP и его файл .zip.json в папку release на сервере.</p>
                 )}
-              </div>
+                {includeUpdatePackage && <p className="text-zinc-400 text-xs">Письмо с патчем получают игроки с более ранней версией клиента.</p>}
+              </section>
 
               {statusMessage && (
                 <div className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${

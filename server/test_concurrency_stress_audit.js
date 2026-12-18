@@ -474,14 +474,13 @@ async function runAudit() {
 
       // Configure room for instant local offline tactical resolution
       s1.emit('set_game_version', { roomId: cfg.roomId, version: '0.3.3' });
-      s1.emit('change_ai_model', { roomId: cfg.roomId, modelId: 'offline-tactical' });
-      s1.emit('set_ai_thinking_mode', { roomId: cfg.roomId, mode: 'instant' });
       await wait(50);
 
       // Start battle
       s1.emit('start_battle', { roomId: cfg.roomId, autoFillBots: false });
       await wait(150);
 
+      for (const client of [s1,s2]) client.emit('confirm_arsenal',{roomId:cfg.roomId, selectedJutsuIds:[],fill:true});
       activeBattles.push(battleObj);
     }
 

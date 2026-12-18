@@ -1,104 +1,162 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, shell } from 'electron';
 import path from 'path';
+import fs from 'fs';
+import http from 'http';
 import { fileURLToPath } from 'url';
+import { spawn } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-app.setName('NarutoRPG');
-app.setPath('userData', path.join(app.getPath('appData'), 'NarutoRPG_Data'));
+let mainWindow = null;
+let serverChild = null;
 
-let mainWindow;
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.narutorpg.arena');
+}
 
-import http from 'http';
-import { spawn } from 'child_process';
-
-function ensureServerRunning() {
-  const req = http.get('http://localhost:4000/api/rules/versions', (res) => {
-    // Сервер уже активен
-  });
-  req.on('error', () => {
-    try {
-      const serverScript = path.join(__dirname, '../../server/index.js');
-      const serverCwd = path.join(__dirname, '../../server');
-      const child = spawn('node', [serverScript], {
-        detached: true,
-        stdio: 'ignore',
-        cwd: serverCwd
-      });
-      child.unref();
-    } catch (e) {
-      console.warn('Не удалось автоматически запустить локальный сервер:', e.message);
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
     }
   });
 }
 
-function createWindow() {
-  ensureServerRunning();
+function checkHttpReady(url, timeoutMs = 800) {
+  return new Promise((resolve) => {
+    try {
+      const req = http.get(url, { timeout: timeoutMs }, (res) => {
+        res.resume();
+        resolve(res.statusCode >= 200 && res.statusCode < 500);
+      });
+      req.on('error', () => resolve(false));
+      req.on('timeout', () => {
+        req.destroy();
+        resolve(false);
+      });
+    } catch {
+      resolve(false);
+    }
+  });
+}
 
-  const iconPath = path.join(__dirname, 'icon.ico');
+function findNodeExecutable() {
+  const candidates = [
+    process.env.NARUTO_NODE_EXE,
+    'C:\\Program Files\\nodejs\\node.exe',
+    path.join(process.env.LOCALAPPDATA || '', 'Programs', 'nodejs', 'node.exe')
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        return { cmd: candidate, useElectronAsNode: false };
+      }
+    } catch {}
+  }
+  return { cmd: process.execPath, useElectronAsNode: true };
+}
+
+async function ensureServerRunning() {
+  const healthUrl = 'http://127.0.0.1:4000/api/health';
+  if (await checkHttpReady(healthUrl, 600)) {
+    return true;
+  }
+
+  const serverScript = path.resolve(__dirname, '../../server/index.js');
+  if (!fs.existsSync(serverScript)) {
+    return false;
+  }
+
+  const { cmd, useElectronAsNode } = findNodeExecutable();
+  const childEnv = { ...process.env };
+  if (useElectronAsNode) {
+    childEnv.ELECTRON_RUN_AS_NODE = '1';
+  }
+
+  try {
+    serverChild = spawn(cmd, [serverScript], {
+      cwd: path.dirname(serverScript),
+      detached: false,
+      stdio: 'ignore',
+      windowsHide: true,
+      env: childEnv
+    });
+    serverChild.on('exit', () => {
+      serverChild = null;
+    });
+  } catch (err) {
+    console.warn('[Electron] Не удалось запустить локальный backend:', err.message);
+    return false;
+  }
+
+  // Ждём готовности /api/health до 10 секунд
+  const deadline = Date.now() + 10000;
+  while (Date.now() < deadline) {
+    if (await checkHttpReady(healthUrl, 500)) {
+      return true;
+    }
+    await new Promise(r => setTimeout(r, 250));
+  }
+  return false;
+}
+
+function stopManagedServer() {
+  if (serverChild && !serverChild.killed) {
+    try {
+      serverChild.kill();
+    } catch {}
+    serverChild = null;
+  }
+}
+
+async function createWindow() {
+  const serverReady = await ensureServerRunning();
+  const isViteDev = process.env.VITE_DEV === 'true' || (await checkHttpReady('http://127.0.0.1:5173', 250));
+
+  const iconPath = fs.existsSync(path.join(__dirname, 'naruto_app.ico'))
+    ? path.join(__dirname, 'naruto_app.ico')
+    : path.join(__dirname, 'naruto_app_icon.png');
 
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 840,
+    width: 1400,
+    height: 900,
     minWidth: 1024,
-    minHeight: 720,
-    backgroundColor: '#0a0c10',
-    show: false,
-    autoHideMenuBar: true,
+    minHeight: 700,
+    title: 'Naruto RPG: Combat Arena',
     icon: iconPath,
+    backgroundColor: '#09090b',
+    autoHideMenuBar: true,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
-      contextIsolation: true,
-    },
-    title: 'Наруто: Боевая Арена Шиноби (Воля Огня)',
+      contextIsolation: true
+    }
   });
 
-  // Открываем окно только когда готово к показу для отсутствия белых вспышек
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
-  });
-
-  // Нативная поддержка фонового скачивания обновлений игры в Electron
-  mainWindow.webContents.session.on('will-download', (event, item, webContents) => {
-    console.log('[Electron Download] Начат прием файла обновления:', item.getFilename(), `(${(item.getTotalBytes() / (1024 * 1024)).toFixed(1)} МБ)`);
-    item.on('updated', (event, state) => {
-      if (state === 'interrupted') {
-        console.log('[Electron Download] Загрузка приостановлена / прервана');
-      }
-    });
-    item.once('done', (event, state) => {
-      if (state === 'completed') {
-        console.log('[Electron Download] Обновление успешно загружено:', item.getSavePath());
-      } else {
-        console.warn(`[Electron Download] Завершение скачивания со статусом: ${state}`);
-      }
-    });
-  });
-
-  // Разрешаем открытие внешних ссылок и загрузок без создания белых окон
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    return { action: 'allow' };
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        shell.openExternal(url).catch(() => {});
+      }
+    } catch {}
+    return { action: 'deny' };
   });
-
-  const serverUrl = process.env.SERVER_URL || 'http://localhost:4000';
-  const isViteDev = process.env.VITE_DEV === 'true';
 
   if (isViteDev) {
-    mainWindow.loadURL('http://localhost:5173');
+    await mainWindow.loadURL('http://localhost:5173');
+  } else if (serverReady) {
+    mainWindow.loadURL('http://localhost:4000').catch(() => {
+      mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+    });
   } else {
-    // Загружаем сервер, либо пробуем fallback на dist
-    const tryLoad = (retries = 3) => {
-      mainWindow.loadURL(serverUrl).catch(() => {
-        if (retries > 0) {
-          setTimeout(() => tryLoad(retries - 1), 700);
-        } else {
-          mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
-        }
-      });
-    };
-    tryLoad();
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 
   mainWindow.on('closed', () => {
@@ -106,16 +164,24 @@ function createWindow() {
   });
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  if (!gotSingleInstanceLock) return;
+  createWindow();
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
 });
 
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
+app.on('before-quit', () => {
+  stopManagedServer();
+});
+
+app.on('window-all-closed', () => {
+  stopManagedServer();
+  if (process.platform !== 'darwin') {
+    app.quit();
   }
 });

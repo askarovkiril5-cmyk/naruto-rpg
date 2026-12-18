@@ -20,8 +20,8 @@ const CLAN_TEMPLATES = [
       name: 'Шаринган (3 томоэ)',
       description: 'Глаз Прозрения и Глаз Гипноза на максимальной базовой ступени. Видит чакру в цвете, считывает сокращения мышц за мгновение до удара и позволяет накладывать парализующие гендзюцу прямым взглядом.',
       stage: '3 томоэ (Максимальная ступень)',
-      bonuses: 'Предвидение +30%, Точность +20%, Усиление техник +15%',
-      upkeep: '2 200 ед./ход'
+      bonuses: 'Предвидение +45%, Точность +15%, Усиление техник +15%',
+      upkeep: '2 000 ед./ход'
     },
     baseSpeed: 24,
     baseReaction: 185,
@@ -75,8 +75,8 @@ const CLAN_TEMPLATES = [
       name: 'Бьякуган (3 этап)',
       description: 'Белый глаз максимального раскрытия. Видит все 361 точку чакры (тенкецу) и мельчайшие микроканалы чакровой системы на дистанции до 1 км.',
       stage: '3 этап (Максимальная ступень)',
-      bonuses: 'Предвидение +25%, Точность +25%, Абсолютное видение сквозь преграды',
-      upkeep: '2 000 ед./ход'
+      bonuses: 'Предвидение +35%, Точность +30%, Абсолютное видение сквозь преграды',
+      upkeep: '2 500 ед./ход'
     },
     baseSpeed: 23,
     baseReaction: 180,
@@ -123,7 +123,7 @@ const CLAN_TEMPLATES = [
     description: 'Легендарный клан долгожителей из разрушенной Деревни Скрытого Водоворота. Отличаются алыми волосами, титаническим запасом жизненной силы, естественной регенерацией и непревзойденными фуиндзюцу.',
     passives: [
       'Колоссальный запас чакры (от 1 000 000+ единиц)',
-      'Скидка 20% на расход чакры для всех техник запечатывания и барьеров',
+      'Скидка 30% на расход чакры для всех техник запечатывания и барьеров',
       'Естественная пассивная регенерация средних повреждений каждый ход'
     ],
     eye: {
@@ -758,9 +758,9 @@ function generateCharacter(customName, customNinja = null) {
     const arch = customNinja.archetype;
     if (arch === 'taijutsu' || arch === 'Тайдзюцу-рашер') {
       archetypeTitle = '⚡ Тайдзюцу-рашер';
-      baseSpeed = Math.max(34, baseSpeed + 8);
-      baseReaction = Math.max(115, baseReaction - 40);
-      passives.push('Сверхзвуковой разгон: рывки и уклонения на скорости 35+ м/с');
+      baseSpeed = Math.min(34, baseSpeed + 4);
+      baseReaction = Math.max(135, baseReaction - 20);
+      passives.push('Взрывной разгон: повышенная стартовая скорость и молниеносные рефлексы');
       passives.push('Физическое доминирование: приемы тайдзюцу игнорируют легкие барьеры');
       autoJutsu.push({
         id: 'arch_tai1',
@@ -941,6 +941,16 @@ function generateCharacter(customName, customNinja = null) {
       cost: '26 000',
       range: '[Д] Дальняя',
       desc: 'Спрессованный монолитный блок из железного песка.'
+    });
+  } else if (kekkeiGenkaiTrait === 'curse_mark') {
+    passives.push('☣️ Проклятая печать (Дзюин): +25%/+50% Скорости и +20%/+40% Усиления на Уровнях 1 и 2');
+    autoJutsu.push({
+      id: 224,
+      name: 'Проклятая печать (Дзюин)',
+      rank: 'Режим',
+      cost: '8 000 + 4 000/ход (Ур.1) | 15 000 + 8 000/ход (Ур.2)',
+      range: '[Я] На себя',
+      desc: 'Активация Дзюин Ур.1 (+25% скор., +20% урон) или Ур.2 (+50% скор., +40% урон, +15% предвидение, до 4 раундов).'
     });
   }
 
@@ -1146,12 +1156,40 @@ function balanceCharacters(char1, char2) {
     iterations++;
     const weaker = w1 < w2 ? char1 : char2;
 
-    if (diff >= 7 && (!weaker.eye || !weaker.eye.id.includes('rinnegan'))) {
+    if (diff >= 7 && (!weaker.eye || !String(weaker.eye.id || '').includes('rinnegan'))) {
       weaker.chakra += 150000;
       weaker.maxChakra = weaker.chakra;
       const rinne = DOJUTSU_DATABASE.rinnegan;
       if (!weaker.eye || weaker.eye.id === 'none') {
-        weaker.eye = { ...rinne };
+        const eff = calculateEffectiveStats(weaker, rinne, true);
+        weaker.eye = {
+          ...rinne,
+          predvidenie: eff.predvidenie,
+          upkeepNumber: rinne.upkeep,
+          upkeep: `${rinne.upkeep.toLocaleString()} ед./ход`,
+          bonuses: `Предвидение +${eff.predvidenie}%, Точность +${rinne.accuracy}%, Усиление +${rinne.techniqueAmp || 0}%`
+        };
+        weaker.predvidenie = eff.predvidenie;
+        weaker.reaction = eff.reaction;
+        weaker.isEyeActive = true;
+        weaker.activeModes = `Глаза: ${rinne.name} (АКТИВНЫ)`;
+      } else {
+        const existingIds = (weaker.eye.activeEyes || [weaker.eye]).map(e => e.id).filter(Boolean);
+        const merged = resolveMultiDojutsu([...new Set([...existingIds, 'rinnegan'])]);
+        if (merged) {
+          const eff = calculateEffectiveStats(weaker, merged, true);
+          weaker.eye = {
+            ...merged,
+            predvidenie: eff.predvidenie,
+            upkeepNumber: merged.upkeep,
+            upkeep: `${merged.upkeep.toLocaleString()} ед./ход`,
+            bonuses: `Предвидение +${eff.predvidenie}%, Точность +${merged.accuracy}%, Усиление +${merged.techniqueAmp || 0}%`
+          };
+          weaker.predvidenie = eff.predvidenie;
+          weaker.reaction = eff.reaction;
+          weaker.isEyeActive = true;
+          weaker.activeModes = `Глаза: ${merged.name} (АКТИВНЫ)`;
+        }
       }
       (rinne.jutsu || []).forEach(j => {
         if (!weaker.autoJutsu.some(aj => aj.id === j.id)) weaker.autoJutsu.push(j);

@@ -8,7 +8,21 @@ process.env.PORT = testPort;
 
 console.log(`=== STARTING END-TO-END UPDATE DISTRIBUTION TEST ON PORT ${testPort} ===`);
 
-// Require the server
+// Isolated fixture for delivery/byte-range tests. No player profiles or published files.
+const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'shinobi-updates-'));
+process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
+process.env.DATA_DIR = tmp;
+const zip = process.env.UPDATE_ARCHIVE_PATH = path.join(tmp, 'delivery.zip');
+const sizeBytes = 8192;
+const fixture = Buffer.alloc(sizeBytes);
+fixture.set([80, 75, 3, 4]);
+fs.writeFileSync(zip, fixture);
+fs.writeFileSync(zip + '.json', JSON.stringify({ version: '1.3.0', sizeBytes }));
+const storage = require('./storageManager');
+const publisher = { senderEmail: storage.DEVELOPER_EMAIL, sessionToken: require('crypto').randomUUID() };
+fs.writeFileSync(path.join(tmp, 'users.json'), JSON.stringify({
+  [publisher.senderEmail]: {email: publisher.senderEmail, name: 'Test', sessionToken: publisher.sessionToken}
+}));
 require('./index.js');
 
 const baseUrl = `http://localhost:${testPort}`;
@@ -119,7 +133,7 @@ async function runTests() {
     assert(Boolean(update.releaseDate), `Release date is present (${update.releaseDate})`);
     assert(update.archiveName === 'Naruto_RPG_Игра_для_Друзей.zip', `Archive name matches (${update.archiveName})`);
     assert(update.downloadUrl === '/Naruto_RPG_Игра_для_Друзей.zip', `Download URL is /Naruto_RPG_Игра_для_Друзей.zip (${update.downloadUrl})`);
-    assert(typeof update.sizeBytes === 'number' && update.sizeBytes > 200000000, `SizeBytes is valid (${update.sizeBytes} bytes)`);
+    assert(typeof update.sizeBytes === 'number' && update.sizeBytes === sizeBytes, `SizeBytes is valid (${update.sizeBytes} bytes)`);
     assert(Array.isArray(update.changelog) && update.changelog.length >= 3, `Changelog is array with items (${update.changelog?.length})`);
 
     // -------------------------------------------------------------
@@ -188,7 +202,7 @@ async function runTests() {
     });
 
     await new Promise((resolve) => {
-      client1.emit('broadcast_game_update', {}, (ack) => {
+      client1.emit('broadcast_game_update', publisher, (ack) => {
         assert(ack?.success === true, 'broadcast_game_update ACK received');
         resolve();
       });
@@ -202,7 +216,9 @@ async function runTests() {
     console.log('\n--- 7. Testing POST /api/updates/broadcast ---');
     let broadcastApiNotified = null;
     client2.on('game_update_available', (p) => { broadcastApiNotified = p; });
-    const postRes = await httpPostJson('/api/updates/broadcast', {});
+    const rejected = await httpPostJson('/api/updates/broadcast', {});
+    assert(rejected.status === 403, 'Broadcast requires publisher session');
+    const postRes = await httpPostJson('/api/updates/broadcast', publisher);
     assert(postRes.status === 200, `POST /api/updates/broadcast returned 200`);
     assert(postRes.body?.success === true, `POST response success is true`);
     assert(broadcastApiNotified !== null, 'Connected socket received game_update_available from REST broadcast');
@@ -304,6 +320,33 @@ async function runTests() {
     assert(checkUpdateReceived?.hasUpdate === true, 'check_game_update hasUpdate is true');
     assert(checkUpdateReceived?.missedCount === 3, 'check_game_update missedCount is 3');
     assert(checkUpdateReceived?.latestVersion === '1.3.0', 'latestVersion is 1.3.0');
+
+    // New package appears while clients are online.
+    fs.writeFileSync(zip + '.json', JSON.stringify({version: '1.4.0', sizeBytes, changelog: ['Delivery test']}));
+    const fresh = await httpGetJson('/api/updates/latest?fromVersion=1.3.0');
+    assert(fresh.body.version === '1.4.0' && fresh.body.hasUpdate && fresh.body.missedCount === 1, 'Recognizes new build');
+    const current = await httpGetJson('/api/updates/latest?fromVersion=1.4.0');
+    assert(!current.body.hasUpdate, 'Up-to-date player has no pending update');
+    assert((await httpHead('/api/updates/download?version=1.3.0')).status === 409, 'Stale package request rejected');
+    assert((await httpHead('/api/updates/download?version=1.4.0')).status === 200, 'Current package found');
+    const announcement = {title: 'Patch', content: 'Mail test', hasUpdate: true, senderEmail: publisher.senderEmail};
+    const denied = await httpPostJson('/api/system/announcement', announcement);
+    assert(denied.status === 403, 'Announcement requires publisher session');
+    let received = 0;
+    client2.on('system_announcement', data => { if (data.updateData?.version === '1.4.0') received++; });
+    const sent = await httpPostJson('/api/system/announcement', {...publisher, ...announcement});
+    const duplicate = await httpPostJson('/api/system/announcement', {...publisher, ...announcement});
+    await wait(100);
+    assert(sent.body.success && duplicate.body.deduplicated && received === 1, 'Exactly one live delivery');
+    const history = (await httpGetJson('/api/system/announcements')).body;
+    assert(history.length === 1 && history[0].id === sent.body.announcement.id, 'History uses same ID after reconnect');
+    assert(!JSON.stringify(history).includes(publisher.sessionToken), 'Publisher token stays private');
+    fs.writeFileSync(zip + '.json', JSON.stringify({version: '1.5.0', sizeBytes: sizeBytes + 1}));
+    const unavailable = await httpGetJson('/api/updates/latest');
+    assert(!unavailable.body.available && !unavailable.body.hasUpdate, 'Incomplete build never offered');
+    assert((await httpHead('/api/updates/download')).status === 404, 'Incomplete archive blocked');
+    fs.unlinkSync(zip);
+    assert(!(await httpGetJson('/api/updates/latest')).body.hasUpdate, 'Missing archive has no phantom update');
 
     client1.disconnect();
     client2.disconnect();

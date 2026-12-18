@@ -4,49 +4,28 @@ import { X, BookOpen, Search, Shield, Zap, Compass, Loader2 } from 'lucide-react
 
 import { getBackendUrl } from '../utils/config';
 
+const SUMMARY = `## Как отправить ход
+
+Напишите 1–3 действия от своего лица. Имя добавит игра. В арсенале 30 слотов, техники глаз, клана и хвостатого выдаются сверх них.
+
+## Ранения\n\nТяжёлая травма сама по себе не завершает бой. С одной рукой можно продолжать бой и складывать печати.\n\n## Проверка хода
+
+Мастер сравнивает реакцию и скорость, учитывает дистанцию, местность, ранения и чакру. Встречные техники сравниваются по силе с учётом ранга и модификаторов стихий. Если чакры на технику не хватает, остаются обычные действия и рукопашный бой.`;
+
 const FALLBACK_RULES = {
-  '0.3.3': `# РЕГЛАМЕНТ 0.3.3 (ТАКТИЧЕСКАЯ ФИЗИКА)
+  '0.3.2': SUMMARY,
+  '0.3.3': SUMMARY + `
 
-## 1. СТРУКТУРА ХОДА
-- Каждый раунд оба игрока заявляют от 1 до 3 скрытых действий.
-- Действия раскрываются одновременно.
-- ИИ рассчитывает время подлета, реакцию и расход чакры.
+## Дистанции и время
 
-## 2. ДИСТАНЦИИ И ЗОНЫ
-- **[К] Вплотную / Контактная:** 0–2 метра. Рукопашный бой, Дзюкэн, Расенган, Чидори.
-- **[Б] Ближняя:** 3–10 метров. Рывки, быстрые техники средней зоны.
-- **[С] Средняя:** 11–30 метров. Огненные шары, водяные драконы, метательное оружие.
-- **[Д] Дальняя:** 31–60 метров. Масштабные залпы, Кирин, Сусаноо стрелы.
-- **[О] Особая:** По полю зрения (Гендзюцу, Аматерасу, Камуи).
-- **[Я] На себя:** Барьеры, покровы, исцеление, доспехи.
-
-## 3. СКОРОСТИ ПОЛЕТА СТИХИЙ
-- **Молния [Райтон]:** 80 м/с (Сверхбыстрая)
-- **Ветер [Фуутон]:** 50 м/с
-- **Огонь [Катон]:** 35 м/с
-- **Вода [Суйтон]:** 30 м/с
-- **Земля [Дотон]:** 25 м/с
-- **Кунаи / Сюрикены:** 30 м/с
-
-## 4. ПРАВИЛО УСТАЛОСТИ И ЧАКРЫ
-- Если чакра падает до 0 — боец падает без сил.
-- Базовое восстановление: +5 000 чакры за раунд.
-- Пилюля Хёроган: +30 000 чакры один раз за бой (вторая смертельна).`,
-
-  '0.3.2': `# РЕГЛАМЕНТ 0.3.2 (БАЗОВЫЙ КИНЕМАТОГРАФИЧНЫЙ)
-
-## 1. СТРУКТУРА БОЯ
-- Вы получаете случайного бойца с уникальным кланом, стихиями и запасом чакры.
-- Вы выбираете 30 техник из книги техник в свой арсенал.
-- Каждый раунд пишется по 1-3 действия.
-- ИИ выступает справедливым Гейм-Мастером и судит столкновение на основе логики, силы техник и преимущества стихий.
-
-## 2. ПРИОРИТЕТЫ
-- Техника более высокого ранга (S > A > B > C > D) подавляет технику более низкого ранга при лобовом столкновении.
-- Преимущество стихий: Огонь бьет Ветер, Ветер бьет Молнию, Молния бьет Землю, Земля бьет Воду, Вода бьет Огонь.`
+- [К] Контакт до 3 м, [Б] ближняя до 10 м, [С] средняя до 25 м.
+- [Д] Дальняя до 40 м, [О] в пределах видимости до 50 м.
+- [Я] На себя, вокруг себя или на местности.
+- За действие можно пробежать расстояние, равное скорости в м/с. При шаге с ударом доступна половина этой дистанции.
+- Скорость техник в м/с — молния 80, ветер 60, оружие 40, огонь 35, Аматерасу 30, вода 25, земля 15.`
 };
 
-export default function RulesModal({ isOpen, onClose, currentVersion = '0.3.3' }) {
+export default function RulesModal({ docked, isOpen, onClose, currentVersion = '0.3.3' }) {
   const [activeVersion, setActiveVersion] = useState(currentVersion);
   const [availableVersions, setAvailableVersions] = useState([
     { version: '0.3.3', title: '0.3.3 Тактическая' },
@@ -55,6 +34,13 @@ export default function RulesModal({ isOpen, onClose, currentVersion = '0.3.3' }
   const [markdownContent, setMarkdownContent] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveVersion(currentVersion);
+      setSearchQuery('');
+    }
+  }, [isOpen, currentVersion]);
 
   // Загрузка доступных версий с бэкенда
   useEffect(() => {
@@ -74,24 +60,24 @@ export default function RulesModal({ isOpen, onClose, currentVersion = '0.3.3' }
   useEffect(() => {
     if (!isOpen) return;
 
+    const controller = new AbortController();
     setIsLoading(true);
     const backendUrl = getBackendUrl();
-    fetch(`${backendUrl}/api/rules/${activeVersion}`)
+    fetch(`${backendUrl}/api/rules/${encodeURIComponent(activeVersion)}`, { signal: controller.signal })
       .then(res => res.json())
       .then(data => {
-        if (data && data.content) {
-          setMarkdownContent(data.content);
-        } else {
-          setMarkdownContent('# Правила не найдены на сервере.');
-        }
+        if (!data?.content) throw new Error('Нет текста правил');
+        if (!controller.signal.aborted) setMarkdownContent(data.content.replace(/\r\n/g, '\n'));
       })
-      .catch(err => {
-        console.warn('Ошибка загрузки правил с бэкенда, загружаем локальную копию:', err);
-        setMarkdownContent(FALLBACK_RULES[activeVersion] || '# Ошибка загрузки правил.');
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        setMarkdownContent('> Полный регламент сейчас недоступен. Ниже краткая памятка.\n\n' +
+          (FALLBACK_RULES[activeVersion] || SUMMARY));
       })
       .finally(() => {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       });
+    return () => controller.abort();
   }, [isOpen, activeVersion]);
 
   if (!isOpen) return null;
@@ -100,12 +86,12 @@ export default function RulesModal({ isOpen, onClose, currentVersion = '0.3.3' }
   const displayContent = searchQuery.trim()
     ? markdownContent
         .split('\n\n')
-        .filter(block => block.toLowerCase().includes(searchQuery.toLowerCase()))
-        .join('\n\n') || `### Ничего не найдено по запросу «${searchQuery}»`
+        .filter(block => block.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+        .join('\n\n') || '### Ничего не найдено'
     : markdownContent;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5 select-none animate-fadeIn">
+    <div className={docked?"war-rules select-text":"fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5 select-text animate-fadeIn"}>
       <div className="w-full max-w-5xl rounded-3xl border border-white/10 bg-zinc-950/98 p-5 sm:p-6 shadow-2xl text-zinc-100 flex flex-col h-[90vh] overflow-hidden">
         
         {/* ВЕРХНЯЯ ШАПКА */}
@@ -116,10 +102,10 @@ export default function RulesModal({ isOpen, onClose, currentVersion = '0.3.3' }
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold tracking-wide flex items-center gap-2">
-                Регламент и Правила Игры (System Prompt)
+                Правила поединка
               </h2>
               <p className="text-xs text-zinc-400">
-                Полные официальные инструкции ИИ-Ведущего: боевая физика, расчет таймингов, баллистика и формулы столкновений.
+                Версия боя {currentVersion}. Сравнение версий не меняет правила комнаты.
               </p>
             </div>
           </div>
@@ -176,11 +162,11 @@ export default function RulesModal({ isOpen, onClose, currentVersion = '0.3.3' }
         </div>
 
         {/* ОБЛАСТЬ РЕНДЕРА MARKDOWN */}
-        <div className="flex-1 overflow-y-auto pr-3 my-3 scrollbar-thin">
+        <div key={activeVersion + searchQuery} className="flex-1 overflow-y-auto pr-3 my-3 scrollbar-thin">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-28 text-zinc-500 space-y-3">
               <Loader2 className="w-8 h-8 animate-spin text-amber-500" />
-              <p className="text-xs">Загрузка Markdown файла правил...</p>
+              <p className="text-xs">Загружаем правила…</p>
             </div>
           ) : (
             <div className="prose prose-invert max-w-none text-zinc-200 text-xs sm:text-sm leading-relaxed">
@@ -216,13 +202,14 @@ export default function RulesModal({ isOpen, onClose, currentVersion = '0.3.3' }
                   li: ({ node, ...props }) => (
                     <li className="leading-relaxed" {...props} />
                   ),
-                  code: ({ node, inline, ...props }) => (
-                    inline ? (
-                      <code className="bg-zinc-900 border border-white/10 px-1.5 py-0.5 rounded text-cyan-300 font-mono text-xs" {...props} />
+                  code: ({ node, className, children, ...props }) => {
+                    const isInline = !className && !String(children || '').includes('\n');
+                    return isInline ? (
+                      <code className="bg-zinc-900 border border-white/10 px-1.5 py-0.5 rounded text-cyan-300 font-mono text-xs" {...props}>{children}</code>
                     ) : (
-                      <code className="block bg-zinc-900/90 border border-white/10 p-3 rounded-xl overflow-x-auto text-xs text-cyan-200 font-mono my-2.5" {...props} />
-                    )
-                  ),
+                      <code className={`block bg-zinc-900/90 border border-white/10 p-3 rounded-xl overflow-x-auto text-xs text-cyan-200 font-mono my-2.5 ${className || ''}`} {...props}>{children}</code>
+                    );
+                  },
                   blockquote: ({ node, ...props }) => (
                     <blockquote className="border-l-4 border-amber-500/60 bg-amber-950/20 p-3 rounded-r-xl my-3 text-zinc-300 text-xs italic" {...props} />
                   ),
@@ -251,7 +238,7 @@ export default function RulesModal({ isOpen, onClose, currentVersion = '0.3.3' }
         {/* НИЖНИЙ ПОДВАЛ */}
         <div className="border-t border-white/10 pt-3 flex items-center justify-between text-xs text-zinc-400 shrink-0">
           <span className="font-mono text-[11px] text-zinc-500">
-            Активный файл: {activeVersion === '0.3.2' ? 'Naruto_GM_Prompt_v0_3_2_Base.md' : 'Naruto_GM_Prompt_v0_3_3_Tactical.md'}
+            Открыта версия {activeVersion}
           </span>
           <button
             onClick={onClose}

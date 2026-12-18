@@ -1,183 +1,113 @@
-import fs from 'fs';
-import path from 'path';
-import { execSync } from 'child_process';
+// Windows release build. Run with Node from any working directory.
+const path = require('node:path');
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const crypto = require('node:crypto');
+const { signDist, verify } = require('../client/electron/patch.cjs');
 
-const projectRoot = 'C:\\Users\\Acer\\Desktop\\Наруто';
-const clientDir = path.join(projectRoot, 'client');
-const distDir = path.join(clientDir, 'dist');
-const electronDist = path.join(clientDir, 'node_modules', 'electron', 'dist');
-const releaseDir = path.join(projectRoot, 'release');
-const portableDir = path.join(releaseDir, 'Naruto_RPG_Windows');
-const zipPath = path.join(releaseDir, 'Naruto_RPG_Windows.zip');
-const desktopZip = 'C:\\Users\\Acer\\Desktop\\Naruto_RPG_Игра_для_Друзей.zip';
+const root = path.resolve(__dirname, '..');
+const client = path.join(root, 'client');
+const electron = path.join(client, 'electron');
+const runtime = path.join(client, 'node_modules', 'electron', 'dist');
 
-console.log('=== [1/5] Building fresh client bundle (Vite + React) ===');
-execSync('npm.cmd run build', { cwd: clientDir, stdio: 'inherit' });
-
-console.log('=== [2/5] Validating frames and assets in dist ===');
-const publicFramesDir = path.join(clientDir, 'public', 'frames');
-const distFramesDir = path.join(distDir, 'frames');
-if (!fs.existsSync(distFramesDir)) {
-  fs.mkdirSync(distFramesDir, { recursive: true });
-}
-if (fs.existsSync(publicFramesDir)) {
-  const frameFiles = fs.readdirSync(publicFramesDir).filter(f => f.endsWith('.png'));
-  console.log(`Copying/verifying ${frameFiles.length} MLBB 3D frames into dist/frames...`);
-  for (const f of frameFiles) {
-    fs.copyFileSync(path.join(publicFramesDir, f), path.join(distFramesDir, f));
-  }
-}
-
-if (!fs.existsSync(electronDist)) {
-  console.error('Electron dist not found at:', electronDist);
-  process.exit(1);
-}
-
-if (fs.existsSync(portableDir)) {
-  fs.rmSync(portableDir, { recursive: true, force: true });
-}
-fs.mkdirSync(portableDir, { recursive: true });
-
-console.log('=== [3/5] Copying Electron runtime binaries ===');
-fs.cpSync(electronDist, portableDir, { recursive: true });
-
-// Remove default_app.asar to prevent default electron splash
-const defaultAsar = path.join(portableDir, 'resources', 'default_app.asar');
-if (fs.existsSync(defaultAsar)) {
-  fs.unlinkSync(defaultAsar);
-}
-
-console.log('=== [4/5] Preparing standalone app bundle ===');
-const appDir = path.join(portableDir, 'resources', 'app');
-fs.mkdirSync(appDir, { recursive: true });
-
-// Copy dist into app/dist
-fs.cpSync(distDir, path.join(appDir, 'dist'), { recursive: true });
-
-// Verify frames in portable bundle
-const bundleFramesDir = path.join(appDir, 'dist', 'frames');
-const bundledFrames = fs.readdirSync(bundleFramesDir).filter(f => f.endsWith('.png'));
-console.log(`Verified ${bundledFrames.length} 3D frames in portable app bundle!`);
-
-// Copy icons
-const iconIco = path.join(clientDir, 'electron', 'naruto_app.ico');
-if (fs.existsSync(iconIco)) {
-  fs.copyFileSync(iconIco, path.join(appDir, 'icon.ico'));
-  fs.copyFileSync(iconIco, path.join(portableDir, 'icon.ico'));
-}
-
-// Standalone package.json
-const pkgJson = {
-  name: "naruto-rpg-standalone",
-  version: "1.0.0",
-  main: "main.js"
-};
-fs.writeFileSync(path.join(appDir, 'package.json'), JSON.stringify(pkgJson, null, 2), 'utf8');
-
-// Standalone main.js
-const standaloneMain = `
-const { app, BrowserWindow } = require('electron');
-const path = require('path');
-
-let mainWindow;
-
-function createWindow() {
-  mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 840,
-    minWidth: 1024,
-    minHeight: 720,
-    backgroundColor: '#0a0c10',
-    icon: path.join(__dirname, 'icon.ico'),
-    autoHideMenuBar: true,
-    title: 'Наруто: Боевая Арена Шиноби (Воля Огня)',
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true
+function signingKey(release) {
+  const dir = path.join(release, '.keys');
+  const keyPath = path.join(dir, 'publisher.pem');
+  if (!fs.existsSync(keyPath)) {
+    if (fs.existsSync(path.join(release, 'Naruto_RPG_Windows.zip.json'))) {
+      throw new Error('Восстановите прежний ключ из резервной копии: ' + keyPath);
     }
-  });
-
-  mainWindow.loadFile(path.join(__dirname, 'dist', 'index.html'));
-
-  mainWindow.on('closed', () => {
-    mainWindow = null;
-  });
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const { privateKey } = crypto.generateKeyPairSync('ed25519');
+    fs.writeFileSync(keyPath, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600, flag: 'wx' });
+    console.log('Сохраните личный ключ издателя отдельно, не передавайте игрокам:', keyPath);
+  }
+  return crypto.createPrivateKey(fs.readFileSync(keyPath));
 }
 
-app.whenReady().then(createWindow);
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
-`;
-fs.writeFileSync(path.join(appDir, 'main.js'), standaloneMain, 'utf8');
-
-// Rename electron.exe to NarutoRPG.exe
-const oldExe = path.join(portableDir, 'electron.exe');
-const newExe = path.join(portableDir, 'NarutoRPG.exe');
-if (fs.existsSync(oldExe)) {
-  fs.renameSync(oldExe, newExe);
+function buildApp(portable, dist, version, key) {
+  fs.cpSync(runtime, portable, { recursive: true });
+  fs.rmSync(path.join(portable, 'resources', 'default_app.asar'), { force: true });
+  fs.renameSync(path.join(portable, 'electron.exe'), path.join(portable, 'NarutoRPG.exe'));
+  const app = path.join(portable, 'resources', 'app');
+  const output = path.join(app, 'dist');
+  fs.mkdirSync(app);
+  fs.cpSync(dist, output, { recursive: true });
+  signDist(output, version, key);
+  const pub = crypto.createPublicKey(key).export({ type: 'spki', format: 'pem' });
+  verify(fs.readFileSync(path.join(output, 'patch-manifest.json')), pub);
+  fs.writeFileSync(path.join(app, 'publisher.pem'), pub);
+  // Keep the exact old app name and entry URL. Electron uses them for local profiles.
+  fs.writeFileSync(path.join(app, 'package.json'), JSON.stringify({
+    name: 'naruto-rpg-standalone', main: 'portable.cjs', version
+  }));
+  for (const name of ['portable.cjs', 'portable-preload.cjs', 'patch.cjs']) {
+    fs.copyFileSync(path.join(electron, name), path.join(app, name));
+  }
+  for (const dep of ['yauzl', 'fd-slicer', 'buffer-crc32', 'pend']) {
+    const target = path.join(app, 'node_modules', dep);
+    fs.mkdirSync(target, { recursive: true });
+    for (const file of ['package.json', 'index.js', 'LICENSE']) {
+      fs.copyFileSync(path.join(client, 'node_modules', dep, file), path.join(target, file));
+    }
+  }
+  fs.copyFileSync(path.join(electron, 'naruto_app.ico'), path.join(app, 'icon.ico'));
+  fs.writeFileSync(path.join(portable, 'Запуск_Игры.cmd'), '@echo off\r\nstart "" "%~dp0NarutoRPG.exe"\r\n');
+  fs.writeFileSync(path.join(portable, 'Инструкция_для_друзей.txt'), [
+    'Наруто • Арена шиноби ' + version,
+    'Распакуйте ZIP в свою папку с правом записи и запустите NarutoRPG.exe.',
+    'Выберите сервер в настройках. Войдите под тем же аккаунтом на том же сервере.',
+    'Для обновления завершите бой. В почте скачайте ZIP и выберите «Применить патч».',
+    'Укажите скачанный ZIP без распаковки. Игра проверит подпись и перезагрузится.',
+    'Если запуск после патча прервётся, закройте игру и откройте заново для отката.'
+  ].join('\r\n'));
 }
 
-// Create quick launcher script
-const launcherBat = `@echo off
-chcp 65001 >nul
-start "" "%~dp0NarutoRPG.exe"
-`;
-fs.writeFileSync(path.join(portableDir, 'Запуск_Игры.cmd'), launcherBat, 'utf8');
-
-// Comprehensive user-friendly instructions for friends
-const readmeText = `========================================================================
-       NARUTO RPG: WILL OF FIRE (БОЕВАЯ АРЕНА ШИНОБИ)
-       Версия для друзей
-========================================================================
-
-🎮 КАК ЗАПУСТИТЬ ИГРУ:
-1. Распакуйте архив в любую удобную папку на компьютере.
-2. Запустите файл "NarutoRPG.exe" (или "Запуск_Игры.cmd").
-3. Игра запустится в отдельном окне шиноби с атмосферным звуком и визуалом.
-
-🛡️ СОЗДАНИЕ АККАУНТА:
-- Откройте «Личный профиль шиноби» -> «Создать новый аккаунт».
-- Введите свой email и пароль.
-- Все техники (30 техник в арсенале), титулы, кастомный ниндзя и ВСЕ 24 3D-рамки
-  Mobile Legends Bang Bang мгновенно сохраняются.
-- Можно тренироваться и сражаться против умных ИИ-ботов Конохи!
-
-🌐 ИГРА ПО СЕТИ С ДРУЗЬЯМИ ЧЕРЕЗ ИНТЕРНЕТ (БЕЗ VPN):
-- Игра подключается к официальному онлайн-серверу автоматически!
-- Ваш друг создает комнату и нажимает «Скопировать код» (например: RASENGAN-776) или «Скопировать ссылку».
-- Вставьте код или ссылку в поле «Войти в существующую комнату по коду» и нажмите «Войти».
-- Оба бойца сразу увидят друг друга в лобби дуэли!
-- Также играть можно прямо в любом браузере по ссылке: https://naruto-rpg-zn0h.onrender.com
-
-✨ ОСОБЕННОСТИ ЭТОЙ ВЕРСИИ:
-- 24 фотореалистичные 3D CGI-рамки Mobile Legends (MLBB) с живыми частицами и кристаллами.
-- 3D Сферы Додзюцу (Священные Глаза) со слежением за курсором мыши в реальном времени.
-- 30 каноничных техник шиноби, озвучка и ИИ-судейство.
-
-Приятной игры и эпичных сражений!
-========================================================================
-`;
-fs.writeFileSync(path.join(portableDir, 'Инструкция_для_друзей.txt'), readmeText, 'utf8');
-
-console.log('=== [5/5] Creating ZIP archive for friends on Desktop ===');
-if (fs.existsSync(zipPath)) {
-  fs.unlinkSync(zipPath);
+function archive(portable, destination) {
+  const tar = path.join(process.env.SystemRoot, 'System32', 'tar.exe');
+  execFileSync(tar, ['-a', '-cf', destination, '-C', portable, '.'], { stdio: 'inherit' });
 }
 
-const psZipCommand = `powershell -NoProfile -Command "Compress-Archive -Path '${portableDir}\\*' -DestinationPath '${zipPath}' -Force"`;
-execSync(psZipCommand, { stdio: 'inherit' });
-
-// Copy directly to Desktop
-if (fs.existsSync(desktopZip)) {
-  fs.unlinkSync(desktopZip);
+async function main() {
+  if (process.platform !== 'win32') throw new Error('Для этой сборки требуется Windows 10/11.');
+  const { DEFAULT_PATCH_HISTORY } = await import('../client/src/data/gamePatchHistory.js');
+  const { OFFICIAL_ONLINE_SERVER } = await import('../client/src/utils/config.js');
+  const { version, highlights, title } = DEFAULT_PATCH_HISTORY[0];
+  const backend = process.env.VITE_BACKEND_URL || OFFICIAL_ONLINE_SERVER;
+  const target = new URL(backend);
+  if (target.username || target.password || !['http:', 'https:'].includes(target.protocol)) {
+    throw new Error('Недопустимый URL сервера.');
+  }
+  const release = path.join(root, 'release');
+  fs.mkdirSync(release, { recursive: true });
+  const zip = path.join(release, 'Naruto_RPG_Windows.zip');
+  const work = fs.mkdtempSync(path.join(release, 'build-'));
+  const portable = path.join(work, 'Naruto_RPG_Windows');
+  const builtZip = path.join(work, 'Naruto_RPG_Windows.zip');
+  try {
+    console.log('Сборка клиента Windows', version, target.origin);
+    const dist = path.join(work, 'dist');
+    execFileSync(process.execPath, [path.join(client, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', dist], {
+      cwd: client, stdio: 'inherit', env: { ...process.env, VITE_BACKEND_URL: backend }
+    });
+    buildApp(portable, dist, version, signingKey(release));
+    archive(portable, builtZip);
+    const sizeBytes = fs.statSync(builtZip).size;
+    fs.writeFileSync(builtZip + '.json', JSON.stringify({
+      version, sizeBytes, versionName: title, changelog: highlights
+    }, null, 2));
+    // Never remove existing user directories in release/. Keep old ZIPs for recovery.
+    const backup = path.join(release, 'previous-' + Date.now());
+    if (fs.existsSync(zip)) {
+      fs.mkdirSync(backup);
+      fs.copyFileSync(zip, path.join(backup, path.basename(zip)));
+      if (fs.existsSync(zip + '.json')) fs.copyFileSync(zip + '.json', path.join(backup, path.basename(zip) + '.json'));
+    }
+    fs.renameSync(builtZip, zip);
+    fs.renameSync(builtZip + '.json', zip + '.json');
+    console.log('Готово:', zip, (sizeBytes / 1048576).toFixed(1), 'МБ');
+  } finally { fs.rmSync(work, { force: true, recursive: true, maxRetries: 4 }); }
 }
-fs.copyFileSync(zipPath, desktopZip);
 
-const stats = fs.statSync(desktopZip);
-console.log('========================================================================');
-console.log('SUCCESS! Updated portable game package assembled on Desktop:');
-console.log('Path:', desktopZip);
-console.log('Size:', (stats.size / (1024 * 1024)).toFixed(2), 'MB');
-console.log('========================================================================');
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { archive, buildApp, signingKey };

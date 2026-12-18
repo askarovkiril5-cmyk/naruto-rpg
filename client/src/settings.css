@@ -1,0 +1,145 @@
+/* Settings use the native modal layer so focus stays in the open panel. */
+dialog.prefs {
+  --line: #b6d3ee20;
+  --gold: #ffd597;
+  --quiet: #aabacc;
+  margin: auto;
+  width: min(858px, 96vw);
+  height: min(810px, 92dvh);
+  max-height: 100dvh;
+  max-width: 100vw;
+  padding: 0;
+  border-radius: 20px;
+  border: 1px solid #c7aa7b66;
+  background: linear-gradient(128deg,#132337,#0c1623 55%,#0a131e);
+  box-shadow: 0 32px 100px #000b, inset 0 1px #ffffff18;
+  color: #edf3fb;
+  color-scheme: dark;
+  font: 14px/1.45 "Segoe UI",system-ui,sans-serif;
+  overflow:hidden;
+}
+.prefs[open] { display:grid; grid-template-rows:auto auto minmax(0,1fr) auto; }
+.prefs::backdrop { background:#020710c4; backdrop-filter:blur(8px); }
+.prefs button { cursor:pointer; }
+.prefs button:disabled { cursor:default; }
+.prefs :is(button,input,a):focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
+.prefs-head,.prefs-footer,.prefs-nav,.prefs-nav button,.prefs-head button,.prefs-head span,
+.prefs-footer button,.prefs-screen,.prefs-slider span,.prefs-track,.prefs-track button {
+  display:flex;align-items:center;
+}
+.prefs-head {
+  padding:17px 24px; gap:13px; border-bottom:1px solid #f5c88938;
+  background:linear-gradient(90deg,#091724 6%,#0c1a29ac 44%,#07152621),url('/moon-village.jpg') right 27%/cover;
+}
+.prefs-head h2 { font:bold 27px/1.2 Georgia,serif; color:#fff2d9; }
+.prefs-head span,.prefs-head button { justify-content:center;width:38px;height:38px;border-radius:10px; }
+.prefs-head span { color:var(--gold);background:#e4ab5512;border:1px solid #ffc67b55; }
+.prefs-head button { margin-left:auto;color:white;background:#06101ed9;border:1px solid #ffffff38; }
+.prefs-head button:hover { background:#712a27; }
+.prefs-nav { padding:0 20px;background:#08121dc7;border-bottom:1px solid var(--line); }
+.prefs-nav button {
+  position:relative;flex:1; justify-content:center; gap:8px; min-height:53px;
+  color:var(--quiet);font-weight:600; border-bottom:2px solid transparent;
+}
+.prefs-nav button:hover { color:white; background:#ffffff07; }
+.prefs-nav [aria-pressed=true] {
+  color:var(--gold);border-color:#e6af69;background:linear-gradient(transparent,#efb25719);
+}
+.prefs-nav [aria-pressed=true]::after {
+  content:"";position:absolute;bottom:-4px;width:6px;height:6px;transform:rotate(45deg);background:#ffe2a6;
+}
+.prefs-scroll {
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#50637a transparent;
+  padding:22px 24px;scroll-padding:16px;
+}
+.prefs-page { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+.prefs-page :is(div,span,button) { min-width:0; }
+.prefs-page :is(p,span,strong) { overflow-wrap:anywhere; }
+.prefs-page .text-zinc-400 { color:var(--quiet); }
+.prefs-page :is(.text-\[10px\],.text-\[11px\]) { font-size:12px;line-height:1.45; }
+.prefs-page .text-xs { font-size:13px; }
+.prefs-page input[type=text] { background:#07101bc9;min-height:40px; }
+.prefs-page input[type=color] { width:42px;height:38px; }
+.prefs-page input[type=color]::-webkit-color-swatch { border:1px solid #ffffff40;border-radius:7px; }
+.prefs-overview { display:grid;grid-template-columns:1.35fr 1fr;gap:22px; }
+.prefs-scene,.prefs-track,.prefs-scenes button {
+  position:relative;isolation:isolate;overflow:hidden;
+  border-radius:13px;border:1px solid #b8cee336;
+  background:linear-gradient(120deg,#102034,#345675);
+}
+.prefs-scene { display:flex;align-items:end;min-height:194px;padding:14px; }
+.prefs-scene img,.prefs-shade,.prefs-scenes img,.prefs-scenes button::before {
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;
+}
+.prefs-shade { background:black;z-index:-1; }
+.prefs-sample,.prefs-chat { border:1px solid #ffffff2c; padding:11px 15px; border-radius:10px; }
+.prefs-sample { text-shadow:0 1px 4px black; }
+.prefs :is(.prefs-sample,.prefs-track) small { display:block;color:var(--gold);font-weight:600;letter-spacing:.08em;font-size:10px;text-transform:uppercase; }
+.prefs :is(.prefs-sample,.prefs-track) strong { display:block;font: bold 19px/1.3 Georgia,serif;margin-top:3px; }
+.prefs-adjust {display:grid;align-content:center;gap:13px;}
+.prefs-slider { display:block;font-size:13px;font-weight:600; }
+.prefs-slider span { gap:8px; }
+.prefs-slider svg,.prefs-heading svg {color:var(--gold);}
+.prefs-slider output {margin-left:auto;color:var(--gold);font-variant-numeric:tabular-nums;}
+.prefs input[type=range] {cursor:pointer;accent-color:#f3bf75;height:22px;}
+.prefs-slider input[type=range] {
+  display:block;width:100%;appearance:none;margin-top:4px;
+  background:linear-gradient(90deg,#e39a51,#ffcf83 var(--fill),#344256 var(--fill)) center/100% 5px no-repeat;
+}
+.prefs-slider input::-webkit-slider-thumb {
+  appearance:none;width:14px;height:14px;border-radius:50%;background:#ffe4b3;
+  border:2px solid #c98f4d;box-shadow:0 0 0 3px #d8a45e25;
+}
+.prefs-screen { justify-content:center;gap:9px;min-height:39px;background:#223348;border:1px solid #a5c3e030;border-radius:9px;font-weight:600;font-size:13px; }
+.prefs-screen:hover {background:#30415a;}
+.prefs-heading {display:flex;align-items:center;gap:12px;font: bold 19px Georgia,serif;color:#ffebcb;margin-bottom:13px;}
+.prefs-heading::after {content:"";height:1px;flex:1;background:linear-gradient(90deg,#ceab7155,transparent);}
+.prefs-scenes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.prefs-scenes button {aspect-ratio:2.22;display:flex;align-items:end;text-align:left;padding:10px 12px;}
+.prefs-scenes img {transition:transform .25s;}
+.prefs-scenes button:hover img {transform:scale(1.05);}
+.prefs-scenes button::before {content:"";z-index:-1;background:linear-gradient(transparent 15%,#02050bef);}
+.prefs-scenes span {color:white;font-size:13px;font-weight:600;text-shadow:0 1px 4px #000;}
+.prefs-scenes [aria-pressed=true] {border-color:#ffd196;box-shadow:0 0 0 1px #ffd196;}
+.prefs-scenes i {position:absolute;top:8px;right:8px;border-radius:50%;background:var(--gold);color:#291607;padding:4px;}
+.prefs-box {padding:18px;border:1px solid var(--line);border-radius:14px;background:#142336b0;}
+.prefs-mix>div,.prefs-voice {background:#07101a70;padding:13px;border-radius:11px;border:1px solid var(--line);}
+.prefs-mix>div>div,.prefs-voice h4 {flex-wrap:wrap;gap:5px;}
+.prefs-track {gap:16px;padding:22px;background:linear-gradient(90deg,#081423f7,#13213c88),url('/moon-village.jpg') right 35%/cover;}
+.prefs-track>svg {color:var(--gold);}
+.prefs-track button {flex:none;justify-content:center;margin-left:auto;border-radius:50%;background:var(--gold);color:#172136;width:44px;height:44px;}
+.prefs-chat {display:grid;gap:11px;width:100%;padding:20px;}
+.prefs-chat p {padding:10px 14px;max-width:85%;justify-self:start;border-radius:12px 12px 12px 2px;}
+.prefs-chat p:first-child {justify-self:center;border-radius:10px;}
+.prefs-chat p:last-child {justify-self:end;border-radius:12px 12px 2px;}
+.prefs-address {max-width:100%;overflow-wrap:anywhere;}
+.prefs-footer { padding:14px 24px;justify-content:space-between;border-top:1px solid var(--line);background:#08121dfa;gap:12px; }
+.prefs-footer button {gap:8px;color:var(--quiet);font-size:13px;font-weight:600;min-height:41px;}
+.prefs-footer button:hover {color:white;}
+.prefs-footer button.prefs-save {padding:0 24px;color:#30200b;background:linear-gradient(#ffdf9e,#e9ac5c);border:1px solid #ffe1a5;border-radius:9px;font-weight:700;}
+.prefs-save:hover {filter:brightness(1.08);}
+@media(max-width:700px){
+  dialog.prefs {width:100vw;height:100dvh;border-radius:0;border:0;}
+  .prefs-head {padding:10px 14px;}
+  .prefs-head h2 {font-size:22px;}
+  .prefs-nav {padding:0;}
+  .prefs-nav button {flex-direction:column;gap:3px;font-size:clamp(10px,2.7vw,12px);min-height:55px;}
+  .prefs-nav button:first-child {flex:1.45;}
+  .prefs-scroll {padding:15px 13px;}
+  .prefs-overview {grid-template-columns:1fr;gap:13px;}
+  .prefs-scene {min-height:150px;}
+  .prefs-adjust {gap:7px;}
+  .prefs-scenes {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+  .prefs-scenes button {aspect-ratio:1.65;padding:7px;}
+  .prefs-scenes span {font-size:12px;}
+  .prefs-box,.prefs-chat {padding:10px;}
+  .prefs-footer {padding:10px 12px max(10px,env(safe-area-inset-bottom));gap:8px;}
+  .prefs-footer button {font-size:12px;gap:5px;}
+  .prefs-footer button.prefs-save {padding:0 12px;}
+}
+@media(max-height:480px){
+  dialog.prefs {height:100dvh;}
+  .prefs-head,.prefs-footer {padding-block:4px;}
+  .prefs-nav button {min-height:38px;flex-direction:row;}
+  .prefs-nav svg {display:none;}
+}

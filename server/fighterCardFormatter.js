@@ -7,7 +7,7 @@
  * Таблица «Техники | Ранг | Расход | Эффект» (техники глаз, клана и хвостатого)
  */
 
-function formatCanonicalMarkdownCard(player, teamColor = 'red') {
+function formatCanonicalMarkdownCard(player, teamColor = 'red', gameVersion = '0.3.3') {
   const p = player || {};
   const c = p.character || {};
   const icon = teamColor === 'blue' ? '🔵' : '🔴';
@@ -22,8 +22,9 @@ function formatCanonicalMarkdownCard(player, teamColor = 'red') {
 
   // Стихии
   const elements = (c.elements && c.elements.length > 0) ? c.elements : ['Огонь'];
-  const nativeEl = elements[0];
-  const elementsStr = elements.map(el => el === nativeEl ? `${el} (родная: −20% расхода, +25% силы)` : el).join(', ');
+  const elementsStr = elements.join(', ') + ' (−20% расхода, +25% силы)';
+  const speed = c.speed ?? c.baseSpeed ?? 24;
+  const movement = gameVersion === '0.3.3' ? ` (бег ${speed} м / шаг+удар ${speed / 2} м)` : '';
 
   // Хвостатый
   const bijuStr = c.bijuu ? `${c.bijuu.name} (+${c.bijuu.chakraBonus?.toLocaleString()} к чакре)` : 'Отсутствует';
@@ -35,8 +36,8 @@ function formatCanonicalMarkdownCard(player, teamColor = 'red') {
   let rows = [
     `| **Клан** | ${clanTitle} |`,
     `| **Макс. чакра** | ${(c.maxChakra || c.chakra || 100000).toLocaleString('ru-RU')} ед. |`,
-    `| **Восстановление/раунд** | +${(c.chakraRegen || 5000).toLocaleString('ru-RU')} ед./ход |`,
-    `| **Физическая скорость** | ${c.baseSpeed || c.speed || 24} м/с |`,
+    `| **Восстановление/раунд** | +${(c.chakraRegen ?? 5000).toLocaleString('ru-RU')} ед./ход |`,
+    `| **Физическая скорость** | ${speed} м/с${movement} |`,
     `| **Реакция** | ${c.baseReaction || c.reaction || 160} мс |`,
     `| **Стихии** | ${elementsStr} |`,
     `| **Хвостатый** | ${bijuStr} |`,

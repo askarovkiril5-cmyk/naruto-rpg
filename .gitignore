@@ -35,3 +35,5 @@ backup/
 scripts/*.exe
 scratch/
 server/test_sandbox_data/
+
+.agents/mcp_config.json

@@ -3,10 +3,11 @@
  * Надежное постоянное хранилище для Naruto RPG.
  * - История сражений и летописи
  * - Профили шиноби с раздельным PvP и ИИ рейтингом
- * - Уровень 1-100 растет строго от побед в PvP над реальными игроками
+ * - Уровень 1-100 с отдельным рейтингом PvP
  * - Система друзей, Зал Славы (Таблица лидеров) и личные сообщения
  */
 
+const progression = require('./progression');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -38,7 +39,10 @@ function hashPassword(password, salt) {
 function verifyPassword(password, storedHash, salt) {
   if (!password || !storedHash || !salt) return false;
   const { hash } = hashPassword(password, salt);
-  return hash === storedHash;
+  const a = Buffer.from(hash, 'hex');
+  const b = Buffer.from(String(storedHash), 'hex');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 function isDeveloper(email) {
@@ -80,6 +84,15 @@ function readJsonFile(filePath, defaultValue = []) {
         console.error(`[StorageManager] Резервная копия ${backupPath} также повреждена:`, bakErr.message);
       }
     }
+
+    // Сохраняем повреждённый файл как .corrupt, чтобы не потерять данные при следующей записи
+    try {
+      const corruptPath = `${filePath}.corrupt.${Date.now()}`;
+      if (fs.existsSync(filePath)) {
+        fs.copyFileSync(filePath, corruptPath);
+        console.warn(`[StorageManager] Повреждённый файл сохранён в: ${corruptPath}`);
+      }
+    } catch (_) {}
   }
   return defaultValue;
 }
@@ -92,7 +105,7 @@ function writeJsonFile(filePath, data) {
     } catch (_) {}
   }
 
-  const tempPath = `${filePath}.tmp`;
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
   const backupPath = `${filePath}.bak`;
 
   try {
@@ -107,12 +120,13 @@ function writeJsonFile(filePath, data) {
       fs.closeSync(fd);
     }
 
-    // 2. Ротация резервной копии: сохраняем .bak копию перед перезаписью основного файла
+    // 2. Ротация резервной копии: сохраняем .bak копию ТОЛЬКО если текущий файл содержит валидный JSON
     if (fs.existsSync(filePath)) {
       try {
+        JSON.parse(fs.readFileSync(filePath, 'utf-8'));
         fs.copyFileSync(filePath, backupPath);
       } catch (bakErr) {
-        console.warn(`[StorageManager] Предупреждение при создании резервной копии ${backupPath}:`, bakErr.message);
+        console.warn(`[StorageManager] Пропуск ротации .bak (текущий файл невалиден или заблокирован):`, bakErr.message);
       }
     }
 
@@ -167,15 +181,21 @@ function saveBattleRecord(record) {
     players: (record.players || []).map(p => ({
       name: p.name,
       team: p.team,
-      clan: p.character?.clan,
-      eye: p.character?.eye?.name,
-      chakraSpent: p.character?.totalChakraSpent || 0,
-      wounds: p.character?.wounds
+      clan: p.clan || p.character?.clan,
+      eye: p.eye || p.character?.eye?.name,
+      chakraSpent: p.chakraSpent ?? p.character?.totalChakraSpent ?? 0,
+      dead:!!p.dead,
+      wounds: p.wounds || p.character?.wounds
     })),
-    chronicle: record.chronicle || []
+    chronicle: record.chronicle || record.history || []
   };
 
-  battles.unshift(entry);
+  const existingIdx = battles.findIndex(b => b.id === entry.id);
+  if (existingIdx >= 0) {
+    battles[existingIdx] = entry;
+  } else {
+    battles.unshift(entry);
+  }
   if (battles.length > 500) battles.length = 500;
   writeJsonFile(BATTLES_FILE, battles);
   return entry;
@@ -299,6 +319,7 @@ function getUserProfile(identifier) {
 
   // Миграция старых данных и инициализация боевых достижений
   const pvpStats = {
+    draws: raw.stats?.pvp?.draws || 0,
     battlesPlayed: raw.stats?.pvp?.battlesPlayed ?? (raw.battlesPlayed || 0),
     battlesWon: raw.stats?.pvp?.battlesWon ?? (raw.battlesWon || 0),
     battlesLost: raw.stats?.pvp?.battlesLost ?? Math.max(0, (raw.battlesPlayed || 0) - (raw.battlesWon || 0)),
@@ -330,7 +351,7 @@ function getUserProfile(identifier) {
     userTotalXp = Math.max(0, Number(userTotalXp) || 0);
   }
 
-  const progression = calculateShinobiLevelFromXp(userTotalXp);
+  const levelInfo = calculateShinobiLevelFromXp(userTotalXp);
 
   const isDev = isDeveloper(raw.email);
   const result = {
@@ -341,6 +362,8 @@ function getUserProfile(identifier) {
     avatar: raw.avatar || '🍥',
     frameId: raw.frameId || (isDev ? 'frame_creator_genesis' : 'frame_academy'),
     isDeveloper: isDev,
+    mmr: raw.mmr ?? 1000,
+    aiXpToday: progression.calendar(raw.rewardDay,Date.now()).aiXp,
     totalXp: userTotalXp,
     stats: {
       pvp: pvpStats,
@@ -352,9 +375,10 @@ function getUserProfile(identifier) {
     activeTitleId: raw.activeTitleId || null,
     selectedJutsuIds: Array.isArray(raw.selectedJutsuIds) ? raw.selectedJutsuIds : [],
     customNinja: raw.customNinja || null,
-    ...progression,
+    ...levelInfo,
     unlockedTopModels: Boolean(raw.googleConnected || raw.email)
   };
+  delete result.sessionToken;
   delete result.passwordHash;
   delete result.passwordSalt;
   return result;
@@ -363,7 +387,7 @@ function getUserProfile(identifier) {
 /**
  * Сохранить / обновить данные пользователя (почта — главный ключ аккаунта!)
  */
-function saveUser(userData) {
+function saveUser(userData, reward=null) {
   if (!userData) return null;
   const emailKey = userData.email ? String(userData.email).trim().toLowerCase() : null;
   const nameKey = userData.name ? String(userData.name).trim().toLowerCase() : null;
@@ -392,6 +416,7 @@ function saveUser(userData) {
     : (incomingPvp.fastestWinRounds || currentPvp.fastestWinRounds || null);
 
   const mergedPvp = {
+    draws: Math.max(currentPvp.draws || 0,incomingPvp.draws || 0),
     battlesPlayed: Math.max(Number(incomingPvp.battlesPlayed) || 0, Number(currentPvp.battlesPlayed) || 0),
     battlesWon: Math.max(Number(incomingPvp.battlesWon) || 0, Number(currentPvp.battlesWon) || 0),
     battlesLost: Math.max(Number(incomingPvp.battlesLost) || 0, Number(currentPvp.battlesLost) || 0),
@@ -399,7 +424,7 @@ function saveUser(userData) {
     fastestWinRounds: mergedFastestRounds,
     flawlessWins: Math.max(Number(incomingPvp.flawlessWins) || 0, Number(currentPvp.flawlessWins) || 0),
     clutchWins: Math.max(Number(incomingPvp.clutchWins) || 0, Number(currentPvp.clutchWins) || 0),
-    currentWinStreak: Number(incomingPvp.currentWinStreak ?? currentPvp.currentWinStreak) || 0,
+    currentWinStreak: Number(reward ? incomingPvp.currentWinStreak : currentPvp.currentWinStreak ?? incomingPvp.currentWinStreak) || 0,
     maxWinStreak: Math.max(Number(incomingPvp.maxWinStreak) || 0, Number(currentPvp.maxWinStreak) || 0),
     dojutsuUsed: Math.max(Number(incomingPvp.dojutsuUsed) || 0, Number(currentPvp.dojutsuUsed) || 0),
     kyuubiWins: Math.max(Number(incomingPvp.kyuubiWins) || 0, Number(currentPvp.kyuubiWins) || 0)
@@ -411,6 +436,7 @@ function saveUser(userData) {
   const incomingAi = userData.stats?.ai || {};
   const currentAi = current.stats?.ai || { battlesPlayed: 0, battlesWon: 0, battlesLost: 0, winrate: 0 };
   const mergedAi = {
+    draws: Math.max(currentAi.draws || 0,incomingAi.draws || 0),
     battlesPlayed: Math.max(Number(incomingAi.battlesPlayed) || 0, Number(currentAi.battlesPlayed) || 0),
     battlesWon: Math.max(Number(incomingAi.battlesWon) || 0, Number(currentAi.battlesWon) || 0),
     battlesLost: Math.max(Number(incomingAi.battlesLost) || 0, Number(currentAi.battlesLost) || 0),
@@ -422,7 +448,7 @@ function saveUser(userData) {
 
   // Мерджим общий опыт (XP)
   const incomingXp = Number(userData.totalXp);
-  const currentXp = Number(current.totalXp);
+  const currentXp = Number(current.totalXp ?? ((currentPvp.battlesWon || 0)*500 + (currentPvp.battlesLost || 0)*200));
   const mergedTotalXp = !isNaN(incomingXp) && incomingXp > 0
     ? Math.max(incomingXp, !isNaN(currentXp) ? currentXp : 0)
     : (!isNaN(currentXp) ? currentXp : 0);
@@ -448,12 +474,15 @@ function saveUser(userData) {
     ...userData,
     identifier: key,
     email: resolvedEmail,
-    name: userData.name || current.name || 'Кирилл',
+    name: userData.name ? String(userData.name).trim() : (current.name || 'Шиноби'),
     passwordHash: current.passwordHash,
     passwordSalt: current.passwordSalt,
     avatar: userData.avatar !== undefined ? userData.avatar : (current.avatar || '🍥'),
     frameId: userData.frameId !== undefined ? userData.frameId : (current.frameId || (isDevUser ? 'frame_creator_genesis' : 'frame_academy')),
     googleConnected: Boolean(resolvedEmail || current.googleConnected),
+    clanMilestone: Math.max(current.clanMilestone || 0,reward?.clanMilestone || 0),
+    mmr: reward?.mmr ?? current.mmr ?? 1000,
+    rewardDay: reward?.daily ?? current.rewardDay,
     totalXp: mergedTotalXp,
     stats: {
       pvp: mergedPvp,
@@ -498,7 +527,7 @@ function isNicknameTaken(nickname, excludeEmail = null) {
 /**
  * Смена и персональное закрепление никнейма за аккаунтом шиноби
  */
-function changePlayerName({ email, newName }) {
+function changePlayerName({ email, newName, sessionToken }) {
   if (!email || !String(email).includes('@')) {
     return { error: 'Пожалуйста, войдите в аккаунт, чтобы изменить никнейм!' };
   }
@@ -521,6 +550,9 @@ function changePlayerName({ email, newName }) {
   let user = users[cleanEmail];
   if (!user) {
     return { error: 'Аккаунт не найден на сервере.' };
+  }
+  if (user.passwordHash && (!sessionToken || !user.sessionToken || user.sessionToken !== sessionToken)) {
+    return { error: 'Сессия истекла или недействительна. Войдите в аккаунт заново.' };
   }
 
   user.name = cleanName;
@@ -585,7 +617,7 @@ function registerUser({ email, password, confirmPassword, name, avatar, frameId 
   const updated = {
     ...baseData,
     email: cleanEmail,
-    name: name || baseData.name || 'Шиноби',
+    name: cleanName || baseData.name || 'Шиноби',
     passwordHash: hash,
     passwordSalt: salt,
     avatar: avatar || baseData.avatar || '🍥',
@@ -645,17 +677,13 @@ function loginUser({ email, password }) {
     return { error: 'Аккаунт с такой почтой не найден в летописях Конохи! Пожалуйста, зарегистрируйтесь.' };
   }
 
-  // Если у ранее созданного аккаунта еще не было пароля, задаем этот пароль в качестве основного
   if (!user.passwordHash || !user.passwordSalt) {
-    const { hash, salt } = hashPassword(password);
-    user.passwordHash = hash;
-    user.passwordSalt = salt;
-    user.updatedAt = new Date().toISOString();
-  } else {
-    const isValid = verifyPassword(password, user.passwordHash, user.passwordSalt);
-    if (!isValid) {
-      return { error: 'Неверный пароль от аккаунта! Проверьте введённые данные.' };
-    }
+    return { error: 'Для этого аккаунта не установлен пароль. Пожалуйста, завершите регистрацию с паролем для защиты профиля.' };
+  }
+
+  const isValid = verifyPassword(password, user.passwordHash, user.passwordSalt);
+  if (!isValid) {
+    return { error: 'Неверный пароль от аккаунта! Проверьте введённые данные.' };
   }
 
   const sessionToken = crypto.randomBytes(32).toString('hex');
@@ -711,6 +739,18 @@ function verifySession({ email, sessionToken }) {
 /**
  * Сохранение персональных настроек оформления (тема, обои, громкость) на сервере
  */
+function verifyWriteAccess(identifier, sessionToken) {
+  if (!identifier) return true;
+  const cleanKey = String(identifier).trim().toLowerCase();
+  const users = readJsonFile(USERS_FILE, {});
+  const user = users[cleanKey];
+  if (!user) return true;
+  if (user.passwordHash) {
+    return Boolean(sessionToken && user.sessionToken && user.sessionToken === sessionToken);
+  }
+  return true;
+}
+
 function saveThemeSettings({ email, sessionToken, themeSettings }) {
   if (!email) return { success: false, error: 'Почта не указана' };
   const cleanEmail = String(email).trim().toLowerCase();
@@ -718,6 +758,9 @@ function saveThemeSettings({ email, sessionToken, themeSettings }) {
   const user = users[cleanEmail];
   if (!user) return { success: false, error: 'Пользователь не найден' };
 
+  if (user.passwordHash && (!sessionToken || !user.sessionToken || user.sessionToken !== sessionToken)) {
+    return { success: false, error: 'Неверная или отсутствующая сессия' };
+  }
   if (sessionToken && user.sessionToken && user.sessionToken !== sessionToken) {
     return { success: false, error: 'Неверная сессия' };
   }
@@ -739,10 +782,10 @@ function saveSystemAnnouncement({ title, category, content, senderName, senderEm
   if (!isDeveloper(senderEmail)) {
     return { error: 'Доступ запрещён: только Создатель игры (Кирилл) имеет право отправлять системные оповещения!' };
   }
-  if (!title || !title.trim()) {
+  if (typeof title !== 'string' || !title.trim() || title.length > 200) {
     return { error: 'Укажите тему оповещения!' };
   }
-  if (!content || !content.trim()) {
+  if (typeof content !== 'string' || !content.trim() || content.length > 12000) {
     return { error: 'Текст оповещения не может быть пустым!' };
   }
 
@@ -754,7 +797,7 @@ function saveSystemAnnouncement({ title, category, content, senderName, senderEm
   const recentDuplicate = announcements.find(a => 
     a && 
     (a.title === `👑 Оповещение Создателя: ${trimmedTitle}` || a.title === trimmedTitle) && 
-    a.content === trimmedContent && 
+    a.content === trimmedContent && a.updateData?.version === updateData?.version &&
     (Date.now() - (a.timestamp || 0) < 5000)
   );
   if (recentDuplicate) {
@@ -766,8 +809,8 @@ function saveSystemAnnouncement({ title, category, content, senderName, senderEm
     timestamp: Date.now(),
     date: 'Сегодня',
     title: `👑 Оповещение Создателя: ${trimmedTitle}`,
-    category: category || (hasUpdate ? 'village' : 'system'), // 'village' | 'hokage' | 'battle'
-    sender: senderName || '👑 Создатель игры (Кирилл)',
+    category: ['village','hokage','battle','system'].includes(category) ? category : 'system', // 'village' | 'hokage' | 'battle'
+    sender: 'Создатель игры (Кирилл)',
     senderEmail: DEVELOPER_EMAIL,
     content: trimmedContent,
     isCreatorAnnouncement: true,
@@ -783,122 +826,78 @@ function saveSystemAnnouncement({ title, category, content, senderName, senderEm
   return { success: true, announcement: entry };
 }
 
-function getSystemAnnouncements(limit = 30) {
+function getSystemAnnouncements(limit = 100) {
   const announcements = readJsonFile(ANNOUNCEMENTS_FILE, []);
   return announcements.slice(0, limit);
 }
 
-/**
- * Начисление результата битвы и опыта (XP):
- * - PvP победа: 450 XP (+ раунд-бонус)
- * - PvP поражение: 180 XP (+ раунд-бонус)
- * - Тренировка с ИИ: 150 / 60 XP
- * - Бонус за привязанную почту: +25% XP
- */
-function awardBattleResult(identifier, {
-  isPvp = true, 
-  isWinner = false, 
-  rounds = 1, 
-  opponentName = '',
-  wounds = 'Без повреждений',
-  usedDojutsu = false,
-  usedKyuubi = false
-}) {
-  const profile = getUserProfile(identifier);
-  if (!profile) return null;
-
-  const oldLevel = profile.level;
-  const oldRankTitle = profile.rank?.title;
-
-  let updatedStats = { ...profile.stats };
-  let xpGain = 0;
-
-  if (isPvp) {
-    const pvp = { ...(updatedStats.pvp || { battlesPlayed: 0, battlesWon: 0, battlesLost: 0, winrate: 0 }) };
-    pvp.battlesPlayed += 1;
-    if (isWinner) {
-      pvp.battlesWon += 1;
-      xpGain = 450 + Math.min(10, rounds) * 40;
-
-      // 1. Серия побед (Win Streak)
-      pvp.currentWinStreak = (pvp.currentWinStreak || 0) + 1;
-      if (pvp.currentWinStreak > (pvp.maxWinStreak || 0)) {
-        pvp.maxWinStreak = pvp.currentWinStreak;
-      }
-
-      // 2. Блиц-победа по раундам
-      if (!pvp.fastestWinRounds || rounds < pvp.fastestWinRounds) {
-        pvp.fastestWinRounds = rounds;
-      }
-
-      // 3. Ранения (Flawless без единого ранения vs Clutch на волоске)
-      const woundStr = String(wounds || '').toLowerCase();
-      if (!wounds || woundStr.includes('без повреждений') || woundStr.includes('нет ранений') || woundStr.includes('не поврежден')) {
-        pvp.flawlessWins = (pvp.flawlessWins || 0) + 1;
-      }
-      if (woundStr.includes('тяжел') || woundStr.includes('критическ') || woundStr.includes('смертел') || woundStr.includes('на грани')) {
-        pvp.clutchWins = (pvp.clutchWins || 0) + 1;
-      }
-
-      // 4. Покров Кьюби
-      if (usedKyuubi) {
-        pvp.kyuubiWins = (pvp.kyuubiWins || 0) + 1;
-      }
-    } else {
-      pvp.battlesLost += 1;
-      pvp.currentWinStreak = 0; // Сброс серии при поражении
-      xpGain = 180 + Math.min(10, rounds) * 25;
-    }
-
-    // 5. Использование Додзюцу / Гендзюцу
-    if (usedDojutsu) {
-      pvp.dojutsuUsed = (pvp.dojutsuUsed || 0) + 1;
-    }
-
-    // Бонус +25% к XP за привязку облачного аккаунта (почты) действует в PvP
-    if (profile.email || profile.googleConnected) {
-      xpGain = Math.round(xpGain * 1.25);
-    }
-    pvp.winrate = Math.round((pvp.battlesWon / pvp.battlesPlayed) * 100);
-    updatedStats.pvp = pvp;
-  } else {
-    // Тренировка с ИИ (полигон): за спарринги с ботами опыт (XP) НЕ начисляется!
-    const ai = { ...(updatedStats.ai || { battlesPlayed: 0, battlesWon: 0, battlesLost: 0, winrate: 0 }) };
-    ai.battlesPlayed += 1;
-    if (isWinner) {
-      ai.battlesWon += 1;
-    } else {
-      ai.battlesLost += 1;
-    }
-    ai.winrate = Math.round((ai.battlesWon / ai.battlesPlayed) * 100);
-    updatedStats.ai = ai;
-    xpGain = 0; // Строго 0 XP за ИИ
+function awardBattleResult(identifier, options={}) {
+  const {isPvp=true,isWinner=false,isDraw=false,rounds=1,wounds='',usedDojutsu=false,usedKyuubi=false}=options;
+  const profile=options.profile || getUserProfile(identifier);
+  if(!profile)return null;
+  const wound=String(wounds).trim().toLowerCase().replaceAll('ё','е');
+  const flawless=isWinner && /^(?:без повреждений|без ранений(?: \(идеальная форма\))?|нет ранений|не поврежден|нет|в строю|в идеальной (?:боевой )?форме|здоров)$/.test(wound);
+  const clutch=isWinner && !flawless && /тяжел|критическ|смертел|на грани/.test(wound);
+  const reward=progression.award(profile,{...options,isPvp,isWinner,isDraw,rounds,flawless,clutch});
+  const group=isPvp?'pvp':'ai';
+  const stats={...profile.stats[group]};
+  stats.battlesPlayed++;
+  if(isDraw)stats.draws=(stats.draws||0)+1;
+  else if(isWinner)stats.battlesWon++;
+  else stats.battlesLost++;
+  stats.winrate=Math.round(100*stats.battlesWon/stats.battlesPlayed);
+  if(isPvp){
+    if(isWinner && reward.factor){
+      stats.currentWinStreak++;
+      stats.maxWinStreak=Math.max(stats.maxWinStreak,stats.currentWinStreak);
+      stats.fastestWinRounds=Math.min(stats.fastestWinRounds || Infinity,rounds);
+      if(flawless)stats.flawlessWins++;
+      if(clutch)stats.clutchWins++;
+      if(usedKyuubi)stats.kyuubiWins++;
+    } else if(!isWinner)stats.currentWinStreak=0;
+    if(usedDojutsu)stats.dojutsuUsed++;
   }
+  const updated=saveUser({...profile,totalXp:profile.totalXp+reward.xpGain,
+    stats:{...profile.stats,[group]:stats}},reward);
+  return {profile:updated,isPvp,isWinner,isDraw,rounds,flawless,usedDojutsu,opponentName:options.opponentName,
+    xpGain:reward.xpGain,parts:reward.parts,mmrDelta:reward.delta,mmr:reward.mmr,factor:reward.factor,
+    totalXp:updated.totalXp,leveledUp:updated.level>profile.level,rankPromoted:updated.rank.title!==profile.rank.title,
+    oldLevel:profile.level,newLevel:updated.level,newRank:updated.rank};
+}
 
-  const currentTotalXp = Number(profile.totalXp) || 0;
-  const newTotalXp = currentTotalXp + xpGain;
-
-  const updatedProfile = saveUser({
-    ...profile,
-    totalXp: newTotalXp,
-    stats: updatedStats
-  });
-
-  const leveledUp = isPvp && updatedProfile.level > oldLevel;
-  const rankPromoted = isPvp && updatedProfile.rank?.title !== oldRankTitle;
-
-  return {
-    profile: updatedProfile,
-    isPvp,
-    isWinner,
-    xpGain,
-    totalXp: newTotalXp,
-    leveledUp,
-    rankPromoted,
-    oldLevel,
-    newLevel: updatedProfile.level,
-    newRank: updatedProfile.rank
-  };
+function settleBattle(players,mode,winner,rounds,now=Date.now()){
+  const clans=getAllClansRaw();
+  const entries=progression.matchContext(players,mode,winner,getUserProfile,clans);
+  const seen=new Set();
+  for(const e of entries){
+    if(seen.has(e.id)){e.report=entries.find(other=>other.id===e.id).report;continue;}
+    seen.add(e.id);
+    const c=e.p.character || {};
+    e.report=awardBattleResult(e.id,{
+      ...e,now,rounds,isWinner:e.won,wounds:c.wounds,
+      usedDojutsu:Boolean(c.eye?.id && c.eye.id!=='none' && c.eye.isEyeActive!==false ||
+        c.selectedJutsu?.some(j=>j.tags?.includes('[Г]') || j.category?.includes('ГЕНДЗЮЦУ'))),
+      usedKyuubi:Boolean(c.bijuuMode || c.kyuubiCloak || c.activeBuffs?.some(b=>/Кьюби|Покров/.test(b.name)))
+    });
+    e.factor=e.report.factor;
+  }
+  let changed=false;
+  for(const clan of clans){
+    const members=entries.filter(e=>e.isPvp && e.member===clan && e.factor>0);
+    if(!members.length)continue;
+    const bonuses=progression.contribute(clan,members,now);
+    const clanLevel=progression.clanProgress(clan,now).level;
+    for(const e of members){
+      Object.assign(e.report,{clanXp:e.clanXp,clanBonuses:bonuses,clanLevel});
+      const p=e.report.profile;
+      if(clanLevel>=2 && clanLevel>(p.clanMilestone||0)){
+        e.report.profile=saveUser({...p,unlockedTitles:[...p.unlockedTitles,'clan_keeper']},{clanMilestone:clanLevel});
+      }
+    }
+    changed=true;
+  }
+  if(changed)saveAllClans(clans);
+  return entries;
 }
 
 // Для обратной совместимости
@@ -949,6 +948,15 @@ function addFriend(userKey, friendKeyOrEmail) {
   const uKey = String(userKey).trim().toLowerCase();
   const fKey = String(friendKeyOrEmail).trim().toLowerCase();
   if (uKey === fKey) return false;
+
+  const users = readJsonFile(USERS_FILE, {});
+  const userExists = Boolean(users[uKey]) || Object.values(users).some(u =>
+    (u.email && u.email.toLowerCase() === uKey) || (u.name && u.name.toLowerCase() === uKey) || (u.identifier && u.identifier.toLowerCase() === uKey)
+  );
+  const friendExists = Boolean(users[fKey]) || Object.values(users).some(u =>
+    (u.email && u.email.toLowerCase() === fKey) || (u.name && u.name.toLowerCase() === fKey) || (u.identifier && u.identifier.toLowerCase() === fKey)
+  );
+  if (!userExists || !friendExists) return false;
 
   const userProfile = getUserProfile(uKey);
   const friendProfile = getUserProfile(fKey);
@@ -1037,6 +1045,7 @@ function getLeaderboard(filter = 'global', userKey = null) {
 
   // Сортировка: 1) Опыт (XP) / Уровень, 2) PvP победы, 3) Винрейт
   list.sort((a, b) => {
+    if (filter === "mmr" && b.mmr !== a.mmr) return b.mmr-a.mmr;
     if ((b.totalXp || 0) !== (a.totalXp || 0)) return (b.totalXp || 0) - (a.totalXp || 0);
     if (b.level !== a.level) return b.level - a.level;
     if (b.stats.pvp.battlesWon !== a.stats.pvp.battlesWon) return b.stats.pvp.battlesWon - a.stats.pvp.battlesWon;
@@ -1049,6 +1058,7 @@ function getLeaderboard(filter = 'global', userKey = null) {
     name: u.name,
     email: u.email,
     level: u.level,
+    mmr: u.mmr ?? 1000,
     totalXp: u.totalXp || 0,
     currentXpInLevel: u.currentXpInLevel || 0,
     xpRequiredForNextLevel: u.xpRequiredForNextLevel || 0,
@@ -1109,7 +1119,7 @@ function getDirectMessages(userA, userB) {
 function enrichClan(clan) {
   if (!clan) return null;
   const memberKeys = clan.members || [];
-  let totalClanXp = 0;
+  const totalClanXp = clan.honor ?? 0;
   let totalPvpWins = 0;
   let totalLevels = 0;
 
@@ -1129,7 +1139,7 @@ function enrichClan(clan) {
     }
     const xp = p.totalXp || 0;
     const wins = p.stats?.pvp?.battlesWon || 0;
-    totalClanXp += xp;
+
     totalPvpWins += wins;
     totalLevels += (p.level || 1);
 
@@ -1138,6 +1148,7 @@ function enrichClan(clan) {
       name: p.name,
       email: p.email,
       level: p.level || 1,
+      clanXp: clan.contributions?.[String(key).toLowerCase()] || 0,
       totalXp: xp,
       rank: p.rank,
       activeTitle: p.activeTitle,
@@ -1149,12 +1160,14 @@ function enrichClan(clan) {
   enrichedMembers.sort((a, b) => {
     if (a.identifier === clan.leaderKey) return -1;
     if (b.identifier === clan.leaderKey) return 1;
-    return (b.totalXp || 0) - (a.totalXp || 0);
+    return (b.clanXp || 0) - (a.clanXp || 0);
   });
 
+  const {contributions,...visible}=clan;
   return {
-    ...clan,
+    ...visible,
     memberCount: enrichedMembers.length,
+    ...progression.clanProgress(clan),
     totalClanXp,
     totalPvpWins,
     avgLevel: enrichedMembers.length > 0 ? Math.round(totalLevels / enrichedMembers.length) : 1,
@@ -1163,7 +1176,17 @@ function enrichClan(clan) {
 }
 
 function getAllClansRaw() {
-  return readJsonFile(CLANS_FILE, []);
+  const clans=readJsonFile(CLANS_FILE, []);
+  // Snapshot existing rosters once before any new awards, joins or departures.
+  let migrated=false;
+  for(const clan of clans){
+    if(clan.honor!=null && clan.contributions)continue;
+    clan.contributions=Object.fromEntries(clan.members.map(k=>[k.toLowerCase(),getUserProfile(k)?.totalXp || 0]));
+    clan.honor ??= Object.values(clan.contributions).reduce((sum,n)=>sum+n,0);
+    migrated=true;
+  }
+  if(migrated)saveAllClans(clans);
+  return clans;
 }
 
 function saveAllClans(clans) {
@@ -1203,6 +1226,7 @@ function createClan({ name, leaderKey, leaderName, motto, emblemId }) {
     motto: motto && motto.trim() ? motto.trim() : 'Воля нашего Клана несокрушима!',
     emblemId: emblemId || 'emblem_uchiha',
     createdAt: new Date().toISOString(),
+    honor: 0, contributions: {},
     members: [cleanLeaderKey],
     invites: [],
     chat: [
@@ -1449,7 +1473,7 @@ function getClanLeaderboard() {
   const clans = getAllClansRaw();
   const enriched = clans.map(c => enrichClan(c)).filter(Boolean);
 
-  // Сортировка по суммарному PvP XP всех соклановцев, затем по победам
+  // Постоянный опыт клана, затем победы действующего состава
   enriched.sort((a, b) => {
     if (b.totalClanXp !== a.totalClanXp) return b.totalClanXp - a.totalClanXp;
     return b.totalPvpWins - a.totalPvpWins;
@@ -1465,6 +1489,7 @@ function getClanLeaderboard() {
     emblemId: clan.emblemId,
     createdAt: clan.createdAt,
     memberCount: clan.memberCount,
+    level: clan.level,
     totalClanXp: clan.totalClanXp,
     totalPvpWins: clan.totalPvpWins,
     avgLevel: clan.avgLevel
@@ -1720,6 +1745,7 @@ module.exports = {
   getShinobiRank,
   calculateShinobiLevelFromXp,
   calculateShinobiLevelFromPvpWins,
+  settleBattle,
   awardBattleResult,
   awardBattleExperience,
   // Друзья & Зал Славы & Личные сообщения
@@ -1746,6 +1772,7 @@ module.exports = {
   registerUser,
   loginUser,
   verifySession,
+  verifyWriteAccess,
   saveThemeSettings,
   changePlayerName,
   isNicknameTaken,
@@ -1764,4 +1791,3 @@ module.exports = {
   saveRelease,
   getCumulativeUpdates
 };
-

@@ -1,3 +1,6 @@
+import TitleMedal,{RankInsignia} from './TitleMedal';
+import {ProgressSummary} from './Scoreboard';
+import {TitleCollection} from './TitlesModal';
 import React, { useState } from 'react';
 import { 
   X, Award, Trophy, Swords, Bot, Shield, Sparkles, 
@@ -34,7 +37,7 @@ export default function ShinobiProfileModal({
   onOpenCustomization,
   onOpenDeveloperBroadcast,
   selectedJutsuCount = 0,
-  hasCustomNinja = false,
+  hasCustomNinja = false, onEditNinja, onOpenArsenal,
   initialTab = 'STATS',
   initialAuthMode = 'login'
 }) {
@@ -102,6 +105,7 @@ export default function ShinobiProfileModal({
   const progressPercent = userProfile?.progressPercent || 0;
   const activeTitle = userProfile?.activeTitle || (activeTitleId ? TITLES_DATA.find(t => t.id === activeTitleId)?.name : null);
 
+  const medal=TITLES_DATA.find(t=>t.name===activeTitle || t.id===activeTitleId);
   const unlockedCount = (unlockedTitleIds || []).length;
   const totalTitlesCount = TITLES_DATA.length;
 
@@ -244,10 +248,10 @@ export default function ShinobiProfileModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5 select-none animate-fadeIn">
-      <div className="w-full max-w-3xl rounded-3xl border border-white/10 bg-zinc-950/98 p-4 sm:p-6 shadow-2xl text-zinc-100 flex flex-col max-h-[92vh] overflow-hidden">
+      <div className="sn-sheet sn-profile player-sheet w-full max-w-3xl rounded-3xl border border-white/10 bg-zinc-950/98 p-4 sm:p-6 shadow-2xl text-zinc-100 flex flex-col max-h-[92vh] overflow-hidden">
         
         {/* ШАПКА МОДАЛЬНОГО ОКНА */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-4 shrink-0 overflow-visible">
+        <div className="player-heading flex items-center justify-between border-b border-white/10 pb-4 shrink-0 overflow-visible">
           <div className="flex items-center gap-6 sm:gap-8 min-w-0">
             {/* Аватарка в боевой рамке с безопасными отступами под крылья */}
             <div 
@@ -258,7 +262,7 @@ export default function ShinobiProfileModal({
               {(() => {
                 const userFrame = getPlayerFrameById(userProfile?.frameId, userProfile);
                 const av = userProfile?.avatar || '🍥';
-                const avContent = (av.startsWith('data:') || av.startsWith('http://') || av.startsWith('https://')) ? (
+                const avContent = (av.startsWith('data:') || av.startsWith('http://') || av.startsWith('https://') || av.startsWith('/') || av.startsWith('./')) ? (
                   <img src={av} alt="Avatar" className="w-full h-full object-cover rounded-xl" />
                 ) : (
                   <span className="text-xl sm:text-2xl">{av}</span>
@@ -337,8 +341,8 @@ export default function ShinobiProfileModal({
                   </span>
                 )}
                 {activeTitle && (
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm animate-pulse">
-                    🎖️ {activeTitle}
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm tm-equipped">
+                    {medal && <TitleMedal title={medal}/>} {activeTitle}
                   </span>
                 )}
                 {linkedEmail ? (
@@ -361,8 +365,8 @@ export default function ShinobiProfileModal({
                   </span>
                 )}
               </div>
-              <p className="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-2">
-                <span>Ранг: <strong className="text-amber-300 font-bold">{rank.title}</strong></span>
+              <p className="player-rank text-[11px] text-zinc-400 mt-0.5 flex flex-wrap items-center gap-2">
+                <span className="tm-profile-rank"><RankInsignia mini level={level}/><strong className="text-amber-300 font-bold">{rank.title}</strong></span>
                 <span>•</span>
                 <span>Ступень: {rank.stage || 'Начальная'}</span>
                 <span>•</span>
@@ -402,7 +406,7 @@ export default function ShinobiProfileModal({
         </div>
 
         {/* ПЕРЕКЛЮЧАТЕЛЬ ВКЛАДОК */}
-        <div className="flex items-center gap-2 my-3 shrink-0">
+        <div className="player-tabs flex items-center gap-2 my-3 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('STATS')}
@@ -413,7 +417,7 @@ export default function ShinobiProfileModal({
             }`}
           >
             <Swords className="w-4 h-4 text-amber-400" />
-            <span>Статистика & Винрейт</span>
+            <span>Статистика</span>
           </button>
 
           <button
@@ -426,7 +430,7 @@ export default function ShinobiProfileModal({
             }`}
           >
             <Award className="w-4 h-4 text-amber-400" />
-            <span>Достижения ({unlockedCount}/{totalTitlesCount})</span>
+            <span>Титулы ({unlockedCount}/{totalTitlesCount})</span>
           </button>
 
           <button
@@ -439,7 +443,7 @@ export default function ShinobiProfileModal({
             }`}
           >
             <Cloud className="w-4 h-4 text-amber-400" />
-            <span>Облако & Почта</span>
+            <span>Аккаунт</span>
             {linkedEmail && (
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
             )}
@@ -463,10 +467,14 @@ export default function ShinobiProfileModal({
         )}
 
         {/* ОСНОВНОЙ КОНТЕНТ */}
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-thin">
+        <div key={activeTab} className="flex-1 overflow-y-auto space-y-4 pr-1 scrollbar-thin">
           {activeTab === 'STATS' && (
             <>
-              {/* КАРТОЧКА ПРОГРЕССА РАНГА ШИНОБИ */}
+              <div className="sn-links">
+                <button onClick={onEditNinja}><small>Мой шиноби</small><strong>{savedNinja?.clan || (hasCustomNinja?'Изменить досье':'Создать досье')}</strong></button>
+                <button onClick={onOpenArsenal}><small>Арсенал</small><strong>{selectedJutsuCount} / 30 техник</strong></button>
+                <button onClick={()=>setActiveTab('TITLES')}><small>Титулы</small><strong>{unlockedCount} / {totalTitlesCount}</strong></button>
+              </div>
               <div className="bg-gradient-to-br from-amber-950/40 via-zinc-900/90 to-zinc-950 border border-amber-500/30 rounded-2xl p-4 shadow-xl space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -494,17 +502,19 @@ export default function ShinobiProfileModal({
                 </div>
 
                 <div className="flex justify-between items-center text-xs font-mono text-zinc-400">
-                  <span>Опыт до след. уровня (XP):</span>
+                  <span>Прогресс уровня</span>
                   <span className="text-amber-300 font-bold">
                     {currentXpInLevel.toLocaleString()} / {xpRequired.toLocaleString()} XP ({progressPercent}%)
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-[10px] font-mono text-zinc-500 pt-0.5">
-                  <span>Всего боевого опыта шиноби:</span>
+                  <span>Всего опыта</span>
                   <span className="text-zinc-300 font-semibold">{totalXp.toLocaleString()} XP</span>
                 </div>
               </div>
 
+              <ProgressSummary profile={userProfile}/>
+              <BattleRecord pvp={pvpStats} ai={aiStats}/>
               {/* СВЯЩЕННОЕ ДОДЗЮЦУ ШИНОБИ (3D РЕЛИКВАРНАЯ СФЕРА MLBB 3D) */}
               <div className="bg-gradient-to-br from-zinc-950 via-zinc-900/90 to-zinc-950 border border-white/10 hover:border-amber-500/40 rounded-2xl p-4 shadow-2xl relative overflow-hidden flex flex-col sm:flex-row items-center gap-5 transition group">
                 {/* 3D Сфера с физическим преломлением и наклоном */}
@@ -540,7 +550,7 @@ export default function ShinobiProfileModal({
                       className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black text-xs flex items-center gap-1.5 transition shadow-lg shadow-cyan-500/20 cursor-pointer active:scale-95"
                     >
                       <Eye className="w-3.5 h-3.5" />
-                      <span>3D-Инспекция & Вспышка</span>
+                      <span>Открыть в 3D</span>
                     </button>
                   </div>
 
@@ -549,13 +559,13 @@ export default function ShinobiProfileModal({
                     <div className="bg-black/50 p-2 rounded-xl border border-white/5">
                       <span className="text-zinc-500 block text-[8px] uppercase">Предвидение</span>
                       <span className="text-cyan-300 font-bold text-xs">
-                        +{activeDojutsuData?.predvidenie || (activeDojutsuData?.stats?.predvidenie ? activeDojutsuData.stats.predvidenie.replace(/[^\d]/g, '') : 0)}%
+                        +{activeDojutsuData?.predvidenie ?? (activeDojutsuData?.stats?.predvidenie ? activeDojutsuData.stats.predvidenie.replace(/[^\d]/g, '') : 0)}%
                       </span>
                     </div>
                     <div className="bg-black/50 p-2 rounded-xl border border-white/5">
                       <span className="text-zinc-500 block text-[8px] uppercase">Точность</span>
                       <span className="text-emerald-300 font-bold text-xs">
-                        +{activeDojutsuData?.accuracy || 10}%
+                        +{activeDojutsuData?.accuracy ?? 10}%
                       </span>
                     </div>
                     <div className="bg-black/50 p-2 rounded-xl border border-white/5">
@@ -563,13 +573,13 @@ export default function ShinobiProfileModal({
                         {activeDojutsuData?.speedBonusPercent ? 'Скорость' : 'Усиление'}
                       </span>
                       <span className="text-amber-300 font-bold text-xs">
-                        +{activeDojutsuData?.speedBonusPercent || activeDojutsuData?.techniqueAmp || 15}%
+                        +{activeDojutsuData?.speedBonusPercent ?? activeDojutsuData?.techniqueAmp ?? 0}%
                       </span>
                     </div>
                     <div className="bg-black/50 p-2 rounded-xl border border-white/5">
                       <span className="text-zinc-500 block text-[8px] uppercase">Расход чакры</span>
                       <span className="text-rose-400 font-bold text-xs">
-                        {(activeDojutsuData?.upkeepNumber || (activeDojutsuData?.stats?.upkeep ? parseInt(activeDojutsuData.stats.upkeep.replace(/\D/g, '')) : 0) || 1500).toLocaleString('ru-RU')}
+                        {(activeDojutsuData?.upkeepNumber ?? (activeDojutsuData?.stats?.upkeep ? parseInt(activeDojutsuData.stats.upkeep.replace(/\D/g, ''), 10) : null) ?? 1500).toLocaleString('ru-RU')}
                       </span>
                     </div>
                   </div>
@@ -577,77 +587,6 @@ export default function ShinobiProfileModal({
                   <p className="text-[11px] text-zinc-300 line-clamp-2 leading-relaxed">
                     {activeDojutsuData?.desc}
                   </p>
-                </div>
-              </div>
-
-              {/* РАЗДЕЛЬНЫЕ КАРТОЧКИ: PVP VS AI */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {/* 1. БЛОК PVP (ЖИВЫЕ ИГРОКИ) */}
-                <div className="bg-zinc-900/70 border border-amber-500/40 rounded-2xl p-4 shadow-xl flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-3 border-b border-amber-500/20 pb-2">
-                      <span className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                        <Swords className="w-4 h-4 text-amber-400" />
-                        Рейтинговые PvP Дуэли
-                      </span>
-                      <span className="text-xs font-mono font-black text-emerald-400 bg-emerald-950/70 border border-emerald-500/40 px-2 py-0.5 rounded-lg">
-                        {pvpStats.winrate}% побед
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 text-center font-mono my-3">
-                      <div className="bg-zinc-950/80 rounded-xl p-2 border border-white/5">
-                        <div className="text-[10px] text-zinc-500">Сыграно</div>
-                        <div className="text-base font-black text-zinc-100">{pvpStats.battlesPlayed}</div>
-                      </div>
-                      <div className="bg-emerald-950/40 rounded-xl p-2 border border-emerald-500/20">
-                        <div className="text-[10px] text-emerald-400">Победы 🏆</div>
-                        <div className="text-base font-black text-emerald-300">{pvpStats.battlesWon}</div>
-                      </div>
-                      <div className="bg-rose-950/40 rounded-xl p-2 border border-rose-500/20">
-                        <div className="text-[10px] text-rose-400">Поражения</div>
-                        <div className="text-base font-black text-rose-300">{pvpStats.battlesLost}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-[10px] text-amber-300/80 bg-amber-950/30 p-2 rounded-xl border border-amber-500/20 text-center italic mt-2">
-                    ⚡ Только эти победы прокачивают ранг и открывают титулы шиноби!
-                  </div>
-                </div>
-
-                {/* 2. БЛОК AI (ТРЕНИРОВОЧНЫЙ ПОЛИГОН) */}
-                <div className="bg-zinc-900/70 border border-blue-500/30 rounded-2xl p-4 shadow-xl flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between mb-3 border-b border-blue-500/20 pb-2">
-                      <span className="text-xs font-black uppercase tracking-wider text-blue-400 flex items-center gap-1.5">
-                        <Bot className="w-4 h-4 text-blue-400" />
-                        Тренировочный Полигон (ИИ)
-                      </span>
-                      <span className="text-xs font-mono font-black text-blue-400 bg-blue-950/70 border border-blue-500/40 px-2 py-0.5 rounded-lg">
-                        {aiStats.winrate}% побед
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2 text-center font-mono my-3">
-                      <div className="bg-zinc-950/80 rounded-xl p-2 border border-white/5">
-                        <div className="text-[10px] text-zinc-500">Спарринги</div>
-                        <div className="text-base font-black text-zinc-100">{aiStats.battlesPlayed}</div>
-                      </div>
-                      <div className="bg-blue-950/40 rounded-xl p-2 border border-blue-500/20">
-                        <div className="text-[10px] text-blue-400">Победы</div>
-                        <div className="text-base font-black text-blue-300">{aiStats.battlesWon}</div>
-                      </div>
-                      <div className="bg-zinc-950/80 rounded-xl p-2 border border-white/5">
-                        <div className="text-[10px] text-zinc-500">Поражения</div>
-                        <div className="text-base font-black text-zinc-400">{aiStats.battlesLost}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-[10px] text-blue-300/80 bg-blue-950/30 p-2 rounded-xl border border-blue-500/20 text-center italic mt-2">
-                    🤖 Отработка техник против ботов (Саске, Итачи, Минато). Не влияет на ранг.
-                  </div>
                 </div>
               </div>
 
@@ -677,79 +616,7 @@ export default function ShinobiProfileModal({
             </>
           )}
 
-          {activeTab === 'TITLES' && (
-            /* ВКЛАДКА ДОСТИЖЕНИЙ И ТИТУЛОВ */
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs px-1 text-zinc-400">
-                <span>Боевые титулы мира шиноби:</span>
-                <span className="text-amber-300 font-mono font-bold">
-                  Открыто {unlockedCount} из {totalTitlesCount} титулов
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {TITLES_DATA.map((t) => {
-                  const isUnlocked = unlockedTitleIds.includes(t.id);
-                  const isEquipped = activeTitleId === t.id;
-
-                  return (
-                    <div
-                      key={t.id}
-                      className={`p-3 rounded-2xl border transition relative flex flex-col justify-between ${
-                        isUnlocked
-                          ? 'bg-zinc-900/80 border-amber-500/30 hover:border-amber-400'
-                          : 'bg-zinc-950/80 border-white/5 opacity-60 grayscale-[35%]'
-                      }`}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-1 mb-1">
-                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md border ${t.badgeBg}`}>
-                            {t.rank}-ранг
-                          </span>
-
-                          {isUnlocked ? (
-                            isEquipped ? (
-                              <span className="text-[10px] font-bold text-amber-300 bg-amber-950/60 px-2 py-0.5 rounded-full border border-amber-500/40 flex items-center gap-1">
-                                <Check className="w-3 h-3 text-amber-400" /> Надет
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => onSelectTitle && onSelectTitle(t.id)}
-                                className="text-[10px] font-bold text-zinc-300 hover:text-white bg-zinc-800 hover:bg-zinc-700 px-2.5 py-0.5 rounded-full border border-white/10 transition cursor-pointer"
-                              >
-                                Надеть
-                              </button>
-                            )
-                          ) : (
-                            <span className="text-[10px] font-mono text-zinc-500 flex items-center gap-1">
-                              <Lock className="w-3 h-3 text-zinc-600" /> Закрыт
-                            </span>
-                          )}
-                        </div>
-
-                        <h4 className="text-xs font-bold text-zinc-100 flex items-center gap-1.5">
-                          <span>{t.icon}</span>
-                          <span style={{ color: t.color }}>{t.name}</span>
-                        </h4>
-
-                        <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                          {t.desc}
-                        </p>
-                      </div>
-
-                      <div className="mt-2 pt-1.5 border-t border-white/5 text-[10px] font-mono text-zinc-500 flex items-center justify-between">
-                        <span>Условие:</span>
-                        <span className={isUnlocked ? 'text-emerald-400 font-bold' : 'text-zinc-400'}>
-                          {t.requirementText}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          {activeTab==='TITLES' && <TitleCollection activeTitleId={activeTitleId} unlockedTitleIds={unlockedTitleIds} onSelectTitle={onSelectTitle}/>}
 
           {activeTab === 'ACCOUNT' && (
             /* ВКЛАДКА ОБЛАЧНОГО АККАУНТА И ПОЧТЫ */
@@ -1083,4 +950,22 @@ export default function ShinobiProfileModal({
       </div>
     </div>
   );
+}
+
+
+function BattleRecord({pvp,ai}) {
+  const [mode,setMode]=useState('Все');
+  const stats=mode==='Все'?[pvp,ai]:[mode==='PvP'?pvp:ai];
+  const sum=key=>stats.reduce((total,row)=>total+Number(row[key] || 0),0);
+  const played=sum('battlesPlayed'),won=sum('battlesWon'),lost=sum('battlesLost');
+  const rate=played?Math.round(won*100/played):0;
+  return <section className="sn-record">
+    <div className="sn-line"><h3>Результаты боёв</h3><div>
+      {['Все','PvP','ИИ'].map(m=><button key={m} className="sn-btn" aria-pressed={mode===m} onClick={()=>setMode(m)}>{m}</button>)}
+    </div></div>
+    <div className="sn-results">
+      <strong style={{'--rate':rate+'%'}}>{played?rate+'%':'—'}</strong>
+      {[[played,'Боёв'],[won,'Побед'],[lost,'Поражений'],[sum('draws'),'Ничьих']].map(([n,label])=><div key={label}><b>{n}</b><small>{label}</small></div>)}
+    </div>
+  </section>;
 }

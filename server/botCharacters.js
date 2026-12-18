@@ -28,12 +28,19 @@ const BOTS = {
       chakra: 680000,
       maxChakra: 680000,
       chakraRegen: 6000,
+      predvidenie: 45,
+      isEyeActive: true,
       eye: {
         id: 'sharingan_3',
         name: 'Шаринган (3 томоэ)',
         description: 'Глаз Прозрения и Гипноза на максимальной ступени. Видит чакру в цвете, считывает сокращения мышц за миг до удара, отменяет 1 внезапную атаку в раунд.',
         stage: '3 томоэ',
         bonuses: 'Предвидение +45%, Точность +15%, Усиление +15%',
+        predvidenie: 45,
+        accuracy: 15,
+        techniqueAmp: 15,
+        speedBonusPercent: 0,
+        upkeepNumber: 2000,
         upkeep: '2 000 ед./ход'
       },
       passives: [
@@ -80,12 +87,19 @@ const BOTS = {
       chakra: 600000,
       maxChakra: 600000,
       chakraRegen: 5500,
+      predvidenie: 65,
+      isEyeActive: true,
       eye: {
         id: 'mangekyo',
         name: 'Вечный Мангёкё Шаринган (ВМШ)',
         description: 'Высшая ступень додзюцу Учиха. Всегда Вечный: без слепоты. Предвидение +65%, Точность +25%, Усиление +30%, Аматерасу, Цукуёми, Камуи и Сусаноо.',
         stage: 'ВМШ',
         bonuses: 'Предвидение +65%, Точность +25%, Усиление +30%',
+        predvidenie: 65,
+        accuracy: 25,
+        techniqueAmp: 30,
+        speedBonusPercent: 0,
+        upkeepNumber: 4000,
         upkeep: '4 000 ед./ход'
       },
       passives: [
@@ -218,12 +232,19 @@ const BOTS = {
       chakra: 620000,
       maxChakra: 620000,
       chakraRegen: 5500,
+      predvidenie: 45,
+      isEyeActive: true,
       eye: {
         id: 'sharingan_3',
         name: 'Шаринган Какаши (3 томоэ / Камуи)',
         description: 'Пересаженный глаз Обито Учиха. Предвидение +45%, Точность +15%, Усиление +15%, копирование техник до A-ранга и Камуи.',
         stage: '3 томоэ',
         bonuses: 'Предвидение +45%, Точность +15%, Усиление +15%',
+        predvidenie: 45,
+        accuracy: 15,
+        techniqueAmp: 15,
+        speedBonusPercent: 0,
+        upkeepNumber: 2000,
         upkeep: '2 000 ед./ход'
       },
       passives: [
@@ -279,9 +300,16 @@ function getAllBotsList() {
   }));
 }
 
+function cloneBotCharacter(botOrId) {
+  const bot = typeof botOrId === 'string' ? getBot(botOrId) : botOrId;
+  if (!bot || !bot.characterCard) return null;
+  return JSON.parse(JSON.stringify(bot.characterCard));
+}
+
 module.exports = {
   BOTS,
   getBot,
   getRandomBot,
-  getAllBotsList
+  getAllBotsList,
+  cloneBotCharacter
 };
